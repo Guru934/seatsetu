@@ -112,6 +112,9 @@ export function FeesView({
   const [discountInput, setDiscountInput] = useState("");
   const [discountReasonInput, setDiscountReasonInput] = useState("");
 
+  // Compact claim verification banner toggle (keeps due list high on screen)
+  const [claimsExpanded, setClaimsExpanded] = useState(false);
+
   // Claim verification modals
   const [approvingClaim, setApprovingClaim] = useState<PaymentClaim | null>(null);
   const [claimMethod, setClaimMethod] = useState<PaymentMethod>("UPI");
@@ -144,6 +147,11 @@ export function FeesView({
         .filter((c) => getEffectiveClaimStatus(c) === "pending")
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [state.paymentClaims]
+  );
+
+  const pendingClaimsTotal = useMemo(
+    () => pendingClaims.reduce((sum, c) => sum + c.amount, 0),
+    [pendingClaims]
   );
 
   // Students who have 2+ rejected claims or have claims disabled
@@ -328,36 +336,56 @@ export function FeesView({
         }
       />
 
-      {/* Pending Payment Claims (Owner Verify) */}
+      {/* Pending Payment Claims (Compact collapsible bar so Due list stays near the top) */}
       {(pendingClaims.length > 0 || flaggedClaimStudents.length > 0) && (
-        <section className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
-                <IconAlert className="h-4.5 w-4.5" />
+        <section className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#B45309] text-white">
+                <IconAlert className="h-4 w-4" />
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-semibold text-[#78350F]">
-                    {t.fees.claimsTitle}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2 className="text-xs font-semibold text-[#78350F] sm:text-sm">
+                    {pendingClaims.length > 0
+                      ? lang === "hinglish"
+                        ? `${pendingClaims.length} payment claim verify karein`
+                        : `${pendingClaims.length} payment claim${pendingClaims.length === 1 ? "" : "s"} to verify`
+                      : t.fees.claimsTitle}
                   </h2>
                   {pendingClaims.length > 0 && (
-                    <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold text-white">
-                      {t.fees.claimsBadge(pendingClaims.length)}
+                    <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                      {formatINR(pendingClaimsTotal)}
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 text-xs text-[#92400E]">
-                  {lang === "hinglish"
-                    ? "Apne UPI/bank app me UTR aur amount match karke hi approve karein. Claims 7 din me expire ho jate hain."
-                    : "Match the UTR & amount in your UPI/bank app before approving. Unverified claims expire in 7 days."}
-                </p>
+                {claimsExpanded && (
+                  <p className="mt-0.5 text-[11px] text-[#92400E]">
+                    {lang === "hinglish"
+                      ? "UPI/bank app me UTR aur amount match karke hi approve karein. Claims 7 din me expire hote hain."
+                      : "Match UTR & amount in your UPI/bank app before approving. Claims expire in 7 days."}
+                  </p>
+                )}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setClaimsExpanded((v) => !v)}
+              aria-expanded={claimsExpanded}
+              className="min-h-[34px] shrink-0 rounded-lg bg-[#B45309] px-3 text-xs font-semibold text-white transition hover:bg-[#92400E]"
+            >
+              {claimsExpanded
+                ? lang === "hinglish"
+                  ? "Band karein"
+                  : "Hide"
+                : lang === "hinglish"
+                ? "Dekhein"
+                : "Review"}
+            </button>
           </div>
 
-          {pendingClaims.length > 0 && (
-            <div className="mt-3.5 space-y-2.5">
+          {claimsExpanded && pendingClaims.length > 0 && (
+            <div className="mt-3 space-y-2.5">
               {pendingClaims.map((claim) => {
                 const st = studentById.get(claim.studentId);
                 const rejectedCount = getStudentRejectedClaimCount(
@@ -449,7 +477,7 @@ export function FeesView({
           )}
 
           {/* Flagged students with 2+ rejections or disabled claims */}
-          {flaggedClaimStudents.length > 0 && onToggleClaimsDisabled && (
+          {claimsExpanded && flaggedClaimStudents.length > 0 && onToggleClaimsDisabled && (
             <div className="mt-3 space-y-2 border-t border-[#F3DFB6] pt-3">
               {flaggedClaimStudents.map(({ student, rejectedCount }) => (
                 <div

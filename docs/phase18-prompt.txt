@@ -1,0 +1,13 @@
+SeatSetu Phase 18 implement karo: demo-ready fix (browser test me mili dikkat). Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. Live features intact, EN/Hinglish dono.
+
+GURU NE KAHA: demo achhe se ready karna, seat bhi details bhi. Browser test (2026-12-30) me ye dikkat mili:
+1. Occupancy number aapas me nahi milte: Reports me Morning 8 enrolled lekin 20/40 occupied, Full Day 12 lekin 23/40; dashboard free count bhi galat. Seat counting ek hi sahi tareeke se karo — shift-wise occupied/free, half-booked aur full-day ka hisaab har jagah (dashboard, reports, seat map filter counts) ek jaisa mile. Khud numbers cross-check karke PROGRESS me likho.
+2. Attendance demo seed galat: ek hi Seat 1 par do student ek saath inside, average stay 10h52m unrealistic. Seed realistic karo (alag seat, 4-7 ghante stay, kuch streak wale).
+3. Demo profit negative dikhta hai (expenses > collection). Seed aisa karo ki collection expenses se zyada, healthy profit dikhe.
+4. 404 page saada hai: branded 404 banao logo, "Page nahi mila", Home + Demo button.
+5. Signup form patla hai: naam + library naam field, terms/privacy checkbox aur simple terms/privacy page (data kya lete hain, payment manual UPI, contact email gpslabs.official@gmail.com), password kam se kam 8 character.
+6. Seat detail dialog ki hint line kat-ti hai, theek karo. Fees page par claim banner due list ko bahut neeche dhakelta hai — banner chhota/compact karo.
+7. Demo data overall realistic: seat map bhara lage lekin numbers sach milein, fees overdue 2-3 hi, collection mahine ki achhi.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry numbers cross-check ke saath. Deploy/push/migration mat karo, Muse karega.

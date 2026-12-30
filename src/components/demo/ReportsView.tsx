@@ -38,7 +38,7 @@ export function ReportsView({
   onUpdateExpense,
   onDeleteExpense,
 }: ReportsViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { settings } = state;
   const [monthPrefix, setMonthPrefix] = useState(currentMonthPrefix());
 
@@ -224,6 +224,44 @@ export function ReportsView({
         </h2>
         <p className="text-xs text-[#57534E]">{t.reports.shiftOccupancySub}</p>
 
+        {/* Physical seat summary strip (matches Dashboard & Seat Map exactly) */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2">
+            <p className="text-[11px] font-medium text-[#57534E]">
+              {lang === "hinglish" ? "Physical bhari" : "Physical occupied"}
+            </p>
+            <p className="text-sm font-bold tabular-nums text-teal-800">
+              {report.occupancySummary.occupiedSeats} /{" "}
+              {report.occupancySummary.enabledSeats} (
+              {report.occupancySummary.occupancyPct}%)
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 py-2">
+            <p className="text-[11px] font-medium text-[#047857]">
+              {lang === "hinglish" ? "Puri khali" : "Completely free"}
+            </p>
+            <p className="text-sm font-bold tabular-nums text-[#065F46]">
+              {report.occupancySummary.freeSeats} {t.common.seats}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-2">
+            <p className="text-[11px] font-medium text-[#115E59]">
+              {lang === "hinglish" ? "Half-booked" : "Half-booked"}
+            </p>
+            <p className="text-sm font-bold tabular-nums text-[#115E59]">
+              {report.occupancySummary.halfSeats} {t.common.seats}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2">
+            <p className="text-[11px] font-medium text-[#57534E]">
+              {lang === "hinglish" ? "Full booked" : "Full booked"}
+            </p>
+            <p className="text-sm font-bold tabular-nums text-[#1C1917]">
+              {report.occupancySummary.fullSeats} {t.common.seats}
+            </p>
+          </div>
+        </div>
+
         <div className="mt-4 space-y-4">
           {report.shiftOccupancy.map((row) => (
             <div key={row.shiftId} className="space-y-1.5">
@@ -235,7 +273,11 @@ export function ReportsView({
                   </span>
                 </div>
                 <div className="text-xs font-semibold text-[#44403C]">
-                  {row.occupiedSeats} / {row.totalEnabledSeats} {t.common.seats}{" "}
+                  {row.occupiedSeats} / {row.totalEnabledSeats}{" "}
+                  {lang === "hinglish" ? "bhari" : "blocked"} ·{" "}
+                  <span className="text-[#065F46]">
+                    {row.freeSeats} {t.common.free}
+                  </span>{" "}
                   · <span className="text-teal-800">{row.occupancyPct}%</span>
                 </div>
               </div>
@@ -245,6 +287,17 @@ export function ReportsView({
                   style={{ width: `${Math.min(100, row.occupancyPct)}%` }}
                 />
               </div>
+              {row.overlapBlockedCount > 0 && (
+                <p className="text-[11px] text-[#57534E]">
+                  {row.shiftId === "full_day"
+                    ? lang === "hinglish"
+                      ? `${row.studentsCount} Full Day + ${row.overlapBlockedCount} partial-shift seats overlap`
+                      : `${row.studentsCount} Full Day + ${row.overlapBlockedCount} partial-shift seats overlap`
+                    : lang === "hinglish"
+                    ? `${row.studentsCount} is shift ke + ${row.overlapBlockedCount} Full Day seats overlap`
+                    : `${row.studentsCount} direct + ${row.overlapBlockedCount} Full Day seats overlap`}
+                </p>
+              )}
             </div>
           ))}
         </div>

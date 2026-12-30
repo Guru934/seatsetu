@@ -285,6 +285,128 @@ export function computeSeatFilterCounts(
   return counts;
 }
 
+export interface ShiftOccupancySummary {
+  shiftId: Shift;
+  shiftName: string;
+  studentsCount: number; // directly enrolled in this shift
+  overlapBlockedCount: number; // seats blocked by another overlapping shift (e.g. full_day blocking morning, or morning/evening blocking full_day)
+  occupiedSeats: number; // total enabled seats unavailable for this shift
+  freeSeats: number; // total enabled seats free for this shift
+  totalEnabledSeats: number;
+  occupancyPct: number;
+}
+
+export interface LibraryOccupancySummary {
+  totalSeats: number;
+  disabledSeats: number;
+  enabledSeats: number;
+  freeSeats: number; // completely empty physical seats (0 students)
+  halfSeats: number; // half-booked physical seats (partial shift open)
+  fullSeats: number; // full-booked physical seats (full_day or all partial shifts booked)
+  occupiedSeats: number; // physical seats with >= 1 student (halfSeats + fullSeats)
+  anyShiftFreeSeats: number; // physical seats with >= 1 shift open (freeSeats + halfSeats)
+  occupancyPct: number;
+  shifts: ShiftOccupancySummary[];
+}
+
+/**
+ * Single source of truth for library-wide physical and shift-wise seat counts.
+ * Used across Dashboard, Reports, and Seat Map so every number always matches.
+ */
+export function computeLibraryOccupancySummary(
+  settings: LibrarySettings,
+  students: Student[]
+): LibraryOccupancySummary {
+  const summaries: SeatOccupancySummary[] = [];
+  for (const block of settings.blocks) {
+    const validSeatNumbers = new Set(
+      block.layout && block.layout.length > 0
+        ? block.layout.flatMap((r) => {
+            const count =
+              r.layoutType === "double" ? r.seatsPerSide * 2 : r.seatsPerSide;
+            return Array.from({ length: count }, (_, i) => r.seatStart + i);
+          })
+        : Array.from({ length: block.seatCount }, (_, i) => block.seatStart + i)
+    );
+    if (block.extraSeats && block.extraSeats.length > 0) {
+      for (const ex of block.extraSeats) validSeatNumbers.add(ex.seatNumber);
+    }
+    for (const seatNumber of validSeatNumbers) {
+      summaries.push(getSeatOccupancySummary(block, seatNumber, settings, students));
+    }
+  }
+
+  const totalSeats = summaries.length;
+  let disabledSeats = 0;
+  let freeSeats = 0;
+  let halfSeats = 0;
+  let fullSeats = 0;
+  let anyShiftFreeSeats = 0;
+
+  for (const s of summaries) {
+    if (s.isDisabled) {
+      disabledSeats++;
+      continue;
+    }
+    if (s.occupancyState === "free") freeSeats++;
+    else if (s.occupancyState === "half") halfSeats++;
+    else if (s.occupancyState === "full") fullSeats++;
+
+    if (s.isAnyShiftFree) anyShiftFreeSeats++;
+  }
+
+  const enabledSeats = Math.max(0, totalSeats - disabledSeats);
+  const occupiedSeats = halfSeats + fullSeats;
+  const occupancyPct = Math.round(
+    (occupiedSeats / Math.max(1, enabledSeats)) * 100
+  );
+
+  const shifts: ShiftOccupancySummary[] = settings.shifts.map((shift) => {
+    const directStudents = students.filter((s) => s.shift === shift.id);
+    const directSeatSet = new Set(directStudents.map((s) => s.seatId));
+
+    let freeCount = 0;
+    let occupiedCount = 0;
+    for (const s of summaries) {
+      if (s.isDisabled) continue;
+      if (isSeatFreeForShift(s, shift.id)) {
+        freeCount++;
+      } else {
+        occupiedCount++;
+      }
+    }
+
+    const overlapBlockedCount = Math.max(0, occupiedCount - directSeatSet.size);
+    const shiftPct = Math.round(
+      (occupiedCount / Math.max(1, enabledSeats)) * 100
+    );
+
+    return {
+      shiftId: shift.id,
+      shiftName: shift.name,
+      studentsCount: directStudents.length,
+      overlapBlockedCount,
+      occupiedSeats: occupiedCount,
+      freeSeats: freeCount,
+      totalEnabledSeats: enabledSeats,
+      occupancyPct: shiftPct,
+    };
+  });
+
+  return {
+    totalSeats,
+    disabledSeats,
+    enabledSeats,
+    freeSeats,
+    halfSeats,
+    fullSeats,
+    occupiedSeats,
+    anyShiftFreeSeats,
+    occupancyPct,
+    shifts,
+  };
+}
+
 export function getWaitingSuggestionForShift(
   waitingList: WaitingEntry[],
   shift: Shift

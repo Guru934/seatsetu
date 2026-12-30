@@ -1,15 +1,15 @@
 import { daysUntil } from "./date";
 import {
-  formatStudentSeatLabel,
-  getEnabledSeatsCount,
-  getShiftLabel,
-} from "./seat-utils";
+  LibraryOccupancySummary,
+  ShiftOccupancySummary,
+  computeLibraryOccupancySummary,
+} from "./seat-occupancy";
+import { formatStudentSeatLabel, getShiftLabel } from "./seat-utils";
 import {
   AppState,
   ExpenseCategory,
   ExpenseRecord,
   PaymentRecord,
-  Shift,
   Student,
 } from "./types";
 
@@ -27,14 +27,7 @@ export interface ExpenseCategoryTotal {
   count: number;
 }
 
-export interface ShiftOccupancyRow {
-  shiftId: Shift;
-  shiftName: string;
-  studentsCount: number;
-  occupiedSeats: number;
-  totalEnabledSeats: number;
-  occupancyPct: number;
-}
+export type ShiftOccupancyRow = ShiftOccupancySummary;
 
 export interface MonthlyReportData {
   monthPrefix: string;
@@ -49,6 +42,7 @@ export interface MonthlyReportData {
   newStudents: Student[];
   leftStudents: Student[];
   monthPayments: PaymentRecord[];
+  occupancySummary: LibraryOccupancySummary;
   shiftOccupancy: ShiftOccupancyRow[];
   monthExpenses: ExpenseRecord[];
   totalExpenses: number;
@@ -92,34 +86,8 @@ export function buildMonthlyReport(
     .filter((s) => (s.leftDate ?? "").startsWith(monthPrefix))
     .sort((a, b) => (b.leftDate ?? "").localeCompare(a.leftDate ?? ""));
 
-  const totalEnabledSeats = getEnabledSeatsCount(settings);
-
-  const shiftOccupancy: ShiftOccupancyRow[] = settings.shifts.map((shift) => {
-    const shiftStudents = students.filter((s) => s.shift === shift.id);
-    // Seats blocked for this shift (exact shift or full_day overlap)
-    const occupiedSeatIds = new Set(
-      students
-        .filter((s) =>
-          shift.id === "full_day"
-            ? true
-            : s.shift === shift.id || s.shift === "full_day"
-        )
-        .map((s) => s.seatId)
-    );
-    const occupiedSeats = occupiedSeatIds.size;
-    const occupancyPct = Math.round(
-      (occupiedSeats / Math.max(1, totalEnabledSeats)) * 100
-    );
-
-    return {
-      shiftId: shift.id,
-      shiftName: shift.name,
-      studentsCount: shiftStudents.length,
-      occupiedSeats,
-      totalEnabledSeats,
-      occupancyPct,
-    };
-  });
+  const occupancySummary = computeLibraryOccupancySummary(settings, students);
+  const shiftOccupancy = occupancySummary.shifts;
 
   const monthExpenses = (state.expenses ?? [])
     .filter((e) => e.expenseDate.startsWith(monthPrefix))
@@ -152,6 +120,7 @@ export function buildMonthlyReport(
     newStudents,
     leftStudents,
     monthPayments,
+    occupancySummary,
     shiftOccupancy,
     monthExpenses,
     totalExpenses,

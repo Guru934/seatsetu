@@ -44,10 +44,13 @@ function isRecoveryUrl(): boolean {
 
 export function LoginView() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const configured = isSupabaseConfigured();
 
   const [mode, setMode] = useState<AuthMode>("signin");
+  const [fullName, setFullName] = useState("");
+  const [libraryName, setLibraryName] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -142,8 +145,12 @@ export function LoginView() {
     }
 
     if (mode === "recovery") {
-      if (password.length < 6) {
-        setError(t.auth.errPasswordShort);
+      if (password.length < 8) {
+        setError(
+          lang === "hinglish"
+            ? "Password kam se kam 8 characters ka hona chahiye."
+            : "Password must be at least 8 characters."
+        );
         return;
       }
       if (password !== confirmPassword) {
@@ -192,7 +199,42 @@ export function LoginView() {
       return;
     }
 
-    if (password.length < 6) {
+    if (mode === "signup") {
+      const cleanName = fullName.trim();
+      const cleanLibrary = libraryName.trim();
+      if (cleanName.length < 2) {
+        setError(
+          lang === "hinglish"
+            ? "Kripya apna poora naam likhein."
+            : "Please enter your full name."
+        );
+        return;
+      }
+      if (cleanLibrary.length < 2) {
+        setError(
+          lang === "hinglish"
+            ? "Kripya apni library ka naam likhein."
+            : "Please enter your library name."
+        );
+        return;
+      }
+      if (password.length < 8) {
+        setError(
+          lang === "hinglish"
+            ? "Password kam se kam 8 characters ka hona chahiye."
+            : "Password must be at least 8 characters."
+        );
+        return;
+      }
+      if (!acceptedTerms) {
+        setError(
+          lang === "hinglish"
+            ? "Aage badhne ke liye Terms & Privacy accept karein."
+            : "Please accept the Terms & Privacy Policy to continue."
+        );
+        return;
+      }
+    } else if (password.length < 6) {
       setError(t.auth.errPasswordShort);
       return;
     }
@@ -210,6 +252,12 @@ export function LoginView() {
         const { data, error: signUpErr } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
+          options: {
+            data: {
+              full_name: fullName.trim(),
+              library_name: libraryName.trim(),
+            },
+          },
         });
         if (signUpErr) throw signUpErr;
 
@@ -367,6 +415,55 @@ export function LoginView() {
                     : "mt-6 space-y-4"
                 }
               >
+                {mode === "signup" && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="signup-name"
+                        className="block text-xs font-semibold text-[#44403C]"
+                      >
+                        {lang === "hinglish" ? "Aapka naam" : "Your name"}
+                      </label>
+                      <input
+                        id="signup-name"
+                        type="text"
+                        autoComplete="name"
+                        required
+                        minLength={2}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder={
+                          lang === "hinglish" ? "Jaise: Rajesh Sharma" : "e.g. Rajesh Sharma"
+                        }
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="signup-library"
+                        className="block text-xs font-semibold text-[#44403C]"
+                      >
+                        {lang === "hinglish" ? "Library ka naam" : "Library name"}
+                      </label>
+                      <input
+                        id="signup-library"
+                        type="text"
+                        autoComplete="organization"
+                        required
+                        minLength={2}
+                        value={libraryName}
+                        onChange={(e) => setLibraryName(e.target.value)}
+                        placeholder={
+                          lang === "hinglish"
+                            ? "Jaise: Nalanda Study Library"
+                            : "e.g. Nalanda Study Library"
+                        }
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                      />
+                    </div>
+                  </>
+                )}
+
                 {mode !== "recovery" && (
                   <div>
                     <label
@@ -420,13 +517,52 @@ export function LoginView() {
                         mode === "signin" ? "current-password" : "new-password"
                       }
                       required
-                      minLength={6}
+                      minLength={mode === "signin" ? 6 : 8}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={t.auth.passwordPlaceholder}
+                      placeholder={
+                        mode === "signup" || mode === "recovery"
+                          ? lang === "hinglish"
+                            ? "Kam se kam 8 characters"
+                            : "At least 8 characters"
+                          : t.auth.passwordPlaceholder
+                      }
                       className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
+                )}
+
+                {mode === "signup" && (
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3 text-xs leading-snug text-[#44403C]">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                      required
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#D6CFC2] text-teal-700 focus:ring-teal-700"
+                    />
+                    <span>
+                      {lang === "hinglish" ? "Main " : "I agree to the "}
+                      <Link
+                        href="/terms"
+                        target="_blank"
+                        className="font-semibold text-[#115E59] underline hover:text-teal-800"
+                      >
+                        Terms
+                      </Link>
+                      {lang === "hinglish" ? " aur " : " and "}
+                      <Link
+                        href="/privacy"
+                        target="_blank"
+                        className="font-semibold text-[#115E59] underline hover:text-teal-800"
+                      >
+                        Privacy Policy
+                      </Link>
+                      {lang === "hinglish"
+                        ? " se sahmat hoon (manual UPI payment, koi card detail nahi)."
+                        : " (manual UPI billing, no card details stored)."}
+                    </span>
+                  </label>
                 )}
 
                 {mode === "recovery" && (

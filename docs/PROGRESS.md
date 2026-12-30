@@ -5,6 +5,36 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 18 complete: demo-ready fixes & unified occupancy (agy)
+- **1. Unified Shift-Wise Occupancy (`src/lib/seat-occupancy.ts`, `reports.ts`, `DashboardView.tsx`, `ReportsView.tsx`)**:
+  - Added single source of truth `computeLibraryOccupancySummary(settings, students)` used by **Dashboard** and **Reports** — mathematically identical to **Seat Map** filter counts (`computeSeatFilterCounts`).
+  - Reports now shows a physical seat summary strip (`Physical occupied`, `Completely free`, `Half-booked`, `Full booked`) plus clear overlap breakdown on each shift row (`direct + Full Day overlap`, or `Full Day + partial-shift overlap`).
+  - Dashboard Free Seats card now shows both physical empty seats and half-booked/any-shift-free counts; shift availability cards show both free and `used/enabled` + enrolled counts.
+- **2. Realistic Demo Seed & Healthy Profit (`src/lib/seed.ts`)**:
+  - **32 active students** on **27 physical seats** (40 total, 0 disabled): 8 Morning + 8 Evening (5 shared seats `1–5`, 3 Morning-only `6–8`, 3 Evening-only `9–11`) + 16 Full Day (`13–22, 25–30`).
+  - **Verified numbers cross-check** (run via `tsx` against `createSeedState()`):
+    - Physical: **40 total · 27 occupied (68%) · 13 completely free · 6 half-booked · 21 full booked · 19 any-shift free** (`13 + 6 + 21 = 40`).
+    - Morning: **8 enrolled · 24/40 blocked (8 direct + 16 Full Day overlap, 60%) · 16 free** (matches Seat Map filter).
+    - Evening: **8 enrolled · 24/40 blocked (8 direct + 16 Full Day overlap, 60%) · 16 free** (matches Seat Map filter).
+    - Full Day: **16 enrolled · 27/40 blocked (16 direct + 11 partial-shift overlap, 68%) · 13 free** (matches completely free).
+    - Overdue: **3 students** (`Priya Kumari`, `Ritu Sharma`, `Nidhi Bharti` = **₹2,200**).
+    - Finance (`2026-12`): **₹23,100 collected** (29 payments: ₹14,800 UPI + ₹8,300 Cash) − **₹14,999 expenses** (Rent ₹8,500, Electricity ₹1,850, Staff ₹3,500, Internet ₹699, Other ₹450) = **+₹8,101 net profit**.
+    - Attendance: **6 inside now with 0 seat conflicts**, **11 present today**, avg today **4h 34m (274 min)**, 69 completed sessions range **4h 05m–6h 41m** (avg **5h 24m**), top streak **7 days**.
+- **3. Branded 404 Page (`src/app/not-found.tsx`)**:
+  - Branded 404 with `<Logo />`, EN/Hinglish toggle, `"Page nahi mila"` / `"Page not found"`, **Home** + **Open Demo** buttons, and support email link.
+- **4. Upgraded Signup Form + Terms & Privacy (`LoginView.tsx`, `LegalPage.tsx`, `/terms`, `/privacy`, `LandingView.tsx`)**:
+  - Signup now requires **Your name**, **Library name**, **password >= 8 characters** (recovery also >= 8; login keeps 6+ for existing accounts), and **Terms & Privacy checkbox** linking to `/terms` and `/privacy`. Passes `full_name` & `library_name` into Supabase signup metadata.
+  - Added clean shared `LegalPage.tsx` with `/terms` and `/privacy` routes (data collected, manual UPI billing, owner responsibility, contact `gpslabs.official@gmail.com`) and footer links on landing page.
+- **5. Modal Hint Fix & Compact Fees Claim Banner (`Modal.tsx`, `SeatDetailModal.tsx`, `FeesView.tsx`)**:
+  - Fixed `Modal.tsx` bottom padding (`pb-safe` was overriding `p-5` to `0.35rem`, clipping bottom hint lines on mobile). Removed `truncate` on waiting-list suggestion lines in `SeatDetailModal.tsx` so text wraps cleanly.
+  - Made the **Pending Payment Claims** banner in `FeesView.tsx` compact/collapsible by default (shows count + ₹ total + **Dekhein / Review** button) so the due list stays near the top of the screen.
+- **Dependencies**: none added. Live features & EN/Hinglish intact.
+- **Files touched**: `src/lib/seat-occupancy.ts`, `src/lib/reports.ts`, `src/lib/seed.ts`, `src/components/demo/DashboardView.tsx`, `src/components/demo/ReportsView.tsx`, `src/components/demo/SeatDetailModal.tsx`, `src/components/demo/FeesView.tsx`, `src/components/Modal.tsx`, `src/components/auth/LoginView.tsx`, `src/components/LandingView.tsx`, `src/app/not-found.tsx` (new), `src/components/LegalPage.tsx` (new), `src/app/privacy/page.tsx` (new), `src/app/terms/page.tsx` (new), `docs/PROGRESS.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). No deploy, push, or migration apply performed.
+- **Next**: Muse visually verifies demo occupancy across Dashboard/Reports/Seat Map, attendance durations/no overlap, healthy profit, compact Fees banner, Seat Detail modal, `/404`, `/login` signup, and `/terms` + `/privacy`, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 17 complete: contact/support + logo concepts + brand notes (agy)
 - **1. Contact, Help/FAQ & Subtle Pan-India Copy**:
   - Created `src/lib/support.ts` as single source of truth for `SUPPORT_EMAIL` (`gpslabs.official@gmail.com`), `getSupportWhatsAppUrl` (`wa.me link` with pre-filled demo/support/renewal messages — **raw number never displayed in text anywhere**), `getSupportMailtoUrl`, and concise EN/Hinglish FAQs (`getSupportFaqs`).

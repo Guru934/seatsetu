@@ -443,6 +443,12 @@ export function LandingView() {
             <a href="#contact" className="hover:text-teal-700">
               Contact
             </a>
+            <Link href="/terms" className="hover:text-teal-700">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-teal-700">
+              Privacy
+            </Link>
             <Link href="/login" className="hover:text-teal-700">
               {t.landing.footerLogin}
             </Link>

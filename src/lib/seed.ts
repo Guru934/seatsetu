@@ -439,118 +439,134 @@ export function createSeedState(): AppState {
       feeDueDate: addDays(today, 9),
       examTarget: "BPSC",
     }),
+    seedStudent({
+      id: "st-29",
+      name: "Siddharth Verma",
+      phone: "9431299129",
+      seatNumber: 27,
+      shift: "full_day",
+      monthlyFee: 1000,
+      joinDate: addDays(today, -108),
+      feeDueDate: addDays(today, 18),
+      examTarget: "UPSC",
+      gender: "male",
+    }),
+    seedStudent({
+      id: "st-30",
+      name: "Shruti Mishra",
+      phone: "8789300230",
+      seatNumber: 28,
+      shift: "full_day",
+      monthlyFee: 1000,
+      joinDate: addDays(today, -72),
+      feeDueDate: addDays(today, 14),
+      examTarget: "NEET",
+      gender: "female",
+    }),
+    seedStudent({
+      id: "st-31",
+      name: "Karan Raj",
+      phone: "9835311331",
+      seatNumber: 29,
+      shift: "full_day",
+      monthlyFee: 1000,
+      joinDate: addDays(today, -54),
+      feeDueDate: addDays(today, 23),
+      examTarget: "SSC",
+      gender: "male",
+    }),
+    seedStudent({
+      id: "st-32",
+      name: "Ananya Singh",
+      phone: "7903322432",
+      seatNumber: 30,
+      shift: "full_day",
+      monthlyFee: 1000,
+      joinDate: addDays(today, -125),
+      feeDueDate: addDays(today, 16),
+      examTarget: "BPSC",
+      gender: "female",
+    }),
   ];
+
+  // Clamp seeded payment/expense dates safely inside the current month (1..todayDay)
+  const monthPrefix = today.slice(0, 7);
+  const todayDay = Math.max(1, Number(today.slice(8, 10)) || 1);
+  const dayInCurrentMonth = (daysAgo: number) => {
+    const d = Math.max(1, Math.min(todayDay, todayDay - daysAgo));
+    return `${monthPrefix}-${String(d).padStart(2, "0")}`;
+  };
 
   const monthLabel = formatMonthLabel(today);
   const year = today.slice(0, 4);
-  const payments: PaymentRecord[] = [
-    seedPayment({
-      id: "pay-1",
-      receiptNo: `SS-${year}-001`,
-      studentId: "st-1",
-      studentName: "Aman Kumar",
-      seatNumber: 1,
-      shift: "morning",
-      amount: 600,
-      paidDate: addDays(today, -4),
-      monthLabel,
-      method: "UPI",
-      dueDateSnapshot: addDays(today, -16),
-    }),
-    seedPayment({
-      id: "pay-2",
-      receiptNo: `SS-${year}-002`,
-      studentId: "st-4",
-      studentName: "Sneha Jha",
-      seatNumber: 4,
-      shift: "morning",
-      amount: 600,
-      paidDate: addDays(today, -2),
-      monthLabel,
-      method: "UPI",
-      dueDateSnapshot: addDays(today, -12),
-    }),
-    seedPayment({
-      id: "pay-3",
-      receiptNo: `SS-${year}-003`,
-      studentId: "st-17",
-      studentName: "Aditya Narayan",
-      seatNumber: 13,
-      shift: "full_day",
-      amount: 1000,
-      paidDate: addDays(today, -3),
-      monthLabel,
-      method: "Cash",
-      dueDateSnapshot: addDays(today, -15),
-    }),
-    seedPayment({
-      id: "pay-4",
-      receiptNo: `SS-${year}-004`,
-      studentId: "st-20",
-      studentName: "Komal Gupta",
-      seatNumber: 16,
-      shift: "full_day",
-      amount: 1000,
-      paidDate: addDays(today, -1),
-      monthLabel,
-      method: "UPI",
-      dueDateSnapshot: addDays(today, -9),
-    }),
-    seedPayment({
-      id: "pay-5",
-      receiptNo: `SS-${year}-005`,
-      studentId: "st-22",
-      studentName: "Swati Raj",
-      seatNumber: 18,
-      shift: "full_day",
-      amount: 1000,
-      paidDate: today,
-      monthLabel,
-      method: "UPI",
-      dueDateSnapshot: addDays(today, -6),
-    }),
-    seedPayment({
-      id: "pay-6",
-      receiptNo: `SS-${year}-006`,
-      studentId: "st-13",
-      studentName: "Arjun Singh",
-      seatNumber: 5,
-      shift: "evening",
-      amount: 600,
-      paidDate: addDays(today, -5),
-      monthLabel,
-      method: "Cash",
-      dueDateSnapshot: addDays(today, -5),
-    }),
-    seedPayment({
-      id: "pay-7",
-      receiptNo: `SS-${year}-007`,
-      studentId: "st-27",
-      studentName: "Nitesh Kumar",
-      seatNumber: 25,
-      shift: "full_day",
-      amount: 1000,
-      paidDate: addDays(today, -2),
-      monthLabel,
-      method: "UPI",
-      dueDateSnapshot: addDays(today, -4),
-    }),
-    seedPayment({
-      id: "pay-8",
-      receiptNo: `SS-${year}-008`,
-      studentId: "st-3",
-      studentName: "Rohit Ranjan",
-      seatNumber: 3,
-      shift: "morning",
-      amount: 300,
-      paidDate: addDays(today, -1),
-      monthLabel,
-      method: "Cash",
-      dueDateSnapshot: addDays(today, 2),
-      isPartial: true,
-      note: "Part payment (₹300 balance due)",
-    }),
+
+  // 29 payments inside the current month:
+  // Morning: 6 full (₹3,600) + 1 part (₹300 Rohit) = ₹3,900 (Priya overdue/claim pending)
+  // Evening: 7 full = ₹4,200 (Ritu overdue)
+  // Full Day: 15 full = ₹15,000 (Nidhi overdue)
+  // Total Collection = ₹23,100 (Expenses = ₹14,999 → Net Profit = +₹8,101)
+  const makeSeqReceipt = (idx: number) => `SS-${year}-${String(idx).padStart(3, "0")}`;
+  const paidSeedList: Array<{
+    student: Student;
+    amount: number;
+    daysAgo: number;
+    method: "UPI" | "Cash";
+    isPartial?: boolean;
+    note?: string;
+  }> = [
+    // Morning (6 full + 1 part)
+    { student: students[0], amount: 600, daysAgo: 4, method: "UPI" },
+    { student: students[2], amount: 300, daysAgo: 1, method: "Cash", isPartial: true, note: "Part payment (₹300 balance due)" },
+    { student: students[3], amount: 600, daysAgo: 2, method: "UPI" },
+    { student: students[4], amount: 600, daysAgo: 8, method: "Cash" },
+    { student: students[5], amount: 600, daysAgo: 6, method: "UPI" },
+    { student: students[6], amount: 600, daysAgo: 9, method: "Cash" },
+    { student: students[7], amount: 600, daysAgo: 5, method: "UPI" },
+    // Evening (7 full)
+    { student: students[8], amount: 600, daysAgo: 7, method: "UPI" },
+    { student: students[9], amount: 600, daysAgo: 10, method: "Cash" },
+    { student: students[10], amount: 600, daysAgo: 3, method: "UPI" },
+    { student: students[12], amount: 600, daysAgo: 5, method: "Cash" },
+    { student: students[13], amount: 600, daysAgo: 6, method: "UPI" },
+    { student: students[14], amount: 600, daysAgo: 4, method: "Cash" },
+    { student: students[15], amount: 600, daysAgo: 2, method: "UPI" },
+    // Full Day (15 full)
+    { student: students[16], amount: 1000, daysAgo: 3, method: "Cash" },
+    { student: students[18], amount: 1000, daysAgo: 8, method: "UPI" },
+    { student: students[19], amount: 1000, daysAgo: 1, method: "UPI" },
+    { student: students[20], amount: 1000, daysAgo: 11, method: "Cash" },
+    { student: students[21], amount: 1000, daysAgo: 0, method: "UPI" },
+    { student: students[22], amount: 1000, daysAgo: 7, method: "UPI" },
+    { student: students[23], amount: 1000, daysAgo: 5, method: "Cash" },
+    { student: students[24], amount: 1000, daysAgo: 9, method: "UPI" },
+    { student: students[25], amount: 1000, daysAgo: 4, method: "UPI" },
+    { student: students[26], amount: 1000, daysAgo: 2, method: "UPI" },
+    { student: students[27], amount: 1000, daysAgo: 6, method: "Cash" },
+    { student: students[28], amount: 1000, daysAgo: 3, method: "UPI" },
+    { student: students[29], amount: 1000, daysAgo: 1, method: "UPI" },
+    { student: students[30], amount: 1000, daysAgo: 5, method: "Cash" },
+    { student: students[31], amount: 1000, daysAgo: 4, method: "UPI" },
   ];
+
+  const payments: PaymentRecord[] = paidSeedList.map((entry, idx) =>
+    seedPayment({
+      id: `pay-${idx + 1}`,
+      receiptNo: makeSeqReceipt(idx + 1),
+      studentId: entry.student.id,
+      studentName: entry.student.name,
+      seatNumber: entry.student.seatNumber,
+      shift: entry.student.shift,
+      amount: entry.amount,
+      paidDate: dayInCurrentMonth(entry.daysAgo),
+      monthLabel,
+      method: entry.method,
+      dueDateSnapshot: entry.isPartial
+        ? entry.student.feeDueDate
+        : addDays(entry.student.feeDueDate, -30),
+      isPartial: entry.isPartial,
+      note: entry.note,
+    })
+  );
 
   const paymentClaims: PaymentClaim[] = [
     {
@@ -688,22 +704,38 @@ export function createSeedState(): AppState {
   const makeISTTime = (dateISO: string, hour: number, minute: number) =>
     new Date(`${dateISO}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:30`).toISOString();
 
+  // Keep live check-ins safely within today IST (3–5h ago) so avg stay is always realistic (4–6.5h)
+  const makeLiveCheckInToday = (hoursAgo: number, extraMin = 0) => {
+    const target = Date.now() - (hoursAgo * 60 + extraMin) * 60 * 1000;
+    const startOfDayIST = new Date(`${todayIST}T06:00:00+05:30`).getTime();
+    return new Date(Math.max(startOfDayIST, target)).toISOString();
+  };
+
+  // Every student with insideToday=true sits on a UNIQUE physical seat (no simultaneous overlap!)
+  // Durations are realistic 4–7 hours.
   const attendance: AttendanceRecord[] = [];
-  const streakProfiles: { id: string; days: number[]; startH: number; endH: number; insideToday?: boolean }[] = [
-    { id: "st-1", days: [0, 1, 2, 3, 4, 5, 6], startH: 6, endH: 12, insideToday: true },
-    { id: "st-2", days: [0, 1, 2, 4, 5], startH: 6, endH: 11, insideToday: false },
-    { id: "st-3", days: [0, 1, 2, 3, 4], startH: 7, endH: 12, insideToday: true },
-    { id: "st-4", days: [1, 2, 3, 5, 6], startH: 6, endH: 12, insideToday: false },
-    { id: "st-5", days: [0, 1, 2, 3], startH: 6, endH: 11, insideToday: true },
-    { id: "st-6", days: [0, 1, 2, 3, 4, 5], startH: 6, endH: 12, insideToday: false },
-    { id: "st-9", days: [0, 1, 2, 3, 4, 5, 6], startH: 12, endH: 18, insideToday: true },
-    { id: "st-10", days: [1, 2, 3, 4], startH: 13, endH: 18, insideToday: false },
-    { id: "st-14", days: [0, 2, 3, 5], startH: 12, endH: 17, insideToday: false },
-    { id: "st-17", days: [0, 1, 2, 3, 4, 5, 6], startH: 7, endH: 19, insideToday: true },
-    { id: "st-18", days: [0, 1, 2, 3, 4], startH: 8, endH: 18, insideToday: false },
-    { id: "st-19", days: [0, 1, 2, 3, 4, 5], startH: 7, endH: 17, insideToday: true },
-    { id: "st-20", days: [0, 1, 2, 4, 5, 6], startH: 8, endH: 18, insideToday: false },
-    { id: "st-21", days: [1, 2, 3, 4, 5], startH: 7, endH: 16, insideToday: false },
+  const streakProfiles: {
+    id: string;
+    days: number[];
+    startH: number;
+    endH: number;
+    insideToday?: boolean;
+    liveHoursAgo?: number;
+  }[] = [
+    { id: "st-1", days: [0, 1, 2, 3, 4, 5, 6], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 4 }, // Seat 1 (Morning) · 7d streak
+    { id: "st-2", days: [0, 1, 2, 4, 5], startH: 7, endH: 11, insideToday: false }, // Seat 2 (Morning)
+    { id: "st-3", days: [0, 1, 2, 3, 4], startH: 7, endH: 12, insideToday: true, liveHoursAgo: 5 }, // Seat 3 (Morning) · 5d streak
+    { id: "st-4", days: [1, 2, 3, 5, 6], startH: 6, endH: 11, insideToday: false }, // Seat 4 (Morning)
+    { id: "st-5", days: [0, 1, 2, 3], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 3 }, // Seat 5 (Morning) · 4d streak
+    { id: "st-6", days: [0, 1, 2, 3, 4, 5], startH: 6, endH: 11, insideToday: false }, // Seat 6 (Morning) · 6d streak
+    { id: "st-9", days: [1, 2, 3, 4, 5, 6], startH: 12, endH: 17, insideToday: false }, // Seat 1 (Evening) — NOT inside today so no conflict with st-1!
+    { id: "st-10", days: [1, 2, 3, 4], startH: 13, endH: 17, insideToday: false }, // Seat 2 (Evening)
+    { id: "st-14", days: [0, 2, 3, 5], startH: 12, endH: 17, insideToday: false }, // Seat 9 (Evening) · flagged sample
+    { id: "st-17", days: [0, 1, 2, 3, 4, 5, 6], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 5 }, // Seat 13 (Full Day) · 7d streak
+    { id: "st-18", days: [0, 1, 2, 3, 4], startH: 9, endH: 14, insideToday: false }, // Seat 14 (Full Day) · 5d streak
+    { id: "st-19", days: [0, 1, 2, 3, 4, 5], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 4 }, // Seat 15 (Full Day) · 6d streak
+    { id: "st-20", days: [0, 1, 2, 4, 5, 6], startH: 8, endH: 13, insideToday: false }, // Seat 16 (Full Day)
+    { id: "st-27", days: [0, 1, 2, 3, 4], startH: 9, endH: 15, insideToday: true, liveHoursAgo: 3 }, // Seat 25 (Full Day) · 5d streak
   ];
 
   let attCounter = 1;
@@ -712,12 +744,16 @@ export function createSeedState(): AppState {
       const dateStr = addDays(todayIST, -dayAgo);
       const isLiveToday = dayAgo === 0 && prof.insideToday;
       const isSampleFlagged = prof.id === "st-14" && dayAgo === 0;
+      const checkInMin = (attCounter * 7) % 20;
+      const checkOutMin = 15 + ((attCounter * 9) % 30); // guarantees 4–6.5h stay
       attendance.push({
         id: `att-${attCounter++}`,
         studentId: prof.id,
         attendanceDate: dateStr,
-        checkIn: makeISTTime(dateStr, prof.startH, (attCounter * 7) % 25),
-        checkOut: isLiveToday ? null : makeISTTime(dateStr, prof.endH, (attCounter * 11) % 30),
+        checkIn: isLiveToday
+          ? makeLiveCheckInToday(prof.liveHoursAgo ?? 4, checkInMin)
+          : makeISTTime(dateStr, prof.startH, checkInMin),
+        checkOut: isLiveToday ? null : makeISTTime(dateStr, prof.endH, checkOutMin),
         source: attCounter % 5 === 0 ? "manual" : "qr",
         flagged: isSampleFlagged,
         flagReason: isSampleFlagged ? "Outside shift (12:00–18:00)" : null,
@@ -766,32 +802,32 @@ export function createSeedState(): AppState {
     {
       id: "exp-1",
       category: "rent",
-      amount: 12000,
-      expenseDate: `${today.slice(0, 7)}-01`,
+      amount: 8500,
+      expenseDate: dayInCurrentMonth(todayDay - 1),
       note: "Hall A monthly rent",
       createdByName: "Rajesh Sharma",
     },
     {
       id: "exp-2",
       category: "electricity",
-      amount: 2450,
-      expenseDate: addDays(today, -6),
+      amount: 1850,
+      expenseDate: dayInCurrentMonth(6),
       note: "AC + inverter electricity bill",
       createdByName: "Rajesh Sharma",
     },
     {
       id: "exp-3",
       category: "staff_salary",
-      amount: 5000,
-      expenseDate: addDays(today, -3),
-      note: "Caretaker salary",
+      amount: 3500,
+      expenseDate: dayInCurrentMonth(3),
+      note: "Part-time caretaker salary",
       createdByName: "Rajesh Sharma",
     },
     {
       id: "exp-4",
       category: "internet",
-      amount: 799,
-      expenseDate: addDays(today, -5),
+      amount: 699,
+      expenseDate: dayInCurrentMonth(5),
       note: "Broadband WiFi recharge",
       createdByName: "Rajesh Sharma",
     },
@@ -799,7 +835,7 @@ export function createSeedState(): AppState {
       id: "exp-5",
       category: "other",
       amount: 450,
-      expenseDate: addDays(today, -1),
+      expenseDate: dayInCurrentMonth(1),
       note: "RO water & cleaning",
       createdByName: "Rajesh Sharma",
     },

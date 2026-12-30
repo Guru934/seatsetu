@@ -27,14 +27,11 @@ import {
   formatINR,
 } from "@/lib/date";
 import { getStudentBalanceSummary } from "@/lib/payments";
+import { computeLibraryOccupancySummary } from "@/lib/seat-occupancy";
 import {
   formatStudentSeatLabel,
-  getDisabledSeatsCount,
-  getEnabledSeatsCount,
-  getFreeSeatsCount,
   getShiftLabel,
   getShiftTimeRange,
-  getTotalSeats,
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import { formatSuggestionReason } from "@/lib/suggestion-text";
@@ -90,13 +87,17 @@ export function DashboardView({
   ).length;
   const waitingMatch = getBestWaitingMatch(waitingList, settings, students);
 
-  const totalSeats = getTotalSeats(settings);
-  const disabledSeats = getDisabledSeatsCount(settings);
-  const enabledSeats = getEnabledSeatsCount(settings);
-
-  const occupiedSeatSet = new Set(students.map((s) => s.seatId));
-  const occupiedSeats = occupiedSeatSet.size;
-  const freeSeats = Math.max(0, enabledSeats - occupiedSeats);
+  const occupancy = computeLibraryOccupancySummary(settings, students);
+  const {
+    totalSeats,
+    disabledSeats,
+    enabledSeats,
+    occupiedSeats,
+    freeSeats,
+    halfSeats,
+    anyShiftFreeSeats,
+    occupancyPct,
+  } = occupancy;
 
   const overdueStudents = students
     .filter((s) => daysUntil(s.feeDueDate) < 0)
@@ -128,9 +129,6 @@ export function DashboardView({
     .sort((a, b) => b.paidDate.localeCompare(a.paidDate))
     .slice(0, 5);
 
-  const occupancyPct = Math.round(
-    (occupiedSeats / Math.max(1, enabledSeats)) * 100
-  );
   const greetingName = settings.ownerName?.split(" ")[0] || "Owner";
 
   const attendanceRecords = state.attendance ?? [];
@@ -215,7 +213,11 @@ export function DashboardView({
             {freeSeats}
           </p>
           <p className="mt-1 text-xs text-[#57534E]">
-            {t.dashboard.completelyEmpty}
+            {halfSeats > 0
+              ? lang === "hinglish"
+                ? `${halfSeats} half-booked · ${anyShiftFreeSeats} shift khali`
+                : `${halfSeats} half-booked · ${anyShiftFreeSeats} any shift free`
+              : t.dashboard.completelyEmpty}
           </p>
         </div>
 
@@ -402,26 +404,33 @@ export function DashboardView({
               : "grid-cols-1 sm:grid-cols-3"
           }`}
         >
-          {settings.shifts.map((shift) => {
-            const freeCount = getFreeSeatsCount(settings, students, shift.id);
+          {occupancy.shifts.map((shiftRow) => {
             return (
               <button
-                key={shift.id}
+                key={shiftRow.shiftId}
                 type="button"
                 onClick={() => onNavigate("seats")}
                 className="flex items-center justify-between rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-4 py-3 text-left transition hover:border-[#99C5C0] hover:bg-[#EEF6F4] sm:flex-col sm:items-start"
               >
                 <div>
                   <p className="text-sm font-semibold text-[#1C1917]">
-                    {shift.name}
+                    {shiftRow.shiftName}
                   </p>
                   <p className="text-xs text-[#57534E]">
-                    {getShiftTimeRange(settings, shift.id)}
+                    {getShiftTimeRange(settings, shiftRow.shiftId)}
                   </p>
                 </div>
-                <p className="text-sm font-semibold text-[#065F46] sm:mt-2">
-                  {freeCount} {t.common.free}
-                </p>
+                <div className="text-right sm:mt-2 sm:text-left">
+                  <p className="text-sm font-semibold text-[#065F46]">
+                    {shiftRow.freeSeats} {t.common.free}
+                  </p>
+                  <p className="text-[11px] text-[#57534E]">
+                    {shiftRow.occupiedSeats}/{enabledSeats}{" "}
+                    {lang === "hinglish" ? "bhari" : "used"} ·{" "}
+                    {shiftRow.studentsCount}{" "}
+                    {lang === "hinglish" ? "student" : "enrolled"}
+                  </p>
+                </div>
               </button>
             );
           })}

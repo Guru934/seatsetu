@@ -75,7 +75,12 @@ export function Modal({
             <IconX className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-5 pb-safe sm:p-6">{children}</div>
+        <div
+          className="p-5 sm:p-6"
+          style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
