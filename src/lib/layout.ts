@@ -1,6 +1,7 @@
 import { generateId } from "./store";
 import {
   Block,
+  ExtraSeat,
   LayoutTemplate,
   LibrarySettings,
   RowLayoutType,
@@ -97,14 +98,76 @@ export function hasStructuredLayout(block: Block): boolean {
   return Array.isArray(block.layout) && block.layout.length > 0;
 }
 
+export function getExtraSeats(block: Block): ExtraSeat[] {
+  return Array.isArray(block.extraSeats) ? block.extraSeats : [];
+}
+
+export function getExtraSeatMeta(
+  block: Block,
+  seatNumber: number
+): ExtraSeat | null {
+  if (!Array.isArray(block.extraSeats) || block.extraSeats.length === 0) {
+    return null;
+  }
+  return block.extraSeats.find((e) => e.seatNumber === seatNumber) ?? null;
+}
+
+export function isExtraSeat(block: Block, seatNumber: number): boolean {
+  return getExtraSeatMeta(block, seatNumber) !== null;
+}
+
+export function getNextBlockSeatNumber(block: Block): number {
+  const nums = getBlockOrderedSeatNumbers(block);
+  if (nums.length === 0) return Math.max(1, block.seatStart);
+  return Math.max(...nums) + 1;
+}
+
+export function createBulkExtraSeats(
+  existing: ExtraSeat[] | undefined,
+  existingRegularNums: Set<number>,
+  count: number,
+  startNumber: number,
+  label?: string,
+  sectionLabel?: string
+): { nextExtraSeats: ExtraSeat[]; addedCount: number } {
+  const existingMap = new Set((existing ?? []).map((e) => e.seatNumber));
+  const added: ExtraSeat[] = [];
+  let cursor = Math.max(1, Math.floor(startNumber));
+  const target = Math.max(1, Math.min(100, Math.floor(count)));
+  const cleanLabel = label?.trim() || undefined;
+  const cleanSection = sectionLabel?.trim() || undefined;
+
+  let guard = 0;
+  while (added.length < target && guard < 1000) {
+    guard++;
+    if (!existingMap.has(cursor) && !existingRegularNums.has(cursor)) {
+      added.push({
+        seatNumber: cursor,
+        ...(cleanLabel ? { label: cleanLabel } : {}),
+        ...(cleanSection ? { sectionLabel: cleanSection } : {}),
+      });
+      existingMap.add(cursor);
+    }
+    cursor++;
+  }
+
+  return {
+    nextExtraSeats: [...(existing ?? []), ...added].sort(
+      (a, b) => a.seatNumber - b.seatNumber
+    ),
+    addedCount: added.length,
+  };
+}
+
 /**
  * Returns all seat numbers in a block in logical numbering order.
- * Supports both structured row layouts and legacy flat-grid blocks.
+ * Supports structured row layouts, extra/corner/wall seats, and legacy flat-grid blocks.
  */
 export function getBlockOrderedSeatNumbers(block: Block): number[] {
+  const seen = new Set<number>();
+  const nums: number[] = [];
+
   if (hasStructuredLayout(block)) {
-    const seen = new Set<number>();
-    const nums: number[] = [];
     for (const row of block.layout!) {
       for (const n of getRowSeatNumbers(row)) {
         if (!seen.has(n)) {
@@ -113,10 +176,25 @@ export function getBlockOrderedSeatNumbers(block: Block): number[] {
         }
       }
     }
-    return nums;
+  } else {
+    const count = Math.max(0, Math.floor(block.seatCount));
+    for (let idx = 0; idx < count; idx++) {
+      const n = block.seatStart + idx;
+      if (!seen.has(n)) {
+        seen.add(n);
+        nums.push(n);
+      }
+    }
   }
-  const count = Math.max(0, Math.floor(block.seatCount));
-  return Array.from({ length: count }, (_, idx) => block.seatStart + idx);
+
+  for (const extra of getExtraSeats(block)) {
+    if (!seen.has(extra.seatNumber)) {
+      seen.add(extra.seatNumber);
+      nums.push(extra.seatNumber);
+    }
+  }
+
+  return nums;
 }
 
 export function findRowForSeat(block: Block, seatNumber: number): SeatRow | null {
@@ -133,13 +211,15 @@ export function findRowForSeat(block: Block, seatNumber: number): SeatRow | null
 export function getSeatSectionLabel(block: Block, seatNumber: number): string | null {
   const perSeat = block.seatSections?.[String(seatNumber)]?.trim();
   if (perSeat) return perSeat;
+  const extraMeta = getExtraSeatMeta(block, seatNumber);
+  if (extraMeta?.sectionLabel?.trim()) return extraMeta.sectionLabel.trim();
   const row = findRowForSeat(block, seatNumber);
   const rowSection = row?.sectionLabel?.trim();
   return rowSection || null;
 }
 
 /**
- * Formats table/row context for a seat when useful (e.g. "Table 1").
+ * Formats table/row context for a seat when useful (e.g. "Table 1" or "Corner").
  * Returns null if the block uses the legacy flat grid.
  */
 export function getSeatRowContext(
@@ -150,7 +230,10 @@ export function getSeatRowContext(
   const block = settings.blocks.find((b) => b.id === blockId);
   if (!block) return null;
   const row = findRowForSeat(block, seatNumber);
-  return row?.name ?? null;
+  if (row?.name) return row.name;
+  const extra = getExtraSeatMeta(block, seatNumber);
+  if (extra) return extra.label || "Extra";
+  return null;
 }
 
 export interface GenerateRowsParams {
@@ -206,12 +289,13 @@ export function recomputeRowStarts(rows: SeatRow[], initialStart: number): SeatR
 export function computeBlockMetricsFromRows(
   rows: SeatRow[],
   fallbackStart = 1,
-  fallbackCount = 0
+  fallbackCount = 0,
+  extraSeats: ExtraSeat[] = []
 ): { seatStart: number; seatCount: number; seatsPerRow: number } {
   if (rows.length === 0) {
     return {
       seatStart: Math.max(1, fallbackStart),
-      seatCount: Math.max(0, fallbackCount),
+      seatCount: Math.max(0, fallbackCount) + extraSeats.length,
       seatsPerRow: 8,
     };
   }
@@ -221,6 +305,9 @@ export function computeBlockMetricsFromRows(
     for (const n of getRowSeatNumbers(r)) {
       allNums.add(n);
     }
+  }
+  for (const ex of extraSeats) {
+    allNums.add(ex.seatNumber);
   }
   const maxPerSide = Math.max(...rows.map((r) => Math.max(1, r.seatsPerSide)));
   return {

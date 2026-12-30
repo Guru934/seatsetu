@@ -5,6 +5,50 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 9 complete: QR self-registration, smart auto seat assign, extra/corner seats (agy)
+- **QR Join Requests (student self-registration + owner approval)**:
+  - Migration created (**NOT applied** — Muse to apply): `supabase/migrations/0006_phase9_qr_gender.sql`:
+    - `libraries.join_code` unique column + backfill + auto-generation trigger (`generate_join_code`).
+    - `students.gender` and `waiting_list.gender` optional nullable columns (`'male' | 'female' | 'other'`).
+    - `blocks.extra_seats` jsonb (`[]` default) for one-sided corner/wall/window seats.
+    - `public.join_requests` table with partial unique index `(library_id, phone) where status = 'pending'` to prevent duplicate pending requests.
+  - **Security & RLS**:
+    - `anon` users have **NO** SELECT access to `libraries`, `students`, `payments`, `waiting_list`, or `join_requests`.
+    - `anon` has an INSERT-only RLS policy on `join_requests` (`status = 'pending'`, 10-digit phone check, name length check).
+    - Minimal `SECURITY DEFINER` RPCs for `/join/[code]`: `get_public_library_by_join_code(p_code)` (returns only name, area, city, owner_phone, shifts) and `submit_join_request(...)` (validates inputs, blocks spam/blocked phones, prevents duplicates).
+    - Owners can SELECT/UPDATE/DELETE only their own library's requests. Optional admin SELECT policy matches `0004_admin.sql`.
+  - **Public page `/join/[code]`** (`src/app/join/[code]/page.tsx` + `src/components/join/JoinRequestPage.tsx`):
+    - EN/Hinglish toggle, short form (name, 10-digit mobile with `+91`, shift, exam, optional gender, preferred join date, optional notes), honeypot spam field, duplicate/blocked friendly errors, clear confirmation screen (`"Request bhej di gayi hai, library owner confirm karega"`) + owner WhatsApp/call links. Works in both Supabase live mode and demo mode (`nalanda-demo`, localStorage).
+  - **Owner side (`JoinRequestsView.tsx`)**:
+    - New **Join Requests** tab with pending badge count (desktop sidebar, mobile More sheet dot, and **Dashboard** pending requests card).
+    - Pending / Approved / Rejected & Blocked filters, one-tap **Approve** (modal with smart suggested seat + customizable shift/fee/gender/seat + auto monthly fee due date + ready WhatsApp confirmation link), **Reject**, and **Block**.
+    - Seeded 3 realistic pending join requests in `src/lib/seed.ts` for `/demo`.
+  - **Settings QR Poster (`QrPosterCard.tsx`)**:
+    - Uses supervisor-approved `qrcode` dependency (`@types/qrcode` devDependency) — zero external QR APIs.
+    - Displays public join link, copy button, open page link, printable A4 poster (`window.print()` with `print:` layout), and PNG download.
+- **Smart Auto Seat Assign (`src/lib/auto-assign.ts` + `src/lib/suggestion-text.ts`)**:
+  - Pure scoring/ranking engine returning reasons & warnings:
+    - (a) Section label match (`Girls`/`Boys`) — never auto-suggests mismatched section; shows warning on manual override.
+    - (b) Half-booked gap filling — prioritizes open shifts on half-booked seats to preserve full free seats for Full Day students.
+    - (c) Gender comfort — avoids isolating a female student in a row with predominantly male neighbors when better options exist; prefers same-gender neighbors; skipped when gender is unknown.
+    - (d) Same exam/course proximity + AC/Quiet/Window/Corner/Wall preference matching.
+  - Wired into: Join request Approve modal, Waiting List assign, StudentFormModal (**Auto-suggest seat** button + reason chips + manual mismatch warning + optional Gender field), and Dashboard waiting-list match suggestion.
+- **Extra / Corner / Wall Seats**:
+  - `Block.extraSeats?: ExtraSeat[]` with helpers in `src/lib/layout.ts` (`getExtraSeats`, `getExtraSeatMeta`, `isExtraSeat`, `getNextBlockSeatNumber`, `createBulkExtraSeats`).
+  - `ExtraSeatsEditor.tsx` inside `BlockEditorCard.tsx`: bulk add count, continue/custom numbering, label presets (`Corner`, `Wall`, `Window`), optional section label, occupied-seat safety check on removal.
+  - Added discoverable **`+ Wall row`** button in `RowLayoutEditor.tsx`.
+  - `SeatMapView.tsx` renders a dedicated **"Extra seats"** group below the rows with full shift segments, filters, range select, and density support.
+- **Small automations**:
+  - Duplicate student mobile warning in `StudentFormModal.tsx` (`findDuplicateStudentByPhone`).
+  - Dashboard smart waiting-list match card (`getBestWaitingMatch`, shift + gender aware).
+- **Dependencies**: added `qrcode` (supervisor-approved) + `@types/qrcode` (devDependency). No other dependencies added.
+- **i18n**: added `gender`, `joinRequests`, `qrPoster`, `autoAssign`, `extraSeats`, and nav labels in both `en` and `hinglish` in `src/lib/i18n.ts`.
+- **Files touched**: `package.json`, `package-lock.json`, `supabase/migrations/0006_phase9_qr_gender.sql` (new), `src/lib/types.ts`, `src/lib/auto-assign.ts` (new), `src/lib/join-utils.ts` (new), `src/lib/suggestion-text.ts` (new), `src/lib/layout.ts`, `src/lib/seat-utils.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/db.ts`, `src/lib/i18n.ts`, `src/components/Icons.tsx`, `src/components/join/JoinRequestPage.tsx` (new), `src/app/join/[code]/page.tsx` (new), `src/components/demo/QrPosterCard.tsx` (new), `src/components/demo/ExtraSeatsEditor.tsx` (new), `src/components/demo/JoinRequestsView.tsx` (new), `src/components/demo/BlockEditorCard.tsx`, `src/components/demo/RowLayoutEditor.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/WaitingListView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes: `/`, `/_not-found`, `/admin`, `/app`, `/demo`, `/join/[code]` (dynamic), `/login`.
+- **Next**: Muse applies `supabase/migrations/0006_phase9_qr_gender.sql`, verifies `/join/nalanda-demo`, QR poster, Join Requests approve flow, smart auto-assign reasons/warnings, and Extra seats visually, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 8 complete: shift-aware seat map + seat filters + compact density (agy)
 - **Visual design & occupancy logic (`src/lib/seat-occupancy.ts` + `SeatShiftSegments.tsx` + `SeatMapRowRenderer.tsx`)**:
   - Pure occupancy module in `src/lib/seat-occupancy.ts` computes per-seat shift-wise occupancy dynamically from configured non-`full_day` shifts (`getPartialShiftConfigs`, `getSeatOccupancySummary`, `matchesSeatFilter`, `computeSeatFilterCounts`, `getWaitingSuggestionForShift`).

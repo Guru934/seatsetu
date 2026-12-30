@@ -7,11 +7,14 @@ import {
   IconArrowRight,
   IconCheck,
   IconGrid,
+  IconInbox,
   IconPlus,
   IconRupee,
+  IconSparkle,
   IconUsers,
   IconWhatsApp,
 } from "@/components/Icons";
+import { getBestWaitingMatch } from "@/lib/auto-assign";
 import {
   currentMonthPrefix,
   daysUntil,
@@ -29,7 +32,8 @@ import {
   getTotalSeats,
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
-import { AppState, Student } from "@/lib/types";
+import { formatSuggestionReason } from "@/lib/suggestion-text";
+import { AppState, Student, WaitingEntry } from "@/lib/types";
 
 interface DashboardViewProps {
   state: AppState;
@@ -40,11 +44,17 @@ interface DashboardViewProps {
       | "students"
       | "fees"
       | "waiting"
+      | "requests"
       | "reports"
       | "settings"
   ) => void;
   onMarkPaid: (student: Student) => void;
   onOpenAddStudent: () => void;
+  onAssignWaitingMatch?: (
+    entry: WaitingEntry,
+    blockId: string,
+    seatNumber: number
+  ) => void;
 }
 
 export function DashboardView({
@@ -52,9 +62,14 @@ export function DashboardView({
   onNavigate,
   onMarkPaid,
   onOpenAddStudent,
+  onAssignWaitingMatch,
 }: DashboardViewProps) {
   const { t, lang } = useLanguage();
   const { settings, students, payments, waitingList } = state;
+  const pendingJoinCount = (state.joinRequests ?? []).filter(
+    (r) => r.status === "pending"
+  ).length;
+  const waitingMatch = getBestWaitingMatch(waitingList, settings, students);
 
   const totalSeats = getTotalSeats(settings);
   const disabledSeats = getDisabledSeatsCount(settings);
@@ -185,6 +200,86 @@ export function DashboardView({
           </p>
         </div>
       </div>
+
+      {/* Pending QR Join Requests & Smart Waiting Match */}
+      {(pendingJoinCount > 0 || waitingMatch) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {pendingJoinCount > 0 && (
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
+                  <IconInbox className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-semibold text-[#78350F]">
+                      {t.joinRequests.dashboardCardTitle}
+                    </h2>
+                    <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                      {pendingJoinCount}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#92400E]">
+                    {t.joinRequests.dashboardCardSub(pendingJoinCount)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("requests")}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#B45309] px-3.5 text-xs font-semibold text-white transition hover:bg-[#92400E]"
+              >
+                {t.joinRequests.dashboardReviewBtn}
+              </button>
+            </div>
+          )}
+
+          {waitingMatch && (
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] p-4 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+                  <IconSparkle className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-[#134E4A]">
+                    {t.autoAssign.waitingMatchTitle}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#115E59]">
+                    {t.autoAssign.waitingMatchSub(
+                      waitingMatch.entry.name,
+                      waitingMatch.suggestion.displayLabel,
+                      getShiftLabel(settings, waitingMatch.entry.preferredShift)
+                    )}
+                  </p>
+                  {waitingMatch.suggestion.reasons[0] && (
+                    <p className="mt-0.5 text-[11px] font-medium text-teal-800">
+                      {formatSuggestionReason(
+                        t,
+                        waitingMatch.suggestion.reasons[0]
+                      )}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onAssignWaitingMatch
+                    ? onAssignWaitingMatch(
+                        waitingMatch.entry,
+                        waitingMatch.suggestion.blockId,
+                        waitingMatch.suggestion.seatNumber
+                      )
+                    : onNavigate("waiting")
+                }
+                className="min-h-[38px] shrink-0 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+              >
+                {t.autoAssign.waitingMatchAssign}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Shift availability */}
       <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">

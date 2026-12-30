@@ -30,10 +30,12 @@ import {
 } from "@/lib/types";
 import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
+import { QrPosterCard } from "./QrPosterCard";
 import { WhatsAppTemplateCard } from "./WhatsAppTemplateCard";
 
 interface SettingsViewProps {
   state: AppState;
+  isDemo?: boolean;
   onUpdateSettings: (next: LibrarySettings, toastMessage?: string) => void;
   subscriptionPlan?: SubscriptionPlan;
   subscriptionSummary?: SubscriptionSummary | null;
@@ -66,6 +68,7 @@ const DEFAULT_SHIFT_PRESETS: Record<Shift, ShiftConfig> = {
 
 export function SettingsView({
   state,
+  isDemo = false,
   onUpdateSettings,
   subscriptionPlan,
   subscriptionSummary,
@@ -468,6 +471,9 @@ export function SettingsView({
           </div>
         </form>
       </section>
+
+      {/* QR Poster for student self-registration */}
+      <QrPosterCard settings={settings} isDemo={isDemo} />
 
       {/* WhatsApp Reminder Template */}
       <WhatsAppTemplateCard

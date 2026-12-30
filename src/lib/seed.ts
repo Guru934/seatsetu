@@ -1,7 +1,9 @@
 import { addDays, formatMonthLabel, todayISO } from "./date";
+import { DEMO_JOIN_CODE } from "./join-utils";
 import { DEFAULT_WHATSAPP_TEMPLATE, makeSeatId } from "./seat-utils";
 import {
   AppState,
+  JoinRequest,
   LibrarySettings,
   PaymentRecord,
   Student,
@@ -19,6 +21,7 @@ export function createDefaultSettings(): LibrarySettings {
     ownerPhone: "9835099887",
     upiId: "nalandalibrary@upi",
     whatsappTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+    joinCode: DEMO_JOIN_CODE,
     blocks: [
       {
         id: DEFAULT_BLOCK_ID,
@@ -109,6 +112,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -120),
       feeDueDate: addDays(today, 14),
       examTarget: "BPSC",
+      gender: "male",
     }),
     seedStudent({
       id: "st-2",
@@ -120,6 +124,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -95),
       feeDueDate: addDays(today, -3), // expired
       examTarget: "NEET",
+      gender: "female",
     }),
     seedStudent({
       id: "st-3",
@@ -131,6 +136,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -62),
       feeDueDate: addDays(today, 2), // expiring
       examTarget: "SSC",
+      gender: "male",
     }),
     seedStudent({
       id: "st-4",
@@ -142,6 +148,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -88),
       feeDueDate: addDays(today, 18),
       examTarget: "Banking",
+      gender: "female",
     }),
     seedStudent({
       id: "st-5",
@@ -153,6 +160,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -45),
       feeDueDate: addDays(today, 6), // due this week
       examTarget: "SSC",
+      gender: "male",
     }),
     seedStudent({
       id: "st-6",
@@ -164,6 +172,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -150),
       feeDueDate: addDays(today, 22),
       examTarget: "BPSC",
+      gender: "female",
     }),
     seedStudent({
       id: "st-7",
@@ -175,6 +184,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -33),
       feeDueDate: addDays(today, 0), // expiring today
       examTarget: "JEE",
+      gender: "male",
     }),
     seedStudent({
       id: "st-8",
@@ -186,6 +196,7 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -75),
       feeDueDate: addDays(today, 11),
       examTarget: "Banking",
+      gender: "female",
     }),
 
     // Evening shift (8 students — seats 1..5 shared with Morning, 9..11 evening only)
@@ -573,11 +584,51 @@ export function createSeedState(): AppState {
     }),
   ];
 
+  const now = Date.now();
+  const joinRequests: JoinRequest[] = [
+    {
+      id: "jr-1",
+      name: "Aarti Kumari",
+      phone: "9334512301",
+      preferredShift: "evening",
+      examTarget: "BPSC",
+      gender: "female",
+      preferredJoinDate: today,
+      notes: "AC row preferred if available",
+      status: "pending",
+      createdAt: new Date(now - 25 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "jr-2",
+      name: "Ravi Shankar",
+      phone: "8709623402",
+      preferredShift: "morning",
+      examTarget: "SSC",
+      gender: "male",
+      preferredJoinDate: addDays(today, 1),
+      status: "pending",
+      createdAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "jr-3",
+      name: "Tanya Roy",
+      phone: "7903734503",
+      preferredShift: "full_day",
+      examTarget: "NEET",
+      gender: "female",
+      preferredJoinDate: addDays(today, 2),
+      notes: "Quiet corner seat chahiye",
+      status: "pending",
+      createdAt: new Date(now - 5 * 60 * 60 * 1000).toISOString(),
+    },
+  ];
+
   return {
     settings: createDefaultSettings(),
     students,
     leftStudents,
     payments,
     waitingList,
+    joinRequests,
   };
 }

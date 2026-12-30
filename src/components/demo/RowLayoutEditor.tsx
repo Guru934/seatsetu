@@ -43,17 +43,17 @@ export function RowLayoutEditor({
     setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, ...patch } : r)));
   }
 
-  function handleAddRow() {
+  function handleAddRow(forceType?: RowLayoutType) {
     setError(null);
     setAffected([]);
     const lastRow = rows[rows.length - 1];
     const nextStart = lastRow ? getRowSeatEnd(lastRow) + 1 : block.seatStart;
-    const layoutType: RowLayoutType = lastRow?.layoutType ?? "double";
+    const layoutType: RowLayoutType = forceType ?? lastRow?.layoutType ?? "double";
     const newRow: SeatRow = {
       id: generateId("row"),
       name: `${DEFAULT_ROW_NAME_PREFIX[layoutType]} ${rows.length + 1}`,
       layoutType,
-      seatsPerSide: lastRow?.seatsPerSide ?? 8,
+      seatsPerSide: forceType === "single" ? 6 : lastRow?.seatsPerSide ?? 8,
       seatStart: nextStart,
     };
     setRows((prev) => [...prev, newRow]);
@@ -112,7 +112,8 @@ export function RowLayoutEditor({
     const metrics = computeBlockMetricsFromRows(
       rows,
       block.seatStart,
-      block.seatCount
+      block.seatCount,
+      block.extraSeats ?? []
     );
     const validSeatSet = new Set<number>();
     for (const r of rows) {
@@ -160,7 +161,14 @@ export function RowLayoutEditor({
           </button>
           <button
             type="button"
-            onClick={handleAddRow}
+            onClick={() => handleAddRow("single")}
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-[11px] font-semibold text-[#1C1917] transition hover:bg-[#F4EFE6]"
+          >
+            {t.extraSeats.addWallRowBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAddRow()}
             className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
           >
             <IconPlus className="h-3.5 w-3.5" />

@@ -29,7 +29,17 @@ export type SeatFilter =
 
 export type PaymentMethod = "UPI" | "Cash";
 
+export type Gender = "male" | "female" | "other";
+
+export type JoinRequestStatus = "pending" | "approved" | "rejected" | "blocked";
+
 export type RowLayoutType = "double" | "single" | "cabin";
+
+export interface ExtraSeat {
+  seatNumber: number;
+  label?: string; // e.g. "Corner", "Wall", "Window"
+  sectionLabel?: string; // optional section label e.g. "Girls", "AC", "Quiet"
+}
 
 export interface SeatRow {
   id: string;
@@ -60,6 +70,7 @@ export interface Block {
   seatsPerRow: number;
   disabledSeats: number[];
   layout?: SeatRow[]; // optional; absent/empty falls back to flat grid
+  extraSeats?: ExtraSeat[]; // optional one-sided corner/wall/window seats outside rows
   seatSections?: Record<string, string>; // optional seatNumber -> section label (e.g. "14": "Girls")
 }
 
@@ -79,6 +90,7 @@ export interface LibrarySettings {
   ownerPhone: string;
   upiId: string;
   whatsappTemplate?: string;
+  joinCode?: string; // unique public code for QR student self-registration
   blocks: Block[];
   shifts: ShiftConfig[];
 }
@@ -102,6 +114,7 @@ export interface Student {
   feeDueDate: string; // YYYY-MM-DD
   leftDate?: string; // YYYY-MM-DD (set when student leaves / becomes inactive)
   examTarget: ExamTarget;
+  gender?: Gender; // optional
   notes?: string;
 }
 
@@ -127,7 +140,33 @@ export interface WaitingEntry {
   examTarget: ExamTarget;
   requestedDate: string; // YYYY-MM-DD
   budgetFee: number;
+  gender?: Gender; // optional
   notes?: string;
+}
+
+export interface JoinRequest {
+  id: string;
+  name: string;
+  phone: string;
+  preferredShift: Shift;
+  examTarget: ExamTarget;
+  gender?: Gender;
+  preferredJoinDate: string; // YYYY-MM-DD
+  notes?: string;
+  status: JoinRequestStatus;
+  createdAt: string; // ISO timestamp
+  decidedAt?: string;
+  decidedStudentId?: string;
+}
+
+export interface PublicLibraryInfo {
+  id: string;
+  joinCode: string;
+  name: string;
+  area: string;
+  city: string;
+  ownerPhone: string;
+  shifts: ShiftConfig[];
 }
 
 export interface AppState {
@@ -136,6 +175,7 @@ export interface AppState {
   leftStudents?: Student[];
   payments: PaymentRecord[];
   waitingList: WaitingEntry[];
+  joinRequests?: JoinRequest[];
 }
 
 export type SubscriptionPlan = "trial" | "basic" | "pro";

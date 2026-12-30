@@ -5,9 +5,14 @@ import {
   AppState,
   Block,
   ExamTarget,
+  ExtraSeat,
+  Gender,
+  JoinRequest,
+  JoinRequestStatus,
   LibrarySettings,
   PaymentMethod,
   PaymentRecord,
+  PublicLibraryInfo,
   SeatRow,
   Shift,
   ShiftConfig,
@@ -48,6 +53,7 @@ interface LibraryRow {
   owner_phone: string;
   upi_id: string;
   whatsapp_template?: string | null;
+  join_code?: string | null;
 }
 
 interface BlockRow {
@@ -60,6 +66,7 @@ interface BlockRow {
   seats_per_row: number;
   disabled_seats: number[] | null;
   layout?: SeatRow[] | null;
+  extra_seats?: ExtraSeat[] | null;
   seat_sections?: Record<string, string> | null;
 }
 
@@ -85,6 +92,7 @@ interface StudentRow {
   due_date: string;
   left_date?: string | null;
   exam_target: string;
+  gender?: string | null;
   notes: string | null;
   status: string;
 }
@@ -112,7 +120,24 @@ interface WaitingRow {
   exam_target: string;
   requested_date: string;
   budget_fee: number;
+  gender?: string | null;
   notes: string | null;
+}
+
+interface JoinRequestRow {
+  id: string;
+  library_id: string;
+  name: string;
+  phone: string;
+  preferred_shift_id: string;
+  exam_target: string;
+  gender?: string | null;
+  preferred_join_date: string;
+  notes: string | null;
+  status: string;
+  decided_student_id: string | null;
+  decided_at: string | null;
+  created_at: string;
 }
 
 interface SubscriptionRow {
@@ -129,6 +154,10 @@ interface SubscriptionRow {
 function mapBlock(row: BlockRow): Block {
   const layout =
     Array.isArray(row.layout) && row.layout.length > 0 ? row.layout : undefined;
+  const extraSeats =
+    Array.isArray(row.extra_seats) && row.extra_seats.length > 0
+      ? row.extra_seats
+      : undefined;
   const seatSections =
     row.seat_sections && typeof row.seat_sections === "object"
       ? row.seat_sections
@@ -142,6 +171,7 @@ function mapBlock(row: BlockRow): Block {
     seatsPerRow: row.seats_per_row,
     disabledSeats: Array.isArray(row.disabled_seats) ? row.disabled_seats : [],
     ...(layout ? { layout } : {}),
+    ...(extraSeats ? { extraSeats } : {}),
     ...(seatSections ? { seatSections } : {}),
   };
 }
@@ -154,6 +184,11 @@ function mapShift(row: ShiftRow): ShiftConfig {
     endTime: row.end_time,
     defaultFee: row.default_fee,
   };
+}
+
+function mapGender(val: string | null | undefined): Gender | undefined {
+  if (val === "male" || val === "female" || val === "other") return val;
+  return undefined;
 }
 
 function mapStudent(row: StudentRow): Student {
@@ -170,6 +205,7 @@ function mapStudent(row: StudentRow): Student {
     feeDueDate: resolveMonthlyDueDate(row.join_date, row.due_date),
     leftDate: row.left_date ?? undefined,
     examTarget: row.exam_target as ExamTarget,
+    gender: mapGender(row.gender),
     notes: row.notes ?? undefined,
   };
 }
@@ -201,8 +237,48 @@ function mapWaiting(row: WaitingRow): WaitingEntry {
     examTarget: row.exam_target as ExamTarget,
     requestedDate: row.requested_date,
     budgetFee: row.budget_fee,
+    gender: mapGender(row.gender),
     notes: row.notes ?? undefined,
   };
+}
+
+function mapJoinRequest(row: JoinRequestRow): JoinRequest {
+  const status: JoinRequestStatus =
+    row.status === "approved" ||
+    row.status === "rejected" ||
+    row.status === "blocked"
+      ? row.status
+      : "pending";
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    preferredShift: row.preferred_shift_id as Shift,
+    examTarget: row.exam_target as ExamTarget,
+    gender: mapGender(row.gender),
+    preferredJoinDate: row.preferred_join_date,
+    notes: row.notes ?? undefined,
+    status,
+    createdAt: row.created_at,
+    decidedAt: row.decided_at ?? undefined,
+    decidedStudentId: row.decided_student_id ?? undefined,
+  };
+}
+
+export async function loadJoinRequests(
+  supabase: SupabaseClient,
+  libraryId: string
+): Promise<JoinRequest[]> {
+  const { data, error } = await supabase
+    .from("join_requests")
+    .select("*")
+    .eq("library_id", libraryId)
+    .order("created_at", { ascending: false });
+  if (error) {
+    // Gracefully handle case where migration 0006 hasn't been applied yet
+    return [];
+  }
+  return ((data ?? []) as JoinRequestRow[]).map(mapJoinRequest);
 }
 
 function mapSubscription(row: SubscriptionRow): SubscriptionInfo {
@@ -276,6 +352,7 @@ export async function loadLibraryState(
     paymentsRes,
     waitingRes,
     subscription,
+    joinRequests,
   ] = await Promise.all([
     supabase
       .from("blocks")
@@ -300,6 +377,7 @@ export async function loadLibraryState(
       .eq("library_id", libraryId)
       .order("created_at", { ascending: true }),
     loadSubscription(supabase, libraryId),
+    loadJoinRequests(supabase, libraryId),
   ]);
 
   if (blocksRes.error) throw blocksRes.error;
@@ -321,6 +399,7 @@ export async function loadLibraryState(
     ownerPhone: library.owner_phone ?? "",
     upiId: library.upi_id ?? "",
     whatsappTemplate: library.whatsapp_template ?? undefined,
+    joinCode: library.join_code ?? undefined,
     blocks,
     shifts,
   };
@@ -342,6 +421,7 @@ export async function loadLibraryState(
       leftStudents,
       payments: ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment),
       waitingList: ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting),
+      joinRequests,
     },
   };
 }
@@ -495,6 +575,7 @@ export async function saveSettings(
       seats_per_row: b.seatsPerRow,
       disabled_seats: b.disabledSeats,
       layout: b.layout && b.layout.length > 0 ? b.layout : null,
+      extra_seats: b.extraSeats && b.extraSeats.length > 0 ? b.extraSeats : [],
       seat_sections: b.seatSections ?? {},
     }));
     const { error: blockUpsertErr } = await supabase
@@ -574,6 +655,7 @@ export async function upsertStudent(
     join_date: student.joinDate,
     due_date: student.feeDueDate,
     exam_target: student.examTarget,
+    gender: student.gender ?? null,
     notes: student.notes ?? null,
     status: "active",
   };
@@ -668,6 +750,7 @@ export async function addWaitingEntry(
       exam_target: entry.examTarget,
       requested_date: entry.requestedDate,
       budget_fee: entry.budgetFee,
+      gender: entry.gender ?? null,
       notes: entry.notes ?? null,
     })
     .select("*")
@@ -692,4 +775,106 @@ export async function removeWaitingEntry(
     .eq("id", id);
 
   if (error) throw error;
+}
+
+// --- Phase 9: Join Request Owner & Public RPC Helpers ---
+
+export async function updateJoinRequestStatus(
+  supabase: SupabaseClient,
+  libraryId: string,
+  requestId: string,
+  status: JoinRequestStatus,
+  decidedStudentId?: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("join_requests")
+    .update({
+      status,
+      decided_at: new Date().toISOString(),
+      decided_student_id: decidedStudentId ?? null,
+    })
+    .eq("library_id", libraryId)
+    .eq("id", requestId);
+  if (error) throw error;
+}
+
+export async function deleteJoinRequest(
+  supabase: SupabaseClient,
+  libraryId: string,
+  requestId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("join_requests")
+    .delete()
+    .eq("library_id", libraryId)
+    .eq("id", requestId);
+  if (error) throw error;
+}
+
+export async function fetchPublicLibraryByJoinCode(
+  supabase: SupabaseClient,
+  joinCode: string
+): Promise<PublicLibraryInfo | null> {
+  const { data, error } = await supabase.rpc(
+    "get_public_library_by_join_code",
+    { p_code: joinCode }
+  );
+  if (error || !data) return null;
+  const obj = data as Record<string, unknown>;
+  if (typeof obj.id !== "string" || typeof obj.name !== "string") return null;
+  return {
+    id: obj.id,
+    joinCode: typeof obj.joinCode === "string" ? obj.joinCode : joinCode,
+    name: obj.name,
+    area: typeof obj.area === "string" ? obj.area : "",
+    city: typeof obj.city === "string" ? obj.city : "Patna",
+    ownerPhone: typeof obj.ownerPhone === "string" ? obj.ownerPhone : "",
+    shifts: Array.isArray(obj.shifts) ? (obj.shifts as ShiftConfig[]) : [],
+  };
+}
+
+export type SubmitJoinRequestResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "invalid_name"
+        | "invalid_phone"
+        | "invalid_shift"
+        | "library_not_found"
+        | "blocked"
+        | "duplicate_pending"
+        | "unknown";
+    };
+
+export async function submitPublicJoinRequest(
+  supabase: SupabaseClient,
+  params: {
+    joinCode: string;
+    name: string;
+    phone: string;
+    shift: Shift;
+    examTarget: ExamTarget;
+    gender?: Gender;
+    preferredJoinDate: string;
+    notes?: string;
+  }
+): Promise<SubmitJoinRequestResult> {
+  const { data, error } = await supabase.rpc("submit_join_request", {
+    p_code: params.joinCode,
+    p_name: params.name,
+    p_phone: params.phone,
+    p_shift: params.shift,
+    p_exam: params.examTarget,
+    p_gender: params.gender ?? null,
+    p_join_date: params.preferredJoinDate,
+    p_notes: params.notes ?? null,
+  });
+  if (error) return { ok: false, error: "unknown" };
+  const obj = (data ?? {}) as { ok?: boolean; error?: string };
+  if (obj.ok) return { ok: true };
+  return {
+    ok: false,
+    error: (obj.error as SubmitJoinRequestResult extends { ok: false; error: infer E } ? E : never) ?? "unknown",
+  };
 }

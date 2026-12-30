@@ -69,7 +69,10 @@ export function formatStudentSeatLabel(
 }
 
 export function getTotalSeats(settings: LibrarySettings): number {
-  return settings.blocks.reduce((sum, b) => sum + Math.max(0, b.seatCount), 0);
+  return settings.blocks.reduce(
+    (sum, b) => sum + getBlockSeatNumbers(b).length,
+    0
+  );
 }
 
 export function getDisabledSeatsCount(settings: LibrarySettings): number {

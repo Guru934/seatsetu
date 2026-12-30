@@ -1,0 +1,27 @@
+SeatSetu Phase 9 implement karo: automation — QR student self-registration with owner approval, smart auto seat assign (half-shift + gender/section aware), extra/corner wall seats. Pehle AGENTS.md, docs/PROGRESS.md (latest), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live site, Google login, UPI gpslabs@slc, EN/Hinglish, premium UI, Phase 7 layout, Phase 8 shift-aware map — sab intact. Nayi strings dono language me i18n se.
+
+GURU KA INTENT: Kaam aasaan ho, manually kam karna pade. QR laga kar student khud apni details daal sake, lekin student galat detail bhi daal sakta hai isliye owner approval zaroori. Jo automate ho sake karo: auto seat assign — half-day wala student seedha wahan jaye jahan woh shift khaali hai. Ladka/ladki ka dhyan: ek row me zyada ladke hon aur ek ladki akeli pad jaye, aisa auto-assign na kare; lekin final decision owner ka. Extra seats jo alag row/corner/deewaar side hoti hain (double-sided nahi, one-sided) woh bhi add ho sakein.
+
+1. QR JOIN REQUESTS (student self-registration, owner approval):
+- Har library ka ek join code/slug (migration 0006: libraries.join_code unique, join_requests table, students.gender nullable). Public page /join/[code]: library naam, chhota form — naam, mobile (10-digit validation, +91 auto), shift preference, exam/course, gender (optional), kab se join karna hai. EN/Hinglish toggle wahan bhi. Submit par request pending me jaye, student ko saaf message: "Request bhej di gayi hai, library owner confirm karega" + library ka contact/WhatsApp agar owner ne diya ho.
+- Security: anon user sirf apni request INSERT kar sake, koi data READ na kar sake (RLS). Duplicate pending request same mobile+library par roko (friendly message). Basic spam protection: honeypot field + form validation; owner requests ko reject/block kar sake. Galat detail ka risk approval se handle hoga — bina owner approve kiye student/seat kabhi create na ho.
+- Owner side: app me "Join requests" section (dashboard badge count ke saath), har request par naam/mobile/shift/exam/gender/time, ek tap Approve (smart suggested seat dikha kar, badal bhi sake) ya Reject. Approve par student create + seat assign + fee due date auto. WhatsApp par student ko confirmation message bhejne ka ready link (owner tap kare).
+- Settings me "QR poster" — join link + QR code, print/share karne layak saaf poster view (library naam, "Scan karke seat ke liye request bhejein"). QR ke liye chhoti dependency `qrcode` supervisor-approved hai (PROGRESS me note karo); external QR API use mat karo.
+- Demo mode: join requests ka demo data + approve flow demo me bhi kaam kare (localStorage), taaki owner ko dikhaya ja sake.
+
+2. SMART AUTO SEAT ASSIGN (src/lib pure logic, reason ke saath):
+- Suggestion engine: diye gaye shift/gender/exam/budget par best seat chune aur wajah bataye ("Evening free hai is half-booked seat par", "Girls section me hai", "Same exam ke students ke paas").
+- Rules priority: (a) section label match — Girls label wali seat ladki ko, Boys label wali ladke ko; galat section kabhi auto-suggest na ho, owner manually de toh warning. (b) Half-booked seat ki free shift pehle bharo (gap filling), taaki poori free seats Full Day walon ke liye bachein. Full Day student ko poori free seat. (c) Gender comfort: ladki ko aisi row/table me akeli na daalo jahan baaki sab ladke hon agar koi aur option ho; same-gender neighbours ko preference. Gender unknown ho toh ye rule skip. (d) Same exam/course ke paas preference, AC/Quiet label preference agar student ne manga ho.
+- Jahan-jahan assign hota hai wahan use karo: join request approve, waiting list assign, naya student add (auto-suggest button), seat sheet free-shift assign. Owner hamesha seat badal sakta hai — automation suggestion hai, zabardasti nahi.
+- Student form me gender optional field (Male/Female/na bataye), existing students par koi zabardasti nahi.
+
+3. EXTRA / CORNER / WALL SEATS:
+- Layout me "extra seats" add karne ka option: hall me kuch seats jo kisi table/row ka hissa nahi — corner, deewaar side (one-sided), window side. Owner: kitni extra seats, numbering kahan se (continue ya custom), label/note (Corner/Wall/Window), section label optional. Ek saath bulk add ho, seat map me alag "Extra seats" group me saaf dikhen, shift/status/filter sab unpar bhi kaam kare.
+- Row editor se single (wall-side) row add karna bhi asaan aur discoverable rakho.
+
+4. CHHOTI AUTOMATIONS (agar samay bache, priority upar wali teen):
+- Duplicate student detection: same mobile se dusra student add ho toh warning.
+- Seat khaali hote hi waiting list ka best match dashboard par suggestion (shift+gender aware).
+
+Rules: qrcode ke alawa nayi dependency nahi; types types.ts me; logic lib me; file badi ho toh split; har button kaam kare; migration file banao, apply Muse karega.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (QR flow, security/RLS, auto-assign rules, extra seats, migration 0006, qrcode dependency note, files, build) + ROADMAP update. Deploy/push/migration-apply mat karo.

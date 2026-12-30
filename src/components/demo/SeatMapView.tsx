@@ -6,6 +6,7 @@ import { IconGrid, IconSparkle } from "@/components/Icons";
 import { formatINR } from "@/lib/date";
 import {
   applySectionLabelToSeats,
+  getExtraSeats,
   getSeatsInRange,
   hasStructuredLayout,
 } from "@/lib/layout";
@@ -626,33 +627,96 @@ export function SeatMapView({
                         : `repeat(${cols}, minmax(66px, 1fr))`,
                     }}
                   >
-                    {summaries.map((summary) => {
+                    {summaries
+                      .filter(
+                        (s) =>
+                          !getExtraSeats(block).some(
+                            (ex) => ex.seatNumber === s.seatNumber
+                          )
+                      )
+                      .map((summary) => {
+                        const isMatch = matchingSeatIds.has(summary.seatId);
+                        return (
+                          <SeatCell
+                            key={summary.seatId}
+                            summary={summary}
+                            settings={settings}
+                            block={block}
+                            viewMode={effectiveViewMode}
+                            density={density}
+                            selectMode={selectMode}
+                            isSelected={
+                              selectedBlockId === block.id &&
+                              selectedSet.has(summary.seatNumber)
+                            }
+                            isRangeAnchor={
+                              selectedBlockId === block.id &&
+                              rangeAnchorSeat === summary.seatNumber
+                            }
+                            isDimmed={
+                              !selectMode && hasActiveFilter && !isMatch
+                            }
+                            isHighlighted={
+                              !selectMode && hasActiveFilter && isMatch
+                            }
+                            onTap={handleTapSeat}
+                          />
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {/* Dedicated Extra / Corner / Wall Seats Group */}
+              {getExtraSeats(block).length > 0 && (
+                <div className="mt-4 rounded-xl border border-dashed border-[#D6CFC2] bg-[#FAF7F2]/70 p-2.5 sm:p-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#1C1917]">
+                        {t.extraSeats.groupHeading}
+                      </span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#57534E] ring-1 ring-[#E7E2D9]">
+                        {t.extraSeats.groupSub}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-medium uppercase tracking-wide text-[#57534E]">
+                      {getExtraSeats(block).length} {t.common.seats}
+                    </span>
+                  </div>
+                  <div className={`flex flex-wrap ${isCompact ? "gap-1.5" : "gap-2"}`}>
+                    {getExtraSeats(block).map((extra) => {
+                      const summary = summaryByNumber.get(extra.seatNumber);
+                      if (!summary) return null;
                       const isMatch = matchingSeatIds.has(summary.seatId);
                       return (
-                        <SeatCell
-                          key={summary.seatId}
-                          summary={summary}
-                          settings={settings}
-                          block={block}
-                          viewMode={effectiveViewMode}
-                          density={density}
-                          selectMode={selectMode}
-                          isSelected={
-                            selectedBlockId === block.id &&
-                            selectedSet.has(summary.seatNumber)
-                          }
-                          isRangeAnchor={
-                            selectedBlockId === block.id &&
-                            rangeAnchorSeat === summary.seatNumber
-                          }
-                          isDimmed={
-                            !selectMode && hasActiveFilter && !isMatch
-                          }
-                          isHighlighted={
-                            !selectMode && hasActiveFilter && isMatch
-                          }
-                          onTap={handleTapSeat}
-                        />
+                        <div key={summary.seatId} className="flex flex-col items-center gap-1">
+                          <SeatCell
+                            summary={summary}
+                            settings={settings}
+                            block={block}
+                            viewMode={effectiveViewMode}
+                            density={density}
+                            selectMode={selectMode}
+                            isSelected={
+                              selectedBlockId === block.id &&
+                              selectedSet.has(summary.seatNumber)
+                            }
+                            isRangeAnchor={
+                              selectedBlockId === block.id &&
+                              rangeAnchorSeat === summary.seatNumber
+                            }
+                            isDimmed={!selectMode && hasActiveFilter && !isMatch}
+                            isHighlighted={!selectMode && hasActiveFilter && isMatch}
+                            onTap={handleTapSeat}
+                          />
+                          {(extra.label || extra.sectionLabel) && (
+                            <span className="max-w-[74px] truncate text-[9px] font-medium text-[#57534E]">
+                              {[extra.label, extra.sectionLabel]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

@@ -11,12 +11,14 @@ import { IconAlert, IconArrowRight } from "@/components/Icons";
 import {
   addWaitingEntry,
   createLibraryFromOnboarding,
+  deleteJoinRequest,
   deleteStudent,
   loadLibraryState,
   OnboardingInput,
   recordPayment,
   removeWaitingEntry,
   saveSettings,
+  updateJoinRequestStatus,
   upsertStudent,
 } from "@/lib/db";
 import { getSubscriptionSummary } from "@/lib/subscription";
@@ -154,6 +156,16 @@ export function AppShell() {
         recordPayment(supabase, libraryId, studentId, newDueDate, payment),
       onAddWaiting: (entry) => addWaitingEntry(supabase, libraryId, entry),
       onRemoveWaiting: (id) => removeWaitingEntry(supabase, libraryId, id),
+      onUpdateJoinRequestStatus: (requestId, status, decidedStudentId) =>
+        updateJoinRequestStatus(
+          supabase,
+          libraryId,
+          requestId,
+          status,
+          decidedStudentId
+        ),
+      onDeleteJoinRequest: (requestId) =>
+        deleteJoinRequest(supabase, libraryId, requestId),
     };
   }, [libraryId]);
 

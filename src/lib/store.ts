@@ -1,3 +1,4 @@
+import { DEMO_JOIN_CODE } from "./join-utils";
 import { resolveMonthlyDueDate } from "./date";
 import { createSeedState } from "./seed";
 import { AppState, Block, SeatRow, ShiftConfig } from "./types";
@@ -114,12 +115,19 @@ export function loadState(): AppState {
     }
     return {
       ...parsed,
+      settings: {
+        ...parsed.settings,
+        joinCode: parsed.settings.joinCode || DEMO_JOIN_CODE,
+      },
       students: parsed.students.map((s) => ({
         ...s,
         feeDueDate: resolveMonthlyDueDate(s.joinDate, s.feeDueDate),
       })),
       leftStudents: Array.isArray(parsed.leftStudents)
         ? parsed.leftStudents
+        : [],
+      joinRequests: Array.isArray(parsed.joinRequests)
+        ? parsed.joinRequests
         : [],
     };
   } catch {

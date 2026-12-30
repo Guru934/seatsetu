@@ -3,6 +3,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
+import { IconAlert, IconSparkle } from "@/components/Icons";
+import {
+  findDuplicateStudentByPhone,
+  getBestSeatSuggestion,
+  getSeatAssignmentWarnings,
+  suggestSeats,
+} from "@/lib/auto-assign";
 import { addMonths, resolveMonthlyDueDate, todayISO } from "@/lib/date";
 import {
   formatStudentSeatLabel,
@@ -16,8 +23,13 @@ import {
   parseSeatId,
 } from "@/lib/seat-utils";
 import {
+  formatSuggestionReason,
+  formatSuggestionWarning,
+} from "@/lib/suggestion-text";
+import {
   EXAM_TARGETS,
   ExamTarget,
+  Gender,
   LibrarySettings,
   Shift,
   Student,
@@ -37,6 +49,7 @@ interface StudentFormModalProps {
     shift?: Shift;
     monthlyFee?: number;
     examTarget?: ExamTarget;
+    gender?: Gender;
     notes?: string;
   } | null;
   onSave: (studentData: Omit<Student, "id">, existingId?: string) => void;
@@ -62,8 +75,10 @@ export function StudentFormModal({
   const [joinDate, setJoinDate] = useState<string>(todayISO());
   const [feeDueDate, setFeeDueDate] = useState<string>(addMonths(todayISO(), 1));
   const [examTarget, setExamTarget] = useState<ExamTarget>("BPSC");
+  const [gender, setGender] = useState<Gender | "">("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [lastSuggestedSeatId, setLastSuggestedSeatId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -77,7 +92,9 @@ export function StudentFormModal({
       setJoinDate(editingStudent.joinDate);
       setFeeDueDate(editingStudent.feeDueDate);
       setExamTarget(editingStudent.examTarget);
+      setGender(editingStudent.gender ?? "");
       setNotes(editingStudent.notes ?? "");
+      setLastSuggestedSeatId(null);
     } else {
       const candidateShift = initialValues?.shift;
       const defShift =
@@ -85,12 +102,21 @@ export function StudentFormModal({
           ? candidateShift
           : settings.shifts[0]?.id ?? "morning";
 
-      const grouped = getFreeSeatsByBlock(settings, students, defShift);
-      const firstFree = grouped.flatMap((g) => g.seats)[0];
+      const defGender = initialValues?.gender;
+      const best = getBestSeatSuggestion(
+        {
+          shift: defShift,
+          gender: defGender,
+          examTarget: initialValues?.examTarget ?? "BPSC",
+          notes: initialValues?.notes,
+        },
+        settings,
+        students
+      );
       const defSeatId =
         initialValues?.blockId && initialValues?.seatNumber !== undefined
           ? makeSeatId(initialValues.blockId, initialValues.seatNumber)
-          : firstFree?.seatId ?? "";
+          : best?.seatId ?? "";
       const defFee =
         initialValues?.monthlyFee ?? getShiftDefaultFee(settings, defShift);
       const today = todayISO();
@@ -99,10 +125,14 @@ export function StudentFormModal({
       setPhone(initialValues?.phone ?? "");
       setShift(defShift);
       setSelectedSeatId(defSeatId);
+      setLastSuggestedSeatId(
+        initialValues?.blockId === undefined && best ? best.seatId : null
+      );
       setMonthlyFee(String(defFee));
       setJoinDate(today);
       setFeeDueDate(addMonths(today, 1));
       setExamTarget(initialValues?.examTarget ?? "BPSC");
+      setGender(defGender ?? "");
       setNotes(initialValues?.notes ?? "");
     }
   }, [open, editingStudent, initialValues, students, settings]);
@@ -116,6 +146,32 @@ export function StudentFormModal({
   const totalFreeForShift = useMemo(
     () => freeByBlock.reduce((sum, g) => sum + g.seats.length, 0),
     [freeByBlock]
+  );
+
+  const duplicateStudent = useMemo(
+    () => findDuplicateStudentByPhone(students, phone, editingStudent?.id),
+    [students, phone, editingStudent?.id]
+  );
+
+  const rankedSuggestions = useMemo(
+    () =>
+      suggestSeats(
+        {
+          shift,
+          gender: gender || undefined,
+          examTarget,
+          notes,
+          excludeStudentId: editingStudent?.id,
+        },
+        settings,
+        students
+      ),
+    [shift, gender, examTarget, notes, editingStudent?.id, settings, students]
+  );
+
+  const activeSeatSuggestion = useMemo(
+    () => rankedSuggestions.find((s) => s.seatId === selectedSeatId) ?? null,
+    [rankedSuggestions, selectedSeatId]
   );
 
   const parsedSeat = parseSeatId(selectedSeatId);
@@ -136,6 +192,23 @@ export function StudentFormModal({
           editingStudent?.id
         )
       : undefined;
+
+  const manualWarnings = useMemo(() => {
+    if (!selectedBlock || !parsedSeat || !gender || seatIsDisabled) return [];
+    return getSeatAssignmentWarnings(
+      selectedBlock,
+      parsedSeat.seatNumber,
+      { gender: gender as Gender, excludeStudentId: editingStudent?.id },
+      students
+    );
+  }, [selectedBlock, parsedSeat, gender, seatIsDisabled, editingStudent?.id, students]);
+
+  function handleAutoSuggestSeat() {
+    const best = rankedSuggestions[0];
+    if (!best) return;
+    setSelectedSeatId(best.seatId);
+    setLastSuggestedSeatId(best.seatId);
+  }
 
   function handleShiftChange(newShift: Shift) {
     setShift(newShift);
@@ -209,6 +282,7 @@ export function StudentFormModal({
         joinDate,
         feeDueDate: resolveMonthlyDueDate(joinDate, feeDueDate),
         examTarget,
+        gender: gender || undefined,
         notes: notes.trim() || undefined,
       },
       editingStudent?.id
@@ -258,6 +332,21 @@ export function StudentFormModal({
               placeholder={t.students.phonePlaceholder}
               className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
+            {duplicateStudent && (
+              <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-[#92400E]">
+                <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                <span>
+                  {t.autoAssign.duplicatePhoneWarn(
+                    duplicateStudent.name,
+                    formatStudentSeatLabel(
+                      settings,
+                      duplicateStudent.blockId,
+                      duplicateStudent.seatNumber
+                    )
+                  )}
+                </span>
+              </p>
+            )}
           </div>
         </div>
 
@@ -285,12 +374,27 @@ export function StudentFormModal({
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-              {t.students.freeSeatLabel(getShiftLabel(settings, shift))}
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold text-[#44403C]">
+                {t.students.freeSeatLabel(getShiftLabel(settings, shift))}
+              </label>
+              {rankedSuggestions[0] && (
+                <button
+                  type="button"
+                  onClick={handleAutoSuggestSeat}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:underline"
+                >
+                  <IconSparkle className="h-3 w-3" />
+                  {t.autoAssign.suggestBtn}
+                </button>
+              )}
+            </div>
             <select
               value={selectedSeatId}
-              onChange={(e) => setSelectedSeatId(e.target.value)}
+              onChange={(e) => {
+                setSelectedSeatId(e.target.value);
+                setLastSuggestedSeatId(null);
+              }}
               disabled={totalFreeForShift === 0}
               className={`min-h-[44px] w-full rounded-xl border bg-white px-3 text-sm outline-none transition focus:ring-2 ${
                 conflict || seatIsDisabled
@@ -335,10 +439,34 @@ export function StudentFormModal({
                 )}
               </p>
             )}
+            {!conflict &&
+              activeSeatSuggestion &&
+              activeSeatSuggestion.reasons.length > 0 &&
+              (lastSuggestedSeatId === selectedSeatId || !editingStudent) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 py-1 text-[10px] text-[#134E4A]">
+                  <IconSparkle className="h-3 w-3 shrink-0 text-teal-700" />
+                  {activeSeatSuggestion.reasons.slice(0, 2).map((r, i) => (
+                    <span key={i} className="font-medium">
+                      {i > 0 ? "· " : ""}
+                      {formatSuggestionReason(t, r)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            {!conflict && manualWarnings.length > 0 && (
+              <div className="mt-1.5 space-y-1 rounded-lg border border-[#F3DFB6] bg-[#FEF6E4] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E]">
+                {manualWarnings.map((w, i) => (
+                  <p key={i} className="flex items-start gap-1">
+                    <IconAlert className="mt-0.5 h-3 w-3 shrink-0 text-[#B45309]" />
+                    <span>{formatSuggestionWarning(t, w)}</span>
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.monthlyFee}
@@ -366,6 +494,21 @@ export function StudentFormModal({
                   {ex}
                 </option>
               ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.gender.label}
+            </label>
+            <select
+              value={gender}
+              onChange={(e) => setGender(e.target.value as Gender | "")}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            >
+              <option value="">{t.gender.unspecified}</option>
+              <option value="male">{t.gender.male}</option>
+              <option value="female">{t.gender.female}</option>
+              <option value="other">{t.gender.other}</option>
             </select>
           </div>
         </div>

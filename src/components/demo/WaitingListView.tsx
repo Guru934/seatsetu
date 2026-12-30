@@ -9,6 +9,7 @@ import {
   IconTrash,
   IconWhatsApp,
 } from "@/components/Icons";
+import { getBestSeatSuggestion } from "@/lib/auto-assign";
 import { formatDateShort, formatINR, todayISO } from "@/lib/date";
 import {
   cleanPhoneForWhatsApp,
@@ -18,10 +19,12 @@ import {
   getShiftLabel,
   getShiftTimeRange,
 } from "@/lib/seat-utils";
+import { formatSuggestionReason } from "@/lib/suggestion-text";
 import {
   AppState,
   EXAM_TARGETS,
   ExamTarget,
+  Gender,
   Shift,
   WaitingEntry,
 } from "@/lib/types";
@@ -55,6 +58,7 @@ export function WaitingListView({
   const [budgetFee, setBudgetFee] = useState(
     String(getShiftDefaultFee(settings, defaultShift))
   );
+  const [gender, setGender] = useState<Gender | "">("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -95,10 +99,12 @@ export function WaitingListView({
       examTarget,
       requestedDate: todayISO(),
       budgetFee: Math.round(fee),
+      gender: gender || undefined,
       notes: notes.trim() || undefined,
     });
     setName("");
     setPhone("");
+    setGender("");
     setNotes("");
     setError(null);
     setModalOpen(false);
@@ -182,8 +188,17 @@ export function WaitingListView({
       ) : (
         <div className="space-y-3">
           {waitingList.map((entry, idx) => {
-            const freeSeats = freeByShift[entry.preferredShift];
-            const firstFree = freeSeats[0];
+            const bestSuggestion = getBestSeatSuggestion(
+              {
+                shift: entry.preferredShift,
+                gender: entry.gender,
+                examTarget: entry.examTarget,
+                notes: entry.notes,
+              },
+              settings,
+              students
+            );
+            const firstFree = bestSuggestion ?? freeByShift[entry.preferredShift][0];
             const isSuggested = suggestedIds.has(entry.id) && Boolean(firstFree);
             const firstLabel = firstFree
               ? settings.blocks.length > 1
@@ -237,6 +252,15 @@ export function WaitingListView({
                     {entry.notes && (
                       <p className="mt-1 text-xs italic text-[#57534E]">
                         “{entry.notes}”
+                      </p>
+                    )}
+                    {bestSuggestion && bestSuggestion.reasons.length > 0 && (
+                      <p className="mt-1 inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#EEF6F4] px-2 py-0.5 text-[10px] font-medium text-teal-800">
+                        <IconSparkle className="h-3 w-3 shrink-0" />
+                        <span>
+                          {t.common.seat} {bestSuggestion.displayLabel} ·{" "}
+                          {formatSuggestionReason(t, bestSuggestion.reasons[0])}
+                        </span>
                       </p>
                     )}
                   </div>
@@ -375,17 +399,34 @@ export function WaitingListView({
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-              {t.waiting.notes}
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t.waiting.notesPlaceholder}
-              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.gender.label}
+              </label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value as Gender | "")}
+                className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              >
+                <option value="">{t.gender.unspecified}</option>
+                <option value="male">{t.gender.male}</option>
+                <option value="female">{t.gender.female}</option>
+                <option value="other">{t.gender.other}</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.waiting.notes}
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t.waiting.notesPlaceholder}
+                className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2.5 border-t border-[#E7E2D9] pt-4">

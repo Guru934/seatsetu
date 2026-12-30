@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconBan, IconCheck, IconTrash } from "@/components/Icons";
 import {
   generateSequentialRows,
+  getExtraSeats,
   hasStructuredLayout,
 } from "@/lib/layout";
 import {
@@ -16,6 +17,7 @@ import {
   isSeatDisabled,
 } from "@/lib/seat-utils";
 import { Block, SHIFT_LABELS, Student } from "@/lib/types";
+import { ExtraSeatsEditor } from "./ExtraSeatsEditor";
 import { RowLayoutEditor } from "./RowLayoutEditor";
 
 interface BlockEditorCardProps {
@@ -43,6 +45,7 @@ export function BlockEditorCard({
   const [seatsPerRow, setSeatsPerRow] = useState(String(block.seatsPerRow));
   const [showSeatToggles, setShowSeatToggles] = useState(false);
   const [showRowEditor, setShowRowEditor] = useState(false);
+  const [showExtraEditor, setShowExtraEditor] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [affectedStudents, setAffectedStudents] = useState<Student[]>([]);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -296,6 +299,13 @@ export function BlockEditorCard({
             </button>
             <button
               type="button"
+              onClick={() => setShowExtraEditor((v) => !v)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+            >
+              {t.extraSeats.groupHeading} ({getExtraSeats(block).length})
+            </button>
+            <button
+              type="button"
               onClick={() => setShowSeatToggles((v) => !v)}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6]"
             >
@@ -323,6 +333,14 @@ export function BlockEditorCard({
 
       {showRowEditor && hasStructuredLayout(block) && (
         <RowLayoutEditor
+          block={block}
+          students={students}
+          onSaveBlock={onSaveBlock}
+        />
+      )}
+
+      {showExtraEditor && (
+        <ExtraSeatsEditor
           block={block}
           students={students}
           onSaveBlock={onSaveBlock}

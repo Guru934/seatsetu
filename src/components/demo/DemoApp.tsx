@@ -14,6 +14,7 @@ import {
   IconDashboard,
   IconGrid,
   IconHome,
+  IconInbox,
   IconList,
   IconLogOut,
   IconMore,
@@ -29,6 +30,8 @@ import { generateId, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
   AppState,
+  JoinRequest,
+  JoinRequestStatus,
   LibrarySettings,
   PaymentMethod,
   PaymentRecord,
@@ -39,6 +42,7 @@ import {
 } from "@/lib/types";
 import { DashboardView } from "./DashboardView";
 import { FeesView } from "./FeesView";
+import { JoinRequestsView } from "./JoinRequestsView";
 import { ReportsView } from "./ReportsView";
 import { SeatMapView } from "./SeatMapView";
 import { SettingsView } from "./SettingsView";
@@ -52,11 +56,12 @@ type TabId =
   | "students"
   | "fees"
   | "waiting"
+  | "requests"
   | "reports"
   | "settings";
 
 const PRIMARY_MOBILE_TABS: TabId[] = ["dashboard", "seats", "students", "fees"];
-const MORE_SHEET_TABS: TabId[] = ["waiting", "reports", "settings"];
+const MORE_SHEET_TABS: TabId[] = ["requests", "waiting", "reports", "settings"];
 
 export interface DemoAppSupabaseHandlers {
   onSaveSettings: (
@@ -72,6 +77,12 @@ export interface DemoAppSupabaseHandlers {
   ) => Promise<PaymentRecord>;
   onAddWaiting: (entry: WaitingEntry) => Promise<WaitingEntry>;
   onRemoveWaiting: (id: string) => Promise<void>;
+  onUpdateJoinRequestStatus?: (
+    requestId: string,
+    status: JoinRequestStatus,
+    decidedStudentId?: string
+  ) => Promise<void>;
+  onDeleteJoinRequest?: (requestId: string) => Promise<void>;
 }
 
 export interface DemoAppProps {
@@ -105,6 +116,7 @@ export function DemoApp({
     "students",
     "fees",
     "waiting",
+    "requests",
     "reports",
     "settings",
   ];
@@ -119,6 +131,7 @@ export function DemoApp({
     { id: "seats", label: t.nav.seats, shortLabel: t.nav.seatsShort, icon: IconGrid },
     { id: "students", label: t.nav.students, shortLabel: t.nav.studentsShort, icon: IconUsers },
     { id: "fees", label: t.nav.fees, shortLabel: t.nav.feesShort, icon: IconRupee },
+    { id: "requests", label: t.nav.joinRequests, shortLabel: t.nav.joinRequestsShort, icon: IconInbox },
     { id: "waiting", label: t.nav.waiting, shortLabel: t.nav.waitingShort, icon: IconList },
     { id: "reports", label: t.nav.reports, shortLabel: t.nav.reportsShort, icon: IconBarChart },
     { id: "settings", label: t.nav.settings, shortLabel: t.nav.settingsShort, icon: IconSettings },
@@ -145,6 +158,7 @@ export function DemoApp({
     shift?: Shift;
     monthlyFee?: number;
     examTarget?: Student["examTarget"];
+    gender?: Student["gender"];
     notes?: string;
   } | null>(null);
   const [pendingWaitingId, setPendingWaitingId] = useState<string | null>(null);
@@ -457,9 +471,150 @@ export function DemoApp({
       seatNumber,
       monthlyFee: entry.budgetFee,
       examTarget: entry.examTarget,
+      gender: entry.gender,
       notes: entry.notes,
     });
     setStudentModalOpen(true);
+  }
+
+  function handleApproveJoinRequest(
+    request: JoinRequest,
+    studentData: Omit<Student, "id">
+  ) {
+    const seatLabel = state
+      ? formatStudentSeatLabel(
+          state.settings,
+          studentData.blockId,
+          studentData.seatNumber
+        )
+      : `#${studentData.seatNumber}`;
+
+    if (isLive && supabaseHandlers) {
+      const payload: Student = { ...studentData, id: generateId("st") };
+      supabaseHandlers
+        .onSaveStudent(payload)
+        .then(async (savedStudent) => {
+          if (supabaseHandlers.onUpdateJoinRequestStatus) {
+            await supabaseHandlers.onUpdateJoinRequestStatus(
+              request.id,
+              "approved",
+              savedStudent.id
+            );
+          }
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: [...prev.students, savedStudent],
+                  joinRequests: (prev.joinRequests ?? []).map((r) =>
+                    r.id === request.id
+                      ? {
+                          ...r,
+                          status: "approved",
+                          decidedAt: new Date().toISOString(),
+                          decidedStudentId: savedStudent.id,
+                        }
+                      : r
+                  ),
+                }
+              : prev
+          );
+          showToast(t.joinRequests.toastApproved(request.name, seatLabel));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    const newStudent: Student = { ...studentData, id: generateId("st") };
+    updateState((prev) => ({
+      ...prev,
+      students: [...prev.students, newStudent],
+      joinRequests: (prev.joinRequests ?? []).map((r) =>
+        r.id === request.id
+          ? {
+              ...r,
+              status: "approved",
+              decidedAt: new Date().toISOString(),
+              decidedStudentId: newStudent.id,
+            }
+          : r
+      ),
+    }));
+    showToast(t.joinRequests.toastApproved(request.name, seatLabel));
+  }
+
+  function handleSetJoinRequestStatus(
+    request: JoinRequest,
+    status: "rejected" | "blocked"
+  ) {
+    const toastMsg =
+      status === "blocked"
+        ? t.joinRequests.toastBlocked(request.name)
+        : t.joinRequests.toastRejected(request.name);
+
+    if (isLive && supabaseHandlers?.onUpdateJoinRequestStatus) {
+      supabaseHandlers
+        .onUpdateJoinRequestStatus(request.id, status)
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  joinRequests: (prev.joinRequests ?? []).map((r) =>
+                    r.id === request.id
+                      ? { ...r, status, decidedAt: new Date().toISOString() }
+                      : r
+                  ),
+                }
+              : prev
+          );
+          showToast(toastMsg);
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      joinRequests: (prev.joinRequests ?? []).map((r) =>
+        r.id === request.id
+          ? { ...r, status, decidedAt: new Date().toISOString() }
+          : r
+      ),
+    }));
+    showToast(toastMsg);
+  }
+
+  function handleDeleteJoinRequest(request: JoinRequest) {
+    if (isLive && supabaseHandlers?.onDeleteJoinRequest) {
+      supabaseHandlers
+        .onDeleteJoinRequest(request.id)
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  joinRequests: (prev.joinRequests ?? []).filter(
+                    (r) => r.id !== request.id
+                  ),
+                }
+              : prev
+          );
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      joinRequests: (prev.joinRequests ?? []).filter((r) => r.id !== request.id),
+    }));
   }
 
   function handleAssignNewToSeat(
@@ -495,6 +650,9 @@ export function DemoApp({
   }
 
   const isMoreTabActive = MORE_SHEET_TABS.includes(tab);
+  const pendingJoinCount = (state.joinRequests ?? []).filter(
+    (r) => r.status === "pending"
+  ).length;
   const primaryMobileItems = navItems.filter((item) =>
     PRIMARY_MOBILE_TABS.includes(item.id)
   );
@@ -598,7 +756,18 @@ export function DemoApp({
                 }`}
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.id === "requests" && pendingJoinCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active
+                        ? "bg-white/25 text-white"
+                        : "bg-[#B45309] text-white"
+                    }`}
+                  >
+                    {pendingJoinCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -717,6 +886,7 @@ export function DemoApp({
               state={state}
               onNavigate={setTab}
               onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
+              onAssignWaitingMatch={handleAssignWaitingToSeat}
               onOpenAddStudent={() => {
                 setEditingStudent(null);
                 setPendingWaitingId(null);
@@ -777,11 +947,23 @@ export function DemoApp({
             />
           )}
 
+          {tab === "requests" && (
+            <JoinRequestsView
+              state={state}
+              onApproveRequest={handleApproveJoinRequest}
+              onRejectRequest={(r) => handleSetJoinRequestStatus(r, "rejected")}
+              onBlockRequest={(r) => handleSetJoinRequestStatus(r, "blocked")}
+              onDeleteRequest={handleDeleteJoinRequest}
+              onOpenSettings={() => setTab("settings")}
+            />
+          )}
+
           {tab === "reports" && <ReportsView state={state} />}
 
           {tab === "settings" && (
             <SettingsView
               state={state}
+              isDemo={!isLive}
               onUpdateSettings={handleUpdateSettings}
               subscriptionPlan={subscriptionPlan}
               subscriptionSummary={subscriptionSummary}
@@ -841,6 +1023,9 @@ export function DemoApp({
               />
             )}
             <IconMore className="h-5 w-5" />
+            {pendingJoinCount > 0 && (
+              <span className="absolute right-3 top-2 h-2 w-2 rounded-full bg-[#B45309]" />
+            )}
             <span>{t.nav.moreShort}</span>
           </button>
         </div>
@@ -877,7 +1062,14 @@ export function DemoApp({
                     <Icon className="h-5 w-5" />
                     <span>{item.label}</span>
                   </span>
-                  <IconChevronRight className="h-4 w-4 text-[#57534E]" />
+                  <span className="flex items-center gap-2">
+                    {item.id === "requests" && pendingJoinCount > 0 && (
+                      <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
+                        {pendingJoinCount}
+                      </span>
+                    )}
+                    <IconChevronRight className="h-4 w-4 text-[#57534E]" />
+                  </span>
                 </button>
               );
             })}
