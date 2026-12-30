@@ -1,0 +1,7 @@
+SeatSetu Phase 22 chhota fix: receipt print preview. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu.
+
+Retest me mila: QR poster print preview sahi hai, lekin Receipt Print ab bhi native print flow kholta hai, in-app preview nahi aata aur page atak jata hai. Receipt print ko QR poster jaisa in-app preview dialog banao: preview me poori receipt dikhe, wahan se Print button native print khole (print CSS sirf receipt), Cancel/Close se bina freeze wapas. Fees history aur mark-paid ke baad khuli receipt dono jagah yahi flow.
+Saath me chhota: attendance-only staff ko Seat Map par "Overdue/Due" filter button/count bhi na dikhe.
+
+Rules: nayi dependency nahi; EN/Hinglish; mobile-first.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

@@ -5,6 +5,22 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 22 complete: receipt print preview dialog + hide Seat Map due filter for non-fees staff (agy)
+- **Receipt Print Preview (`src/components/ReceiptModal.tsx`)**:
+  - Replaced direct native print call on the Receipt modal's **Print** button with an in-app **Receipt Print Preview** view (single-modal mode switch — zero nested modal z-index/Escape/scroll-lock conflicts).
+  - Preview renders the full printable receipt matching `buildReceiptPrintHtml` (library name/area, receipt no, amount paid, method + part-payment badge, student, seat & shift, period, paid date, payment mode, total fee, total paid, balance due, discount, UTR/ref, note, received by, and SeatSetu footer).
+  - **Close / Band karein** returns cleanly to the receipt without closing or freezing; **Print / Print karein** invokes `printHtmlSafely(buildReceiptPrintHtml(...))` via isolated hidden iframe (print CSS strictly for the receipt).
+  - Covers Fees history receipts, auto-opened receipt after mark-paid, and Student Portal receipts automatically since all use `ReceiptModal`. Removed unused `print:*` classes from `ReceiptModal.tsx`.
+- **Seat Map Due Filter Permission Guard (`src/components/demo/SeatMapView.tsx`)**:
+  - Hid the `"Due/Overdue"` filter chip and count whenever `!canFees` (e.g., attendance-only staff like Deepak).
+  - Added `effectiveFilter = !canFees && filter === "due" ? "all" : filter` so switching view-as role never leaves the map stuck on the hidden due filter.
+- **Dependencies**: none added. No deploy/push performed.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Files touched**: `src/components/ReceiptModal.tsx`, `src/components/demo/SeatMapView.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse retests receipt print preview (Fees history & post-mark-paid) and Deepak's Seat Map view, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 21 complete: browser full-test fixes + Waiting List → Enquiry register (agy)
 - **Waiting List → Enquiry Register (no DB migration needed — reuses `waiting_list` table)**:
   - Created `src/components/demo/EnquiryView.tsx`: simple mobile-first Enquiry register inside More menu with name, mobile, preferred shift, note, **Call** / **WhatsApp** buttons, and **Admission karein / Admit student** (opens `StudentFormModal` prefilled).

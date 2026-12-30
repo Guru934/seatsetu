@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconPrinter, IconWhatsApp } from "@/components/Icons";
@@ -41,6 +41,16 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const { t, lang } = useLanguage();
   const isHi = lang === "hinglish";
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    setPreviewOpen(false);
+  }, [receipt]);
+
+  function handleModalClose() {
+    setPreviewOpen(false);
+    onClose();
+  }
 
   function handleSafePrint() {
     if (!receipt) return;
@@ -70,15 +80,184 @@ export function ReceiptModal({
   return (
     <Modal
       open={receipt !== null}
-      onClose={onClose}
-      title={t.fees.receiptTitle}
+      onClose={handleModalClose}
+      title={
+        previewOpen
+          ? isHi
+            ? "Receipt Print Preview"
+            : "Receipt Print Preview"
+          : t.fees.receiptTitle
+      }
       subtitle={receipt ? `${t.fees.receiptNo}: ${receipt.receiptNo}` : undefined}
       maxWidthClass="max-w-md"
     >
-      {receipt && (
+      {receipt && previewOpen ? (
         <div className="space-y-4">
-          {/* Printable Receipt Card */}
-          <div className="rounded-2xl border border-[#D6CFC2] bg-[#FAF7F2] p-5 print:border-black print:bg-white">
+          {/* Full Printable Receipt Preview (matches buildReceiptPrintHtml) */}
+          <div className="rounded-2xl border-2 border-[#D6CFC2] bg-white p-5 shadow-xs">
+            <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#D6CFC2] pb-3.5">
+              <div className="min-w-0">
+                <p className="font-display text-lg font-bold text-[#1C1917]">
+                  {receipt.libraryName}
+                </p>
+                {receipt.libraryArea && (
+                  <p className="mt-0.5 text-xs text-[#57534E]">
+                    {receipt.libraryArea}
+                  </p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                  {t.fees.receiptNo}
+                </p>
+                <p className="font-mono text-xs font-bold text-[#115E59]">
+                  {receipt.receiptNo}
+                </p>
+              </div>
+            </div>
+
+            <div className="my-4 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3.5 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#134E4A]">
+                {t.fees.receiptAmount}
+              </p>
+              <p className="font-display mt-0.5 text-3xl font-bold text-[#115E59]">
+                {formatINR(receipt.amount)}
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-[#134E4A]">
+                {receipt.method}
+                {receipt.isPartial ? ` · ${t.fees.receiptPartialBadge}` : ""}
+              </p>
+            </div>
+
+            <dl className="divide-y divide-[#ECE7DF] text-[13px]">
+              <div className="flex items-start justify-between gap-3 py-1.5">
+                <dt className="text-[#57534E]">{t.fees.receiptStudent}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {receipt.studentName}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3 py-1.5">
+                <dt className="text-[#57534E]">{t.fees.receiptSeatShift}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {receipt.seatShiftLabel}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3 py-1.5">
+                <dt className="text-[#57534E]">{t.fees.receiptPeriod}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {receipt.periodLabel}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3 py-1.5">
+                <dt className="text-[#57534E]">{t.fees.receiptPaidDate}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {formatDateFull(receipt.paidDate)}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3 py-1.5">
+                <dt className="text-[#57534E]">{t.fees.receiptMethod}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {receipt.method}
+                </dd>
+              </div>
+              {typeof receipt.totalFee === "number" && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">
+                    {isHi ? "Kul fee" : "Total fee"}
+                  </dt>
+                  <dd className="text-right font-semibold text-[#1C1917]">
+                    {formatINR(receipt.totalFee)}
+                  </dd>
+                </div>
+              )}
+              {typeof receipt.paidTotal === "number" && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">
+                    {isHi ? "Paid (ab tak)" : "Total paid"}
+                  </dt>
+                  <dd className="text-right font-semibold text-[#065F46]">
+                    {formatINR(receipt.paidTotal)}
+                  </dd>
+                </div>
+              )}
+              {typeof receipt.balanceDue === "number" && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">
+                    {isHi ? "Bacha balance" : "Balance due"}
+                  </dt>
+                  <dd
+                    className={`text-right font-bold ${
+                      receipt.balanceDue > 0
+                        ? "text-[#881337]"
+                        : "text-[#065F46]"
+                    }`}
+                  >
+                    {formatINR(receipt.balanceDue)}
+                  </dd>
+                </div>
+              )}
+              {typeof receipt.discountAmount === "number" &&
+                receipt.discountAmount > 0 && (
+                  <div className="flex items-start justify-between gap-3 py-1.5">
+                    <dt className="text-[#57534E]">{t.fees.receiptDiscount}</dt>
+                    <dd className="text-right font-semibold text-[#065F46]">
+                      -{formatINR(receipt.discountAmount)}
+                    </dd>
+                  </div>
+                )}
+              {receipt.utrRef && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">{t.fees.receiptUtr}</dt>
+                  <dd className="break-all text-right font-mono font-semibold text-[#1C1917]">
+                    {receipt.utrRef}
+                  </dd>
+                </div>
+              )}
+              {receipt.note && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">{t.fees.receiptNote}</dt>
+                  <dd className="text-right font-semibold text-[#1C1917]">
+                    {receipt.note}
+                  </dd>
+                </div>
+              )}
+              {receipt.collectedByName && (
+                <div className="flex items-start justify-between gap-3 py-1.5">
+                  <dt className="text-[#57534E]">{t.staff.receivedBy}</dt>
+                  <dd className="text-right font-semibold text-[#1C1917]">
+                    {receipt.collectedByName}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <p className="mt-4 text-center text-[11px] text-[#78716C]">
+              Powered by SeatSetu · Thank you!
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(false)}
+              className="min-h-[42px] flex-1 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
+            >
+              {isHi ? "Band karein" : "Close"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSafePrint}
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              <IconPrinter className="h-4 w-4" />
+              {isHi ? "Print karein" : "Print"}
+            </button>
+          </div>
+        </div>
+      ) : receipt ? (
+        <div className="space-y-4">
+          {/* Receipt Card */}
+          <div className="rounded-2xl border border-[#D6CFC2] bg-[#FAF7F2] p-5">
             <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#D6CFC2] pb-3">
               <div className="min-w-0">
                 <p className="font-display text-lg font-semibold text-[#1C1917]">
@@ -227,10 +406,10 @@ export function ReceiptModal({
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap gap-2 print:hidden">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={handleSafePrint}
+              onClick={() => setPreviewOpen(true)}
               className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
             >
               <IconPrinter className="h-4 w-4" />
@@ -249,7 +428,7 @@ export function ReceiptModal({
             )}
           </div>
         </div>
-      )}
+      ) : null}
     </Modal>
   );
 }

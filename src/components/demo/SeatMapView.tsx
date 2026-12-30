@@ -148,17 +148,20 @@ export function SeatMapView({
     [allSummaries, settings, effectiveViewMode]
   );
 
+  const effectiveFilter: SeatFilter =
+    !canFees && filter === "due" ? "all" : filter;
+
   const matchingSeatIds = useMemo(() => {
     const ids = new Set<string>();
     for (const s of allSummaries) {
-      if (matchesSeatFilter(s, filter, effectiveViewMode)) {
+      if (matchesSeatFilter(s, effectiveFilter, effectiveViewMode)) {
         ids.add(s.seatId);
       }
     }
     return ids;
-  }, [allSummaries, filter, effectiveViewMode]);
+  }, [allSummaries, effectiveFilter, effectiveViewMode]);
 
-  const hasActiveFilter = filter !== "all";
+  const hasActiveFilter = effectiveFilter !== "all";
 
   // Waiting list suggestion for banner (works in both "all" and single-shift views)
   const suggestedBannerData = useMemo(() => {
@@ -318,7 +321,9 @@ export function SeatMapView({
       count: filterCounts.freeByShift[sh.id] ?? 0,
     })),
     { id: "full", label: t.seatMap.filterFull, count: filterCounts.full },
-    { id: "due", label: t.seatMap.filterDue, count: filterCounts.due },
+    ...(canFees
+      ? [{ id: "due" as SeatFilter, label: t.seatMap.filterDue, count: filterCounts.due }]
+      : []),
   ];
 
   const isCompact = density === "compact";
@@ -427,7 +432,7 @@ export function SeatMapView({
       {!selectMode && (
         <div className="flex flex-wrap items-center gap-1.5">
           {filterChips.map((chip) => {
-            const active = filter === chip.id;
+            const active = effectiveFilter === chip.id;
             return (
               <button
                 key={chip.id}
