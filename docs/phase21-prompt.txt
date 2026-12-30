@@ -1,0 +1,14 @@
+SeatSetu Phase 21: browser full-test me mili dikkat fix + Waiting List ko Enquiry banao. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono. Live features intact.
+
+GURU KA POINT: Bihar me waiting list ka matlab nahi, bacha dusri library chala jayega. Waiting List ko hata kar chhota "Enquiry" register banao More menu me: naam, mobile, shift pasand, note, Call/WhatsApp button, "Admission karein" se student form prefilled. Suggested-seat wala system hatao. Landing/demo copy me waiting ka zikr ho toh enquiry kar do.
+
+BROWSER TEST (2026-12-30 raat) ME MILI DIKKAT, SAB FIX:
+1. SABSE SERIOUS staff permission leak: Attendance-only staff (Deepak demo view) ko Dashboard par overdue naam/amount, Remind, Students page phone number ke saath dikhta hai. Demo view-as aur asli staff dono me permission har jagah enforce karo: bina Fees permission paisa/overdue nahi, bina Admission students list/phone nahi. Dashboard widgets bhi permission se bandhe hon.
+2. Balance ek jagah ek number: part payment ke baad Dashboard overdue list, Reports pending, Discount sheet sab me wahi bacha balance dikhe (test me ₹300 balance par Dashboard ₹600, Reports alag dikha raha tha). Receipt me total fee, paid, bacha balance teeno dikhein. Mark Paid ke baad receipt khud khule.
+3. Print freeze: receipt Print dabane par page atak gaya. Receipt aur QR poster ke liye in-app print preview banao, print kabhi app freeze na kare.
+4. Shift time mismatch: Dashboard Evening 5-10 PM, Settings 12-6 PM. Ek hi source se har jagah wahi time.
+5. Demo seed: Join Requests me 2 demo request, dusra payment claim (reject try ho sake), streak data realistic alag-alag, demo plan page Settings me dikhe (trial din, renew steps).
+6. Chhoti dikkat: update banner nav ko dhakta hai aur jata nahi — dismissible karo; WhatsApp reminder ka in-app preview bhejne se pehle, overdue ho toh "due hai" ki jagah sahi shabd; range-select seats highlight dikhein, duplicate button hatao; form validation error screen par dikhe (scroll into view); template placeholder cursor par lage, aakhir me nahi; dashboard par overdue do baar na dikhe; attendance me shift time ke bahar check-in par warning; bulk import duplicate row sahi na dikhe.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first. Migration lage toh batao, khud apply mat karo.
+Khatam par tsc + build PASS, PROGRESS dated entry har fix ke saath. Deploy/push mat karo, Muse karega.

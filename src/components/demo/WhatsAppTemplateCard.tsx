@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconCheck, IconRefresh, IconWhatsApp } from "@/components/Icons";
 import { addDays, todayISO } from "@/lib/date";
@@ -27,6 +27,7 @@ export function WhatsAppTemplateCard({
     settings.whatsappTemplate?.trim() || DEFAULT_WHATSAPP_TEMPLATE
   );
   const [saved, setSaved] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setTemplate(settings.whatsappTemplate?.trim() || DEFAULT_WHATSAPP_TEMPLATE);
@@ -55,11 +56,26 @@ export function WhatsAppTemplateCard({
   );
 
   function insertPlaceholder(placeholder: string) {
-    setTemplate((prev) =>
-      prev.endsWith(" ") || prev.length === 0
-        ? `${prev}${placeholder}`
-        : `${prev} ${placeholder}`
-    );
+    const el = textareaRef.current;
+    if (!el) {
+      setTemplate((prev) =>
+        prev.endsWith(" ") || prev.length === 0
+          ? `${prev}${placeholder}`
+          : `${prev} ${placeholder}`
+      );
+      return;
+    }
+    const start = el.selectionStart ?? template.length;
+    const end = el.selectionEnd ?? template.length;
+    const before = template.slice(0, start);
+    const after = template.slice(end);
+    const next = `${before}${placeholder}${after}`;
+    const caret = start + placeholder.length;
+    setTemplate(next);
+    window.requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
   }
 
   function handleResetDefault() {
@@ -122,6 +138,7 @@ export function WhatsAppTemplateCard({
             {t.settings.waTemplateLabel}
           </label>
           <textarea
+            ref={textareaRef}
             rows={4}
             value={template}
             onChange={(e) => setTemplate(e.target.value)}

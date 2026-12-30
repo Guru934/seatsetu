@@ -31,6 +31,7 @@ import {
 } from "@/components/Icons";
 import {
   buildPortalLinkWhatsAppUrl,
+  evaluateShiftTimingFlag,
   generatePortalToken,
   getISTDateISO,
   getPortalUrl,
@@ -72,6 +73,7 @@ import {
 } from "@/lib/types";
 import { AttendanceView } from "./AttendanceView";
 import { DashboardView } from "./DashboardView";
+import { EnquiryView } from "./EnquiryView";
 import { FeesView } from "./FeesView";
 import { JoinRequestsView } from "./JoinRequestsView";
 import { ReportsView } from "./ReportsView";
@@ -80,7 +82,7 @@ import { SettingsView } from "./SettingsView";
 import { StudentFormModal } from "./StudentFormModal";
 import { StudentImportModal } from "./StudentImportModal";
 import { StudentsView } from "./StudentsView";
-import { WaitingListView } from "./WaitingListView";
+import { PlanPicker } from "@/components/app/PlanPicker";
 
 type TabId =
   | "dashboard"
@@ -231,6 +233,7 @@ export function DemoApp({
   );
   const [moreOpen, setMoreOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [demoPlanOpen, setDemoPlanOpen] = useState(false);
   const [state, setState] = useState<AppState | null>(
     isLive && initialState ? initialState : null
   );
@@ -473,7 +476,8 @@ export function DemoApp({
       note?: string;
       utrRef?: string;
       paidDate?: string;
-    }
+    },
+    onCreated?: (payment: PaymentRecord) => void
   ) {
     const paidDate = opts?.paidDate || todayISO();
     const bal = getStudentBalanceSummary(student);
@@ -538,6 +542,7 @@ export function DemoApp({
               : prev
           );
           showToast(t.appShell.paymentRecorded(student.name, method));
+          onCreated?.(savedPayment);
         })
         .catch((err) => {
           showToast(
@@ -563,6 +568,7 @@ export function DemoApp({
       payments: [payment, ...prev.payments],
     }));
     showToast(t.appShell.paymentRecorded(student.name, method));
+    onCreated?.(payment);
   }
 
   function handleApplyDiscount(student: Student, amount: number, reason: string) {
@@ -1086,6 +1092,12 @@ export function DemoApp({
 
   function handleCheckIn(student: Student, source: "manual" | "kiosk" = "manual") {
     const today = getISTDateISO();
+    const shiftCfg = state?.settings.shifts.find((s) => s.id === student.shift);
+    const flagCheck = evaluateShiftTimingFlag(
+      shiftCfg?.startTime,
+      shiftCfg?.endTime
+    );
+
     if (isLive && supabaseHandlers?.onCheckIn) {
       supabaseHandlers
         .onCheckIn(student.id, today, source)
@@ -1093,7 +1105,15 @@ export function DemoApp({
           setState((prev) =>
             prev ? { ...prev, attendance: [rec, ...(prev.attendance ?? [])] } : prev
           );
-          showToast(`${student.name} checked in.`);
+          if (flagCheck.flagged && flagCheck.flagReason) {
+            showToast(
+              lang === "hinglish"
+                ? `Warning: ${student.name} shift ke bahar check-in hue (${flagCheck.flagReason}).`
+                : `Warning: ${student.name} checked in outside shift (${flagCheck.flagReason}).`
+            );
+          } else {
+            showToast(`${student.name} checked in.`);
+          }
         })
         .catch((err) => {
           showToast(err instanceof Error ? err.message : t.admin.toastError);
@@ -1108,12 +1128,22 @@ export function DemoApp({
       checkIn: new Date().toISOString(),
       checkOut: null,
       source,
+      flagged: flagCheck.flagged,
+      flagReason: flagCheck.flagReason,
     };
     updateState((prev) => ({
       ...prev,
       attendance: [rec, ...(prev.attendance ?? [])],
     }));
-    showToast(`${student.name} checked in.`);
+    if (flagCheck.flagged && flagCheck.flagReason) {
+      showToast(
+        lang === "hinglish"
+          ? `Warning: ${student.name} shift ke bahar check-in hue (${flagCheck.flagReason}).`
+          : `Warning: ${student.name} checked in outside shift (${flagCheck.flagReason}).`
+      );
+    } else {
+      showToast(`${student.name} checked in.`);
+    }
   }
 
   function handleCheckOut(record: AttendanceRecord) {
@@ -1356,15 +1386,15 @@ export function DemoApp({
     switch (id) {
       case "dashboard":
       case "seats":
-      case "students":
         return true;
+      case "students":
+      case "requests":
+      case "waiting":
+        return canAdmission;
       case "attendance":
         return canAttendance;
       case "fees":
         return canFees;
-      case "requests":
-      case "waiting":
-        return canAdmission;
       case "reports":
         return canReports;
       case "settings":
@@ -1380,7 +1410,7 @@ export function DemoApp({
   }, [isOwner, canAdmission, canFees, canAttendance, canReports, tab]);
 
   if (!state) {
-    return (
+  return (
       <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
         <div className="text-center">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
@@ -1424,7 +1454,25 @@ export function DemoApp({
         .join(", ")
     : "";
 
-  return (
+  const demoSubscriptionSummary: SubscriptionSummary = {
+    status: "trial",
+    daysRemaining: 11,
+    isExpiringSoon: false,
+    expiryDate: new Date(Date.now() + 11 * 24 * 60 * 60 * 1000).toISOString(),
+    formattedExpiry: new Date(
+      Date.now() + 11 * 24 * 60 * 60 * 1000
+    ).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+  };
+
+  const effectiveSubscriptionSummary = isLive
+    ? subscriptionSummary
+    : demoSubscriptionSummary;
+
+  const effectiveOpenPlanPicker = isLive
+    ? onOpenPlanPicker
+    : () => setDemoPlanOpen(true);
+
+return (
     <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] text-[#1C1917]">
       {/* Tablet Compact Icon Rail (768px - 1023px) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col items-center border-r border-[#E7E2D9] bg-white py-3 md:flex lg:hidden">
@@ -1436,7 +1484,7 @@ export function DemoApp({
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
-            return (
+          return (
               <button
                 key={item.id}
                 type="button"
@@ -1518,7 +1566,7 @@ export function DemoApp({
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
-            return (
+          return (
               <button
                 key={item.id}
                 type="button"
@@ -1713,14 +1761,13 @@ export function DemoApp({
           {tab === "dashboard" && (
             <DashboardView
               state={state}
-              subscriptionSummary={subscriptionSummary}
+              subscriptionSummary={effectiveSubscriptionSummary}
               canAdmission={canAdmission}
               canFees={canFees}
               canReports={canReports}
               onNavigate={(nextTab) => {
                 if (isTabAllowed(nextTab)) setTab(nextTab);
               }}
-              onAssignWaitingMatch={handleAssignWaitingToSeat}
               onOpenAddStudent={() => {
                 if (!canAdmission) return;
                 setEditingStudent(null);
@@ -1734,6 +1781,8 @@ export function DemoApp({
           {tab === "seats" && (
             <SeatMapView
               state={state}
+              canAdmission={canAdmission}
+              canFees={canFees}
               onAssignNewToSeat={handleAssignNewToSeat}
               onAssignWaitingToSeat={handleAssignWaitingToSeat}
               onEditStudent={(st) => {
@@ -1755,7 +1804,7 @@ export function DemoApp({
             />
           )}
 
-          {tab === "students" && (
+          {tab === "students" && canAdmission && (
             <StudentsView
               state={state}
               canAdmission={canAdmission}
@@ -1807,11 +1856,24 @@ export function DemoApp({
           )}
 
           {tab === "waiting" && canAdmission && (
-            <WaitingListView
+            <EnquiryView
               state={state}
-              onAddWaiting={handleAddWaiting}
-              onRemoveWaiting={handleRemoveWaiting}
-              onAssignWaiting={handleAssignWaitingToSeat}
+              onAddEnquiry={handleAddWaiting}
+              onRemoveEnquiry={handleRemoveWaiting}
+              onStartAdmission={(entry) => {
+                setEditingStudent(null);
+                setPendingWaitingId(entry.id);
+                setPrefillStudent({
+                  name: entry.name,
+                  phone: entry.phone,
+                  shift: entry.preferredShift,
+                  monthlyFee: entry.budgetFee,
+                  examTarget: entry.examTarget,
+                  gender: entry.gender,
+                  notes: entry.notes,
+                });
+                setStudentModalOpen(true);
+              }}
             />
           )}
 
@@ -1947,9 +2009,9 @@ export function DemoApp({
               onAddStaff={handleAddStaff}
               onUpdateStaff={handleUpdateStaff}
               onRemoveStaff={handleRemoveStaff}
-              subscriptionPlan={subscriptionPlan}
-              subscriptionSummary={subscriptionSummary}
-              onOpenPlanPicker={onOpenPlanPicker}
+              subscriptionPlan={subscriptionPlan ?? (isLive ? undefined : "trial")}
+              subscriptionSummary={effectiveSubscriptionSummary}
+              onOpenPlanPicker={effectiveOpenPlanPicker}
             />
           )}
         </main>
@@ -1964,7 +2026,7 @@ export function DemoApp({
           {primaryMobileItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id && !moreOpen;
-            return (
+          return (
               <button
                 key={item.id}
                 type="button"
@@ -2029,8 +2091,8 @@ export function DemoApp({
             title={lang === "hinglish" ? "More menu me kya hai" : "What's in More"}
             text={
               lang === "hinglish"
-                ? "Attendance QR, Join Requests, Waiting List, Reports/Expenses, Settings aur Language toggle sab yahan milenge."
-                : "Attendance QR, Join Requests, Waiting List, Reports & Expenses, Settings, and Language toggle are all organized here."
+                ? "Attendance QR, Join Requests, Enquiry, Reports/Expenses, Settings aur Language toggle sab yahan milenge."
+                : "Attendance QR, Join Requests, Enquiry, Reports & Expenses, Settings, and Language toggle are all organized here."
             }
           />
           <div className="space-y-1.5">
@@ -2046,7 +2108,7 @@ export function DemoApp({
                       attendance: "QR check-in, hours & streak",
                       fees: "Due list, receipts & claims",
                       requests: "QR form se aayi requests",
-                      waiting: "Queue for free seats",
+                      waiting: "Enquiry register & follow-up",
                       reports: "Collection, expenses & profit",
                       settings: "Library, shifts, staff & QR",
                     }
@@ -2057,7 +2119,7 @@ export function DemoApp({
                       attendance: "QR check-in, hours & streaks",
                       fees: "Due list, receipts & claims",
                       requests: "Requests from QR join form",
-                      waiting: "Queue for free seats",
+                      waiting: "Enquiry register & follow-up",
                       reports: "Collection, expenses & profit",
                       settings: "Library, shifts, staff & QR",
                     };
@@ -2285,6 +2347,26 @@ export function DemoApp({
           showFaqs
         />
       </Modal>
+
+      {/* Demo Plan & Renewal Modal */}
+      {!isLive && (
+        <Modal
+          open={demoPlanOpen}
+          onClose={() => setDemoPlanOpen(false)}
+          title={lang === "hinglish" ? "Plan aur Renew (Demo Preview)" : "Plan & Renewal (Demo Preview)"}
+          subtitle={
+            lang === "hinglish"
+              ? "11 din free trial bacha · UPI se instant renew steps"
+              : "11 days free trial left · Simple UPI renewal steps"
+          }
+          maxWidthClass="max-w-lg"
+        >
+          <PlanPicker
+            libraryName={state.settings.libraryName}
+            summary={demoSubscriptionSummary}
+          />
+        </Modal>
+      )}
 
       {/* Toast Notification */}
       {toast && (

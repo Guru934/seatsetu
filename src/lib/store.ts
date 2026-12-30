@@ -4,7 +4,7 @@ import { resolveMonthlyDueDate } from "./date";
 import { createSeedState } from "./seed";
 import { AppState, Block, SeatRow, ShiftConfig } from "./types";
 
-const STORAGE_KEY = "seatsetu_demo_state_v2";
+const STORAGE_KEY = "seatsetu_demo_state_v3";
 
 function isValidSeatRow(r: unknown): r is SeatRow {
   if (!r || typeof r !== "object") return false;

@@ -346,7 +346,23 @@ export function renderWhatsAppMessage(
   const amountText = formatINR(balance > 0 ? balance : student.monthlyFee);
   const dueText = formatDateShort(student.feeDueDate);
 
-  let message = template
+  const dueDiff = daysUntil(student.feeDueDate);
+  let effectiveTemplate = template;
+  if (dueDiff < 0) {
+    // Fix misleading "due hai" wording for overdue students
+    if (opts?.lang === "en") {
+      effectiveTemplate = effectiveTemplate
+        .replaceAll("date {dueDate} ko due hai", "was overdue since {dueDate}")
+        .replaceAll("due hai", "is overdue")
+        .replaceAll("is due", "is overdue");
+    } else {
+      effectiveTemplate = effectiveTemplate
+        .replaceAll("date {dueDate} ko due hai", "date {dueDate} se overdue hai")
+        .replaceAll("due hai", "overdue hai");
+    }
+  }
+
+  let message = effectiveTemplate
     .replaceAll("{name}", student.name)
     .replaceAll("{amount}", amountText)
     .replaceAll("{library}", settings.libraryName)

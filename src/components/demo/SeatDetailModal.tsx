@@ -28,6 +28,8 @@ interface SeatDetailModalProps {
   summary: SeatOccupancySummary | null;
   settings: LibrarySettings;
   waitingList: WaitingEntry[];
+  canAdmission?: boolean;
+  canFees?: boolean;
   onClose: () => void;
   onAssignNewToSeat: (blockId: string, seatNumber: number, shift: Shift) => void;
   onAssignWaitingToSeat: (
@@ -44,10 +46,10 @@ interface SeatDetailModalProps {
 export function SeatDetailModal({
   summary,
   settings,
-  waitingList,
+  canAdmission = true,
+  canFees = true,
   onClose,
   onAssignNewToSeat,
-  onAssignWaitingToSeat,
   onEditStudent,
   onDeleteStudent,
   onOpenFees,
@@ -65,10 +67,6 @@ export function SeatDetailModal({
       : t.seatMap.legendFull
     : "";
 
-  const fullDayWaiting = summary?.isFullDayFree
-    ? waitingList.find((w) => w.preferredShift === "full_day") ?? null
-    : null;
-
   const renderStudentCard = (student: Student, heading: string) => {
     const feeStatus = getFeeStatus(student.feeDueDate);
     return (
@@ -82,85 +80,94 @@ export function SeatDetailModal({
               {student.name}
             </h4>
             <p className="text-xs text-[#57534E]">
-              +91 {student.phone} · {student.examTarget}
+              {canAdmission ? `+91 ${student.phone} · ` : ""}
+              {student.examTarget}
             </p>
           </div>
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-              feeStatus === "expired"
-                ? "bg-[#FDF0F2] text-[#881337]"
-                : feeStatus === "expiring"
-                ? "bg-[#FEF6E4] text-[#92400E]"
-                : "bg-[#EEF6F4] text-[#115E59]"
-            }`}
-          >
-            {formatDueBadge(student.feeDueDate, lang)}
-          </span>
+          {canFees && (
+            <span
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                feeStatus === "expired"
+                  ? "bg-[#FDF0F2] text-[#881337]"
+                  : feeStatus === "expiring"
+                  ? "bg-[#FEF6E4] text-[#92400E]"
+                  : "bg-[#EEF6F4] text-[#115E59]"
+              }`}
+            >
+              {formatDueBadge(student.feeDueDate, lang)}
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-2">
-            <p className="text-[#57534E]">{t.seatMap.fieldMonthlyFee}</p>
-            <p className="mt-0.5 font-semibold text-[#1C1917]">
-              {formatINR(student.monthlyFee)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#E7E2D9] bg-white p-2">
-            <p className="text-[#57534E]">{t.seatMap.fieldDueDate}</p>
-            <p className="mt-0.5 font-semibold text-[#1C1917]">
-              {formatDateShort(student.feeDueDate)}
-            </p>
-          </div>
-        </div>
+        {canFees && (
+          <>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl border border-[#E7E2D9] bg-white p-2">
+                <p className="text-[#57534E]">{t.seatMap.fieldMonthlyFee}</p>
+                <p className="mt-0.5 font-semibold text-[#1C1917]">
+                  {formatINR(student.monthlyFee)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E7E2D9] bg-white p-2">
+                <p className="text-[#57534E]">{t.seatMap.fieldDueDate}</p>
+                <p className="mt-0.5 font-semibold text-[#1C1917]">
+                  {formatDateShort(student.feeDueDate)}
+                </p>
+              </div>
+            </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {onOpenFees && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {onOpenFees && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenFees();
+                  }}
+                  className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+                >
+                  {lang === "hinglish" ? "Fees me kholein" : "Open in Fees"}
+                </button>
+              )}
+              <a
+                href={getWhatsAppReminderUrl(student, settings, lang)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
+              >
+                <IconWhatsApp className="h-4 w-4" />
+                {t.seatMap.whatsappRemind}
+              </a>
+            </div>
+          </>
+        )}
+
+        {canAdmission && (
+          <div className="flex items-center justify-between border-t border-[#E7E2D9] pt-2.5">
             <button
               type="button"
               onClick={() => {
                 onClose();
-                onOpenFees();
+                onEditStudent(student);
               }}
-              className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-[#44403C] hover:text-teal-800"
             >
-              {lang === "hinglish" ? "Fees me kholein" : "Open in Fees"}
+              <IconEdit className="h-3.5 w-3.5" />
+              {t.seatMap.editStudent}
             </button>
-          )}
-          <a
-            href={getWhatsAppReminderUrl(student, settings, lang)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
-          >
-            <IconWhatsApp className="h-4 w-4" />
-            {t.seatMap.whatsappRemind}
-          </a>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-[#E7E2D9] pt-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onEditStudent(student);
-            }}
-            className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-[#44403C] hover:text-teal-800"
-          >
-            <IconEdit className="h-3.5 w-3.5" />
-            {t.seatMap.editStudent}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onDeleteStudent(student);
-            }}
-            className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-rose-700 hover:text-rose-800"
-          >
-            <IconTrash className="h-3.5 w-3.5" />
-            {t.seatMap.vacateRemove}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onDeleteStudent(student);
+              }}
+              className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-semibold text-rose-700 hover:text-rose-800"
+            >
+              <IconTrash className="h-3.5 w-3.5" />
+              {t.seatMap.vacateRemove}
+            </button>
+          </div>
+        )}
       </div>
     );
   };
@@ -230,11 +237,6 @@ export function SeatDetailModal({
                       );
                     }
 
-                    const waitingMatch = getWaitingSuggestionForShift(
-                      waitingList,
-                      slot.shift
-                    );
-
                     return (
                       <div
                         key={slot.shift}
@@ -249,50 +251,24 @@ export function SeatDetailModal({
                               {t.seatMap.statusFree}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onAssignNewToSeat(
-                                summary.blockId,
-                                summary.seatNumber,
-                                slot.shift
-                              );
-                            }}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
-                          >
-                            <IconPlus className="h-3.5 w-3.5" />
-                            {t.seatMap.assignShiftBtn(slot.config.name)}
-                          </button>
-                        </div>
-
-                        {waitingMatch && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] px-3 py-2.5">
-                            <div className="min-w-0 flex-1">
-                              <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
-                                <IconSparkle className="h-3 w-3 shrink-0" />
-                                <span>{t.seatMap.suggestedFromWait}</span>
-                              </p>
-                              <p className="mt-0.5 break-words text-xs font-semibold leading-snug text-[#1C1917]">
-                                {waitingMatch.name} · {waitingMatch.examTarget}
-                              </p>
-                            </div>
+                          {canAdmission && (
                             <button
                               type="button"
                               onClick={() => {
                                 onClose();
-                                onAssignWaitingToSeat(
-                                  waitingMatch,
+                                onAssignNewToSeat(
                                   summary.blockId,
-                                  summary.seatNumber
+                                  summary.seatNumber,
+                                  slot.shift
                                 );
                               }}
-                              className="min-h-[34px] shrink-0 rounded-lg bg-[#B45309] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#92400E]"
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
                             >
-                              {t.seatMap.assignNow}
+                              <IconPlus className="h-3.5 w-3.5" />
+                              {t.seatMap.assignShiftBtn(slot.config.name)}
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     );
                   })
@@ -319,7 +295,7 @@ export function SeatDetailModal({
                           : t.seatMap.fullDayUnavailable}
                       </p>
                     </div>
-                    {summary.isFullDayFree && (
+                    {canAdmission && summary.isFullDayFree && (
                       <button
                         type="button"
                         onClick={() => {
@@ -339,34 +315,6 @@ export function SeatDetailModal({
                       </button>
                     )}
                   </div>
-
-                  {summary.isFullDayFree && fullDayWaiting && (
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] px-3 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#92400E]">
-                          <IconSparkle className="h-3 w-3 shrink-0" />
-                          <span>{t.seatMap.suggestedFromWait}</span>
-                        </p>
-                        <p className="mt-0.5 break-words text-xs font-semibold leading-snug text-[#1C1917]">
-                          {fullDayWaiting.name} · {fullDayWaiting.examTarget}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onAssignWaitingToSeat(
-                            fullDayWaiting,
-                            summary.blockId,
-                            summary.seatNumber
-                          );
-                        }}
-                        className="min-h-[34px] shrink-0 rounded-lg bg-[#B45309] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#92400E]"
-                      >
-                        {t.seatMap.assignNow}
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
             </>

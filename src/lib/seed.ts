@@ -581,6 +581,18 @@ export function createSeedState(): AppState {
       status: "pending",
       createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
     },
+    {
+      id: "claim-2",
+      studentId: "st-12",
+      studentName: "Ritu Sharma",
+      seatLabel: "4 · Table 1",
+      shift: "evening",
+      amount: 600,
+      utrRef: "501298765432",
+      note: "Paid via Google Pay",
+      status: "pending",
+      createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    },
   ];
 
   const waitingList: WaitingEntry[] = [
@@ -683,20 +695,9 @@ export function createSeedState(): AppState {
       examTarget: "SSC",
       gender: "male",
       preferredJoinDate: addDays(today, 1),
+      notes: "Morning shift chahiye",
       status: "pending",
       createdAt: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
-    },
-    {
-      id: "jr-3",
-      name: "Tanya Roy",
-      phone: "7903734503",
-      preferredShift: "full_day",
-      examTarget: "NEET",
-      gender: "female",
-      preferredJoinDate: addDays(today, 2),
-      notes: "Quiet corner seat chahiye",
-      status: "pending",
-      createdAt: new Date(now - 5 * 60 * 60 * 1000).toISOString(),
     },
   ];
 
@@ -722,20 +723,20 @@ export function createSeedState(): AppState {
     insideToday?: boolean;
     liveHoursAgo?: number;
   }[] = [
-    { id: "st-1", days: [0, 1, 2, 3, 4, 5, 6], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 4 }, // Seat 1 (Morning) · 7d streak
-    { id: "st-2", days: [0, 1, 2, 4, 5], startH: 7, endH: 11, insideToday: false }, // Seat 2 (Morning)
-    { id: "st-3", days: [0, 1, 2, 3, 4], startH: 7, endH: 12, insideToday: true, liveHoursAgo: 5 }, // Seat 3 (Morning) · 5d streak
-    { id: "st-4", days: [1, 2, 3, 5, 6], startH: 6, endH: 11, insideToday: false }, // Seat 4 (Morning)
-    { id: "st-5", days: [0, 1, 2, 3], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 3 }, // Seat 5 (Morning) · 4d streak
-    { id: "st-6", days: [0, 1, 2, 3, 4, 5], startH: 6, endH: 11, insideToday: false }, // Seat 6 (Morning) · 6d streak
-    { id: "st-9", days: [1, 2, 3, 4, 5, 6], startH: 12, endH: 17, insideToday: false }, // Seat 1 (Evening) — NOT inside today so no conflict with st-1!
-    { id: "st-10", days: [1, 2, 3, 4], startH: 13, endH: 17, insideToday: false }, // Seat 2 (Evening)
-    { id: "st-14", days: [0, 2, 3, 5], startH: 12, endH: 17, insideToday: false }, // Seat 9 (Evening) · flagged sample
-    { id: "st-17", days: [0, 1, 2, 3, 4, 5, 6], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 5 }, // Seat 13 (Full Day) · 7d streak
-    { id: "st-18", days: [0, 1, 2, 3, 4], startH: 9, endH: 14, insideToday: false }, // Seat 14 (Full Day) · 5d streak
-    { id: "st-19", days: [0, 1, 2, 3, 4, 5], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 4 }, // Seat 15 (Full Day) · 6d streak
-    { id: "st-20", days: [0, 1, 2, 4, 5, 6], startH: 8, endH: 13, insideToday: false }, // Seat 16 (Full Day)
-    { id: "st-27", days: [0, 1, 2, 3, 4], startH: 9, endH: 15, insideToday: true, liveHoursAgo: 3 }, // Seat 25 (Full Day) · 5d streak
+    { id: "st-1", days: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 4 }, // Seat 1 (Morning) · 12d streak
+    { id: "st-2", days: [0, 2, 4, 5], startH: 7, endH: 11, insideToday: false }, // 1d streak
+    { id: "st-3", days: [0, 1, 2, 3, 4], startH: 7, endH: 12, insideToday: true, liveHoursAgo: 5 }, // 5d streak
+    { id: "st-4", days: [2, 3, 5, 6], startH: 6, endH: 11, insideToday: false }, // 0d streak
+    { id: "st-5", days: [0, 1, 2], startH: 6, endH: 11, insideToday: true, liveHoursAgo: 3 }, // 3d streak
+    { id: "st-6", days: [0, 1, 2, 3, 4, 5, 6, 7, 8], startH: 6, endH: 11, insideToday: false }, // 9d streak
+    { id: "st-9", days: [1, 2, 3, 4, 5, 6], startH: 12, endH: 17, insideToday: false }, // 6d streak (ended yesterday)
+    { id: "st-10", days: [1, 2, 3, 4], startH: 13, endH: 17, insideToday: false }, // 4d streak
+    { id: "st-14", days: [0, 2, 3, 5], startH: 12, endH: 17, insideToday: false }, // flagged sample · 1d
+    { id: "st-17", days: [0, 1, 2, 3, 4, 5, 6], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 5 }, // 7d streak
+    { id: "st-18", days: [0, 1], startH: 9, endH: 14, insideToday: false }, // 2d streak
+    { id: "st-19", days: [0, 1, 2, 3], startH: 8, endH: 14, insideToday: true, liveHoursAgo: 4 }, // 4d streak
+    { id: "st-20", days: [0, 2, 4, 5, 6], startH: 8, endH: 13, insideToday: false }, // 1d streak
+    { id: "st-27", days: [0, 1, 2, 3, 4, 5], startH: 9, endH: 15, insideToday: true, liveHoursAgo: 3 }, // 6d streak
   ];
 
   let attCounter = 1;

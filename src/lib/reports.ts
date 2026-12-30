@@ -1,4 +1,5 @@
 import { daysUntil } from "./date";
+import { getStudentBalanceSummary } from "./payments";
 import {
   LibraryOccupancySummary,
   ShiftOccupancySummary,
@@ -71,12 +72,18 @@ export function buildMonthlyReport(
 
   // Pending = students whose due date is in the selected month OR already overdue
   const overdueStudents = students.filter((s) => daysUntil(s.feeDueDate) < 0);
-  const overdueAmount = overdueStudents.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const overdueAmount = overdueStudents.reduce(
+    (sum, s) => sum + getStudentBalanceSummary(s).balanceDue,
+    0
+  );
 
   const pendingStudents = students.filter(
     (s) => s.feeDueDate.startsWith(monthPrefix) || daysUntil(s.feeDueDate) < 0
   );
-  const pendingAmount = pendingStudents.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const pendingAmount = pendingStudents.reduce(
+    (sum, s) => sum + getStudentBalanceSummary(s).balanceDue,
+    0
+  );
 
   const newStudents = students
     .filter((s) => s.joinDate.startsWith(monthPrefix))

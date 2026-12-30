@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconSparkle } from "@/components/Icons";
@@ -82,6 +82,13 @@ export function StudentFormModal({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [lastSuggestedSeatId, setLastSuggestedSeatId] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [error]);
 
   useEffect(() => {
     if (!open) return;
@@ -313,7 +320,10 @@ export function StudentFormModal({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-[#FDF0F2] px-3.5 py-2.5 text-sm text-[#881337]">
+          <div
+            ref={errorRef}
+            className="rounded-xl border border-rose-200 bg-[#FDF0F2] px-3.5 py-2.5 text-sm text-[#881337]"
+          >
             {error}
           </div>
         )}

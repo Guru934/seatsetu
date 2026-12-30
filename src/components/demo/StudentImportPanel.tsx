@@ -91,7 +91,7 @@ export function StudentImportPanel({
 
   function handleLoadSample() {
     setFileName("sample-old-students.csv");
-    setRawText(getSampleImportText(settings));
+    setRawText(getSampleImportText(settings, existingStudents));
     setError(null);
   }
 

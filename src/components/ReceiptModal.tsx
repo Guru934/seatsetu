@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconPrinter, IconWhatsApp } from "@/components/Icons";
 import { formatDateFull, formatINR } from "@/lib/date";
+import { buildReceiptPrintHtml, printHtmlSafely } from "@/lib/print";
 import { PaymentMethod } from "@/lib/types";
 
 export interface ReceiptViewData {
@@ -14,6 +15,9 @@ export interface ReceiptViewData {
   studentName: string;
   seatShiftLabel: string;
   amount: number;
+  totalFee?: number;
+  paidTotal?: number;
+  balanceDue?: number;
   paidDate: string;
   periodLabel: string;
   method: PaymentMethod;
@@ -35,7 +39,33 @@ export function ReceiptModal({
   onClose,
   whatsappUrl,
 }: ReceiptModalProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const isHi = lang === "hinglish";
+
+  function handleSafePrint() {
+    if (!receipt) return;
+    printHtmlSafely(
+      buildReceiptPrintHtml({
+        libraryName: receipt.libraryName,
+        libraryArea: receipt.libraryArea,
+        receiptNo: receipt.receiptNo,
+        studentName: receipt.studentName,
+        seatShiftLabel: receipt.seatShiftLabel,
+        amount: receipt.amount,
+        totalFee: receipt.totalFee,
+        paidTotal: receipt.paidTotal,
+        balanceDue: receipt.balanceDue,
+        paidDate: formatDateFull(receipt.paidDate),
+        periodLabel: receipt.periodLabel,
+        method: receipt.method,
+        isPartial: receipt.isPartial,
+        discountAmount: receipt.discountAmount,
+        utrRef: receipt.utrRef,
+        note: receipt.note,
+        collectedByName: receipt.collectedByName,
+      })
+    );
+  }
 
   return (
     <Modal
@@ -118,6 +148,48 @@ export function ReceiptModal({
                   {receipt.method}
                 </dd>
               </div>
+              {(typeof receipt.totalFee === "number" ||
+                typeof receipt.paidTotal === "number" ||
+                typeof receipt.balanceDue === "number") && (
+                <div className="space-y-1.5 rounded-xl border border-[#E7E2D9] bg-white p-2.5">
+                  {typeof receipt.totalFee === "number" && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-[#57534E]">
+                        {isHi ? "Kul fee" : "Total fee"}
+                      </dt>
+                      <dd className="font-semibold text-[#1C1917]">
+                        {formatINR(receipt.totalFee)}
+                      </dd>
+                    </div>
+                  )}
+                  {typeof receipt.paidTotal === "number" && (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt className="text-[#57534E]">
+                        {isHi ? "Paid (ab tak)" : "Total paid"}
+                      </dt>
+                      <dd className="font-semibold text-[#065F46]">
+                        {formatINR(receipt.paidTotal)}
+                      </dd>
+                    </div>
+                  )}
+                  {typeof receipt.balanceDue === "number" && (
+                    <div className="flex items-center justify-between gap-3 border-t border-dashed border-[#E7E2D9] pt-1.5">
+                      <dt className="font-semibold text-[#44403C]">
+                        {isHi ? "Bacha balance" : "Balance due"}
+                      </dt>
+                      <dd
+                        className={`font-bold ${
+                          receipt.balanceDue > 0
+                            ? "text-[#881337]"
+                            : "text-[#065F46]"
+                        }`}
+                      >
+                        {formatINR(receipt.balanceDue)}
+                      </dd>
+                    </div>
+                  )}
+                </div>
+              )}
               {typeof receipt.discountAmount === "number" &&
                 receipt.discountAmount > 0 && (
                   <div className="flex items-start justify-between gap-3">
@@ -158,7 +230,7 @@ export function ReceiptModal({
           <div className="flex flex-wrap gap-2 print:hidden">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={handleSafePrint}
               className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
             >
               <IconPrinter className="h-4 w-4" />

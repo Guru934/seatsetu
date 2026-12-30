@@ -55,8 +55,8 @@ const EN = {
     attendanceShort: "Attend",
     fees: "Fees",
     feesShort: "Fees",
-    waiting: "Waiting List",
-    waitingShort: "Waitlist",
+    waiting: "Enquiry",
+    waitingShort: "Enquiry",
     joinRequests: "Join Requests",
     joinRequestsShort: "Requests",
     reports: "Reports",
@@ -113,7 +113,7 @@ const EN = {
       },
       {
         title: "Lost inquiries",
-        desc: "Waiting students vanish in WhatsApp chats.",
+        desc: "Enquiries vanish in WhatsApp chats.",
       },
     ],
     featuresEyebrow: "Everything inside",
@@ -138,7 +138,7 @@ const EN = {
         desc: "Mark paid in 2 taps — receipt & due date auto-update.",
       },
       {
-        title: "Waiting List",
+        title: "Enquiry Register",
         desc: "Suggests the best match when a seat opens.",
       },
       {
@@ -165,7 +165,7 @@ const EN = {
     proFeatures: [
       "Everything in Basic",
       "Unlimited seats & multiple halls/blocks",
-      "Automatic waiting list suggestions",
+      "Quick enquiry register with one-tap admission",
       "Monthly reports & CSV exports",
       "Custom WhatsApp reminder template",
       "Priority WhatsApp & phone support",
@@ -174,7 +174,7 @@ const EN = {
     tryDemoLink: "Or explore the live demo first",
     ctaTitle: "See how your library looks in under five minutes",
     ctaSubtitle:
-      "The public demo comes pre-loaded with 40 seats, 28 students, shifts, payments, and a waiting list so you can test every workflow safely.",
+      "The public demo comes pre-loaded with 40 seats, 32 students, shifts, payments, and an enquiry register so you can test every workflow safely.",
     ctaButton: "Open live demo",
     footerTagline:
       "Simple seat management software for self-study libraries by Gps Labs.",
@@ -311,7 +311,7 @@ const EN = {
     proFeatures: [
       "Everything in Basic",
       "Unlimited seats & multiple halls",
-      "Waiting list auto-suggestions",
+      "Enquiry register & follow-up",
       "Monthly reports & CSV export",
     ],
     singlePlanFeatures: [
@@ -398,8 +398,8 @@ const EN = {
       `${name} assigned to Seat ${seat} (${shift}).`,
     paymentRecorded: (name: string, method: string) =>
       `Payment recorded for ${name} (${method}).`,
-    waitingAdded: (name: string) => `${name} added to the waiting list.`,
-    waitingRemoved: "Removed from waiting list.",
+    waitingAdded: (name: string) => `${name} added to enquiries.`,
+    waitingRemoved: "Enquiry removed.",
   },
   dashboard: {
     greeting: (name: string) => `Welcome back, ${name}`,
@@ -1146,7 +1146,7 @@ const EN = {
       "When they sign up or log in with this email (Email or Google), they are automatically linked to your library.",
     permissionsLabel: "Permissions",
     permAdmission: "Admission",
-    permAdmissionDesc: "Add/edit students, approve/reject join requests, waiting list",
+    permAdmissionDesc: "Add/edit students, approve/reject join requests, enquiry register",
     permFees: "Fees",
     permFeesDesc: "Collect payments, part payments, approve/reject claims, view receipts",
     permAttendance: "Attendance",
@@ -1248,8 +1248,8 @@ const HINGLISH: TranslationDict = {
     attendanceShort: "Attend",
     fees: "Fees",
     feesShort: "Fees",
-    waiting: "Waiting List",
-    waitingShort: "Waitlist",
+    waiting: "Enquiry",
+    waitingShort: "Enquiry",
     joinRequests: "Join Requests",
     joinRequestsShort: "Requests",
     reports: "Reports",
@@ -1305,7 +1305,7 @@ const HINGLISH: TranslationDict = {
         desc: "Mahine ke dues yaad rakhna mushkil.",
       },
       {
-        title: "Waiting kho jati hai",
+        title: "Enquiry kho jati hai",
         desc: "Inquiries WhatsApp chats me dab jati hain.",
       },
     ],
@@ -1331,7 +1331,7 @@ const HINGLISH: TranslationDict = {
         desc: "2 tap me mark paid — receipt & due date update.",
       },
       {
-        title: "Waiting List",
+        title: "Enquiry Register",
         desc: "Seat khaali hote hi best match suggest.",
       },
       {
@@ -1358,7 +1358,7 @@ const HINGLISH: TranslationDict = {
     proFeatures: [
       "Basic ke saare features",
       "Unlimited seats & multiple halls/blocks",
-      "Auto waiting list suggestions",
+      "Quick enquiry register — Call, WhatsApp & admission",
       "Monthly reports & CSV export",
       "Custom WhatsApp reminder template",
       "Priority WhatsApp & phone support",
@@ -1367,7 +1367,7 @@ const HINGLISH: TranslationDict = {
     tryDemoLink: "Pehle demo try karein",
     ctaTitle: "5 minute me dekho aapki library kaisi dikhegi",
     ctaSubtitle:
-      "Demo me 40 seats, 28 students, shifts, payments aur waiting list pehle se daali hui hai — aaram se click karke try karo.",
+      "Demo me 40 seats, 32 students, shifts, payments aur enquiry register pehle se daali hui hai — aaram se click karke try karo.",
     ctaButton: "Live Demo Kholein",
     footerTagline: "Gps Labs ka simple seat management app self-study libraries ke liye.",
     footerLocation: "Made in Patna · Libraries har jagah",
@@ -1503,7 +1503,7 @@ const HINGLISH: TranslationDict = {
     proFeatures: [
       "Basic ke saare features",
       "Unlimited seats & multiple halls",
-      "Waiting list auto-suggestions",
+      "Enquiry register & follow-up",
       "Monthly reports & CSV export",
     ],
     singlePlanFeatures: [
@@ -1590,8 +1590,8 @@ const HINGLISH: TranslationDict = {
       `${name} ko Seat ${seat} (${shift}) assign ho gayi.`,
     paymentRecorded: (name: string, method: string) =>
       `${name} ki fee (${method}) mark paid ho gayi!`,
-    waitingAdded: (name: string) => `${name} waiting list me add ho gaye.`,
-    waitingRemoved: "Waiting list entry hata di gayi.",
+    waitingAdded: (name: string) => `${name} enquiry me save ho gaye.`,
+    waitingRemoved: "Enquiry hata di gayi.",
   },
   dashboard: {
     greeting: (name: string) => `Namaste, ${name} ji`,
@@ -2336,7 +2336,7 @@ const HINGLISH: TranslationDict = {
       "Jab staff is email se signup/login (Email ya Google) karega toh aapki library apne aap jud jayegi.",
     permissionsLabel: "Permissions",
     permAdmission: "Admission",
-    permAdmissionDesc: "Students add/edit, join requests approve/reject, waiting list",
+    permAdmissionDesc: "Students add/edit, join requests approve/reject, enquiry register",
     permFees: "Fees",
     permFeesDesc: "Payment lena, part payment, claim approve/reject, receipts dekhna",
     permAttendance: "Attendance",

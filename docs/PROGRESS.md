@@ -5,6 +5,43 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 21 complete: browser full-test fixes + Waiting List → Enquiry register (agy)
+- **Waiting List → Enquiry Register (no DB migration needed — reuses `waiting_list` table)**:
+  - Created `src/components/demo/EnquiryView.tsx`: simple mobile-first Enquiry register inside More menu with name, mobile, preferred shift, note, **Call** / **WhatsApp** buttons, and **Admission karein / Admit student** (opens `StudentFormModal` prefilled).
+  - Removed suggested-seat matching banners/boxes from `DashboardView.tsx`, `SeatMapView.tsx`, and `SeatDetailModal.tsx`.
+  - Updated EN & Hinglish copy in `src/lib/i18n.ts` and `DemoApp.tsx` More menu from Waiting List → Enquiry Register.
+- **1. Critical Staff Permission Leak Fix (Demo View-as + Live Staff)**:
+  - `DemoApp.tsx`: `students` tab now strictly requires `canAdmission` (attendance-only staff like Deepak can no longer see student list or phone numbers).
+  - `DashboardView.tsx`: gated `Due This Week` KPI, `Overdue` banner, `Upcoming due` list, `AlertsCard`, `Join Requests`, `Recent Payments`, `This Month` collection, and `Enquiry` card behind `canFees` / `canAdmission` / `canReports`.
+  - `SeatDetailModal.tsx` (wired from `SeatMapView.tsx`): hides phone number, Edit, Vacate, and Assign when `!canAdmission`; hides fee amount, due date, due status badge, Open in Fees, and Remind when `!canFees`.
+- **2. Consistent Balance + Receipt Breakdown + Auto-Open Receipt**:
+  - Fixed `src/lib/reports.ts` (`overdueAmount`, `pendingAmount`) and `DashboardView.tsx` (`allDueThisWeekAmount`, overdue & upcoming rows) to use `getStudentBalanceSummary(s).balanceDue` instead of `s.monthlyFee`.
+  - Updated `FeesView.tsx` Discount modal to show **Total fee**, **Paid so far**, **Discount**, and **Balance due**.
+  - Updated `ReceiptModal.tsx` and `FeesView.tsx` to display **Total fee**, **Total paid**, and **Balance due** on every receipt.
+  - Updated `handleMarkPaid` (`DemoApp.tsx` + `FeesView.tsx`) to **auto-open `ReceiptModal`** immediately after recording a payment.
+- **3. Print Freeze Fix (In-App Print Preview + Safe Iframe Printing)**:
+  - Created `src/lib/print.ts` (`printHtmlSafely`, `buildReceiptPrintHtml`, `buildQrPosterPrintHtml`) printing inside a hidden isolated `<iframe>` so the main app DOM never mutates or freezes.
+  - Added in-app print preview modals on `QrPosterCard.tsx` and `AttendanceQrCard.tsx`, removed `print:fixed` overlay CSS, and switched `ReceiptModal.tsx` to safe iframe print.
+- **4. Shift Time Single Source + Demo Seed Polish**:
+  - Verified all views read shift times strictly from `settings.shifts` via `getShiftTimeRange`; bumped demo `STORAGE_KEY` in `src/lib/store.ts` to `seatsetu_demo_state_v3` so stale localStorage shift timings are cleared.
+  - Updated `src/lib/seed.ts`: **2** pending join requests, **2** pending payment claims (for Approve & Reject testing), and varied realistic streaks (`12d`, `9d`, `7d`, `6d`, `5d`, `4d`, `3d`, `2d`, `1d`, `0d`).
+  - Added Demo Plan & Renewal preview modal in `DemoApp.tsx` / `SettingsView.tsx` showing trial days left and UPI renewal steps.
+- **5. Minor UI & Workflow Fixes**:
+  - **Update banner (`PwaProvider.tsx`)**: now dismissible (`X`) and bottom-anchored so it never covers top navigation.
+  - **WhatsApp reminder preview + overdue wording (`WhatsAppPreviewModal.tsx`, `seat-utils.ts`, `FeesView.tsx`, `DashboardView.tsx`)**: opens in-app preview before launching WhatsApp; switches `"due hai"` to `"overdue hai"` / `"is overdue"` when past due date.
+  - **Range select (`SeatMapRowRenderer.tsx`, `SeatMapView.tsx`)**: stronger selected-seat highlight ring/outline; removed duplicate Exit button in header when `selectMode` is active.
+  - **Validation error visibility (`StudentFormModal.tsx`, `EnquiryView.tsx`)**: auto-scrolls error banners into view.
+  - **Template placeholder at cursor (`WhatsAppTemplateCard.tsx`)**: inserts `{name}`/`{amount}`/etc. at cursor position instead of appending to the end.
+  - **Dashboard overdue deduplication (`DashboardView.tsx`)**: upcoming due list now excludes overdue students (`daysUntil >= 0 && daysUntil <= 7`).
+  - **Attendance outside-shift warning (`DemoApp.tsx`)**: calls `evaluateShiftTimingFlag` on manual check-in, flags the record, and shows a warning toast.
+  - **Bulk import sample duplicate (`src/lib/student-import.ts`, `StudentImportPanel.tsx`)**: uses an existing student's phone number so the duplicate sample row is properly flagged as Duplicate.
+- **Dependencies**: none added. **Migrations**: none required (reuses `waiting_list`). No deploy/push performed.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Files touched**: `src/lib/print.ts` (new), `src/components/WhatsAppPreviewModal.tsx` (new), `src/components/demo/EnquiryView.tsx` (new), `src/components/ReceiptModal.tsx`, `src/components/PwaProvider.tsx`, `src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/SeatDetailModal.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/SeatMapRowRenderer.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/StudentImportPanel.tsx`, `src/components/demo/WhatsAppTemplateCard.tsx`, `src/lib/reports.ts`, `src/lib/seat-utils.ts`, `src/lib/student-import.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/i18n.ts`, `docs/PROGRESS.md`.
+- **Next**: Muse verifies Phase 21 in browser (Deepak view-as permissions, Enquiry register, balance/receipt auto-open, safe print preview, demo plan & claims, WhatsApp preview, range select, bulk import duplicate), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 20 complete: final SeatSetu & Gps Labs logos everywhere + PNG/SVG exports (agy)
 - **SeatSetu Logo (Option A — "Setu Arch + 2 Shifts")**:
   - Updated `src/components/Logo.tsx` (added exported `SeatSetuMark` + updated `Logo`, automatically updating landing nav/footer, app sidebar/rail/mobile header, login, demo, 404, onboarding, paywall, admin, join, attend, student portal, and legal pages).

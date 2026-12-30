@@ -154,9 +154,9 @@ export function SeatCell({
   }
 
   const selectionRing = isSelected
-    ? "ring-2 ring-teal-700 ring-offset-1 ring-offset-white z-10"
+    ? "ring-4 ring-amber-500 ring-offset-2 ring-offset-white z-20 scale-[1.03] shadow-lg outline-2 outline-teal-900"
     : isRangeAnchor
-    ? "ring-2 ring-[#B45309] ring-offset-1 ring-offset-white z-10"
+    ? "ring-4 ring-[#B45309] ring-offset-2 ring-offset-white z-20"
     : isHighlighted
     ? "ring-2 ring-teal-700 ring-offset-1 ring-offset-white shadow-md z-10 -translate-y-[1px]"
     : "";

@@ -92,7 +92,10 @@ export function buildStudentImportTemplateCSV(settings?: LibrarySettings): strin
 /**
  * Sample CSV text for trying bulk import in Demo mode (shows valid, error, and duplicate rows).
  */
-export function getSampleImportText(settings: LibrarySettings): string {
+export function getSampleImportText(
+  settings: LibrarySettings,
+  existingStudents: Student[] = []
+): string {
   const due = addMonths(todayISO(), 1);
   const mFee =
     settings.shifts.find((s) => s.id === "morning")?.defaultFee ?? 600;
@@ -100,6 +103,7 @@ export function getSampleImportText(settings: LibrarySettings): string {
     settings.shifts.find((s) => s.id === "evening")?.defaultFee ?? 600;
   const fFee =
     settings.shifts.find((s) => s.id === "full_day")?.defaultFee ?? 1000;
+  const existingPhone = existingStudents[0]?.phone || "9835011201";
 
   return [
     "Naam,Mobile,Shift,Seat number,Fee,Due date,Exam",
@@ -108,7 +112,7 @@ export function getSampleImportText(settings: LibrarySettings): string {
     `Vikash Yadav,9876511203,Full Day,,${fFee},${due},UPSC`,
     `Wrong Phone,98765,Morning,,${mFee},${due},Banking`,
     `Bad Shift,9876511204,Night,,${mFee},${due},Other`,
-    `Duplicate Demo,9876543210,Morning,,${mFee},${due},BPSC`,
+    `Duplicate Demo,${existingPhone},Morning,,${mFee},${due},BPSC`,
   ].join("\n");
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { WhatsAppPreviewModal } from "@/components/WhatsAppPreviewModal";
 import {
   IconAlert,
   IconArrowRight,
@@ -10,7 +11,6 @@ import {
   IconInbox,
   IconPlus,
   IconRupee,
-  IconSparkle,
   IconUsers,
   IconWhatsApp,
 } from "@/components/Icons";
@@ -18,7 +18,6 @@ import {
   computeStudentStudyStats,
   formatStudyDuration,
 } from "@/lib/attendance";
-import { getBestWaitingMatch } from "@/lib/auto-assign";
 import {
   currentMonthPrefix,
   daysUntil,
@@ -32,11 +31,9 @@ import {
   formatStudentSeatLabel,
   getShiftLabel,
   getShiftTimeRange,
-  getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
-import { formatSuggestionReason } from "@/lib/suggestion-text";
 import { SubscriptionSummary } from "@/lib/subscription";
-import { AppState, Student, WaitingEntry } from "@/lib/types";
+import { AppState, Student } from "@/lib/types";
 import { AlertsCard } from "./AlertsCard";
 
 interface DashboardViewProps {
@@ -58,11 +55,6 @@ interface DashboardViewProps {
       | "settings"
   ) => void;
   onOpenAddStudent: () => void;
-  onAssignWaitingMatch?: (
-    entry: WaitingEntry,
-    blockId: string,
-    seatNumber: number
-  ) => void;
 }
 
 export function DashboardView({
@@ -73,17 +65,16 @@ export function DashboardView({
   canReports = true,
   onNavigate,
   onOpenAddStudent,
-  onAssignWaitingMatch,
 }: DashboardViewProps) {
   const { t, lang } = useLanguage();
+  const [waPreviewStudent, setWaPreviewStudent] = useState<Student | null>(null);
   const { settings, students, payments, waitingList } = state;
-  const pendingJoinCount = (state.joinRequests ?? []).filter(
-    (r) => r.status === "pending"
-  ).length;
-  const pendingClaimsCount = (state.paymentClaims ?? []).filter(
-    (c) => c.status === "pending"
-  ).length;
-  const waitingMatch = getBestWaitingMatch(waitingList, settings, students);
+  const pendingJoinCount = canAdmission
+    ? (state.joinRequests ?? []).filter((r) => r.status === "pending").length
+    : 0;
+  const pendingClaimsCount = canFees
+    ? (state.paymentClaims ?? []).filter((c) => c.status === "pending").length
+    : 0;
 
   const occupancy = computeLibraryOccupancySummary(settings, students);
   const {
@@ -108,10 +99,20 @@ export function DashboardView({
     const d = daysUntil(s.feeDueDate);
     return d >= 0 && d <= 1;
   }).length;
-  const dueThisWeek = students
-    .filter((s) => daysUntil(s.feeDueDate) <= 7)
+  // Upcoming due in next 7 days (excluding overdue so students never appear twice!)
+  const upcomingDueThisWeek = students
+    .filter((s) => {
+      const d = daysUntil(s.feeDueDate);
+      return d >= 0 && d <= 7;
+    })
     .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
-  const dueThisWeekAmount = dueThisWeek.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const allDueThisWeekCount = overdueStudents.length + upcomingDueThisWeek.length;
+  const allDueThisWeekAmount =
+    overdueAmount +
+    upcomingDueThisWeek.reduce(
+      (sum, s) => sum + getStudentBalanceSummary(s).balanceDue,
+      0
+    );
   const overdueCount = overdueStudents.length;
 
   const monthPrefix = currentMonthPrefix();
@@ -219,46 +220,50 @@ export function DashboardView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
-          <div className="flex items-center justify-between text-[#92400E]">
-            <span className="text-xs font-semibold">{t.dashboard.dueThisWeek}</span>
-            <IconAlert className="h-4 w-4 text-[#B45309]" />
+        {canFees && (
+          <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
+            <div className="flex items-center justify-between text-[#92400E]">
+              <span className="text-xs font-semibold">{t.dashboard.dueThisWeek}</span>
+              <IconAlert className="h-4 w-4 text-[#B45309]" />
+            </div>
+            <p className="font-display mt-2 text-2xl font-semibold text-[#78350F]">
+              {allDueThisWeekCount}
+            </p>
+            <p className="mt-1 text-xs text-[#92400E]">
+              {formatINR(allDueThisWeekAmount)}
+              {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
+            </p>
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold text-[#78350F]">
-            {dueThisWeek.length}
-          </p>
-          <p className="mt-1 text-xs text-[#92400E]">
-            {canFees || canReports ? formatINR(dueThisWeekAmount) : t.staff.amountHidden}
-            {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
-          </p>
-        </div>
+        )}
 
-        <div className="col-span-2 rounded-2xl border border-teal-800 bg-[#115E59] p-4 text-white lg:col-span-1">
-          <div className="flex items-center justify-between text-teal-100">
-            <span className="text-xs font-semibold">{t.dashboard.thisMonth}</span>
-            <IconRupee className="h-4 w-4 text-teal-100" />
+        {canReports && (
+          <div className="col-span-2 rounded-2xl border border-teal-800 bg-[#115E59] p-4 text-white lg:col-span-1">
+            <div className="flex items-center justify-between text-teal-100">
+              <span className="text-xs font-semibold">{t.dashboard.thisMonth}</span>
+              <IconRupee className="h-4 w-4 text-teal-100" />
+            </div>
+            <p className="font-display mt-2 text-2xl font-semibold">
+              {formatINR(thisMonthCollection)}
+            </p>
+            <p className="mt-1 text-xs text-teal-100">
+              {t.dashboard.paymentsReceived(thisMonthPayments.length)}
+            </p>
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold">
-            {canReports ? formatINR(thisMonthCollection) : t.staff.amountHidden}
-          </p>
-          <p className="mt-1 text-xs text-teal-100">
-            {canReports
-              ? t.dashboard.paymentsReceived(thisMonthPayments.length)
-              : t.staff.restrictedNote}
-          </p>
-        </div>
+        )}
       </div>
 
-      {/* In-app Reminder Center (works even without push permission) */}
-      <AlertsCard
-        pendingJoinCount={pendingJoinCount}
-        pendingClaimsCount={pendingClaimsCount}
-        overdueCount={overdueCount}
-        overdueAmount={overdueAmount}
-        dueSoonCount={dueSoonCount}
-        subscriptionSummary={subscriptionSummary}
-        onNavigate={onNavigate}
-      />
+      {/* In-app Reminder Center (strictly permission-scoped) */}
+      {(canFees || canAdmission) && (
+        <AlertsCard
+          pendingJoinCount={canAdmission ? pendingJoinCount : 0}
+          pendingClaimsCount={canFees ? pendingClaimsCount : 0}
+          overdueCount={canFees ? overdueCount : 0}
+          overdueAmount={canFees ? overdueAmount : 0}
+          dueSoonCount={canFees ? dueSoonCount : 0}
+          subscriptionSummary={subscriptionSummary}
+          onNavigate={onNavigate}
+        />
+      )}
 
       {/* Compact Today's Attendance Card */}
       <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:flex-row sm:items-center sm:p-5">
@@ -298,83 +303,34 @@ export function DashboardView({
         </button>
       </div>
 
-      {/* Pending QR Join Requests & Smart Waiting Match */}
-      {(pendingJoinCount > 0 || waitingMatch) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {pendingJoinCount > 0 && (
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:flex-row sm:items-center">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
-                  <IconInbox className="h-4.5 w-4.5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-semibold text-[#78350F]">
-                      {t.joinRequests.dashboardCardTitle}
-                    </h2>
-                    <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
-                      {pendingJoinCount}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[#92400E]">
-                    {t.joinRequests.dashboardCardSub(pendingJoinCount)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate("requests")}
-                className="min-h-[38px] shrink-0 rounded-xl bg-[#B45309] px-3.5 text-xs font-semibold text-white transition hover:bg-[#92400E]"
-              >
-                {t.joinRequests.dashboardReviewBtn}
-              </button>
+      {/* Pending QR Join Requests (admission permission only) */}
+      {canAdmission && pendingJoinCount > 0 && (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
+              <IconInbox className="h-4.5 w-4.5" />
             </div>
-          )}
-
-          {waitingMatch && (
-            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] p-4 sm:flex-row sm:items-center">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-                  <IconSparkle className="h-4.5 w-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-[#134E4A]">
-                    {t.autoAssign.waitingMatchTitle}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#115E59]">
-                    {t.autoAssign.waitingMatchSub(
-                      waitingMatch.entry.name,
-                      waitingMatch.suggestion.displayLabel,
-                      getShiftLabel(settings, waitingMatch.entry.preferredShift)
-                    )}
-                  </p>
-                  {waitingMatch.suggestion.reasons[0] && (
-                    <p className="mt-0.5 text-[11px] font-medium text-teal-800">
-                      {formatSuggestionReason(
-                        t,
-                        waitingMatch.suggestion.reasons[0]
-                      )}
-                    </p>
-                  )}
-                </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[#78350F]">
+                  {t.joinRequests.dashboardCardTitle}
+                </h2>
+                <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                  {pendingJoinCount}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onAssignWaitingMatch
-                    ? onAssignWaitingMatch(
-                        waitingMatch.entry,
-                        waitingMatch.suggestion.blockId,
-                        waitingMatch.suggestion.seatNumber
-                      )
-                    : onNavigate("waiting")
-                }
-                className="min-h-[38px] shrink-0 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
-              >
-                {t.autoAssign.waitingMatchAssign}
-              </button>
+              <p className="mt-0.5 text-xs text-[#92400E]">
+                {t.joinRequests.dashboardCardSub(pendingJoinCount)}
+              </p>
             </div>
-          )}
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate("requests")}
+            className="min-h-[38px] shrink-0 rounded-xl bg-[#B45309] px-3.5 text-xs font-semibold text-white transition hover:bg-[#92400E]"
+          >
+            {t.joinRequests.dashboardReviewBtn}
+          </button>
         </div>
       )}
 
@@ -435,8 +391,8 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Overdue Alert Banner */}
-      {overdueStudents.length > 0 && (
+      {/* Overdue Alert Banner (strictly fees permission) */}
+      {canFees && overdueStudents.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -466,6 +422,7 @@ export function DashboardView({
 
           <div className="mt-4 divide-y divide-rose-200/70">
             {overdueStudents.slice(0, 5).map((student) => {
+              const bal = getStudentBalanceSummary(student);
               const seatLabel = formatStudentSeatLabel(
                 settings,
                 student.blockId,
@@ -490,20 +447,22 @@ export function DashboardView({
                     <p className="mt-0.5 text-xs text-[#881337]">
                       {t.common.seat} {seatLabel} ·{" "}
                       {getShiftLabel(settings, student.shift)} ·{" "}
-                      {formatINR(student.monthlyFee)} (
+                      {formatINR(bal.balanceDue)} (
                       {formatDateShort(student.feeDueDate)})
+                      {bal.hasPartialOrDiscount
+                        ? ` · Fee ${formatINR(bal.monthlyFee)}`
+                        : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <a
-                      href={getWhatsAppReminderUrl(student, settings, lang)}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => setWaPreviewStudent(student)}
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-[#065F46] transition hover:bg-[#EFFAF5]"
                     >
                       <IconWhatsApp className="h-3.5 w-3.5" />
                       {t.dashboard.remind}
-                    </a>
+                    </button>
                     <button
                       type="button"
                       onClick={() => onNavigate("fees")}
@@ -519,13 +478,15 @@ export function DashboardView({
         </div>
       )}
 
-      {/* Two-column lists */}
+      {/* Two-column lists (permission-scoped so attendance-only staff see zero financial/phone leaks) */}
+      {(canFees || canReports || canAdmission) && (
       <div className="grid gap-5 lg:grid-cols-12">
+        {canFees && (
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[#1C1917]">
-                {t.dashboard.feesDueTitle}
+                {lang === "hinglish" ? "Is hafte due (upcoming)" : "Upcoming due (next 7 days)"}
               </h2>
               <p className="text-xs text-[#57534E]">
                 {t.dashboard.feesDueSub}
@@ -540,7 +501,7 @@ export function DashboardView({
             </button>
           </div>
 
-          {dueThisWeek.length === 0 ? (
+          {upcomingDueThisWeek.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-emerald-300 bg-[#EFFAF5] px-4 py-8 text-center">
               <p className="text-sm font-semibold text-[#065F46]">
                 {t.dashboard.allClearTitle}
@@ -551,9 +512,9 @@ export function DashboardView({
             </div>
           ) : (
             <div className="mt-4 divide-y divide-[#E7E2D9]">
-              {dueThisWeek.slice(0, 5).map((student) => {
+              {upcomingDueThisWeek.slice(0, 5).map((student) => {
                 const diff = daysUntil(student.feeDueDate);
-                const isOverdue = diff < 0;
+                const bal = getStudentBalanceSummary(student);
                 const seatLabel = formatStudentSeatLabel(
                   settings,
                   student.blockId,
@@ -573,9 +534,7 @@ export function DashboardView({
                         </p>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            isOverdue
-                              ? "bg-[#FDF0F2] text-[#881337]"
-                              : diff <= 3
+                            diff <= 3
                               ? "bg-[#FEF6E4] text-[#92400E]"
                               : "bg-[#F4EFE6] text-[#44403C]"
                           }`}
@@ -588,38 +547,40 @@ export function DashboardView({
                         {getShiftLabel(settings, student.shift)} ·{" "}
                         {student.examTarget} ·{" "}
                         <span className="font-semibold text-[#1C1917]">
-                          {formatINR(student.monthlyFee)}
+                          {formatINR(bal.balanceDue)}
                         </span>
+                        {bal.hasPartialOrDiscount
+                          ? ` (${lang === "hinglish" ? "paid" : "paid"} ${formatINR(bal.paidTowardsDue)})`
+                          : ""}
                       </p>
                     </div>
-                    {canFees && (
-                      <div className="flex shrink-0 items-center gap-2">
-                        <a
-                          href={getWhatsAppReminderUrl(student, settings, lang)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
-                        >
-                          <IconWhatsApp className="h-3.5 w-3.5" />
-                          {t.dashboard.remind}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => onNavigate("fees")}
-                          className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
-                        >
-                          {lang === "hinglish" ? "Fees me pay" : "Open Fees"}
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setWaPreviewStudent(student)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                      >
+                        <IconWhatsApp className="h-3.5 w-3.5" />
+                        {t.dashboard.remind}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate("fees")}
+                        className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+                      >
+                        {lang === "hinglish" ? "Fees me pay" : "Open Fees"}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
+        )}
 
-        <div className="space-y-5 lg:col-span-5">
+        <div className={`space-y-5 ${canFees ? "lg:col-span-5" : "lg:col-span-12"}`}>
+          {canReports && (
           <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-[#1C1917]">
@@ -633,11 +594,7 @@ export function DashboardView({
                 {t.dashboard.history}
               </button>
             </div>
-            {!canReports ? (
-              <p className="mt-4 rounded-xl bg-[#FAF7F2] px-3 py-4 text-center text-xs text-[#57534E]">
-                {t.staff.restrictedNote}
-              </p>
-            ) : recentPayments.length === 0 ? (
+            {recentPayments.length === 0 ? (
               <p className="mt-4 text-sm text-[#57534E]">
                 {t.dashboard.noPayments}
               </p>
@@ -672,15 +629,23 @@ export function DashboardView({
               </div>
             )}
           </div>
+          )}
 
+          {canAdmission && (
           <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-[#1C1917]">
-                  {t.dashboard.waitingListTitle}
+                  {lang === "hinglish" ? "Enquiry Register" : "Enquiries"}
                 </h2>
                 <p className="text-xs text-[#57534E]">
-                  {t.dashboard.waitingCountSub(waitingList.length)}
+                  {waitingList.length === 1
+                    ? lang === "hinglish"
+                      ? "1 active enquiry"
+                      : "1 active enquiry"
+                    : lang === "hinglish"
+                    ? `${waitingList.length} active enquiries`
+                    : `${waitingList.length} active enquiries`}
                 </p>
               </div>
               <button
@@ -693,7 +658,9 @@ export function DashboardView({
             </div>
             {waitingList.length === 0 ? (
               <p className="mt-3 text-sm text-[#57534E]">
-                {t.dashboard.waitingEmpty}
+                {lang === "hinglish"
+                  ? "Abhi koi enquiry nahi hai."
+                  : "No enquiries yet."}
               </p>
             ) : (
               <div className="mt-3 space-y-2">
@@ -707,20 +674,25 @@ export function DashboardView({
                         {w.name}
                       </p>
                       <p className="text-xs text-[#57534E]">
-                        {getShiftLabel(settings, w.preferredShift)} ·{" "}
-                        {w.examTarget}
+                        {getShiftLabel(settings, w.preferredShift)}
+                        {w.notes ? ` · ${w.notes}` : ""}
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs font-semibold text-teal-800">
-                      {formatINR(w.budgetFee)}
-                    </span>
                   </div>
                 ))}
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
+      )}
+
+      <WhatsAppPreviewModal
+        student={waPreviewStudent}
+        settings={settings}
+        onClose={() => setWaPreviewStudent(null)}
+      />
     </div>
   );
 }

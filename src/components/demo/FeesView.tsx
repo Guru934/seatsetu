@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { HelpHint } from "@/components/HelpHint";
 import { Modal } from "@/components/Modal";
 import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
+import { WhatsAppPreviewModal } from "@/components/WhatsAppPreviewModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconAlert,
@@ -33,7 +34,6 @@ import {
 import {
   formatStudentSeatLabel,
   getShiftLabel,
-  getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import {
   AppState,
@@ -54,7 +54,8 @@ interface FeesViewProps {
       note?: string;
       utrRef?: string;
       paidDate?: string;
-    }
+    },
+    onCreated?: (payment: PaymentRecord) => void
   ) => void;
   onApplyDiscount?: (student: Student, amount: number, reason: string) => void;
   onApproveClaim?: (
@@ -122,10 +123,11 @@ export function FeesView({
   const [rejectingClaim, setRejectingClaim] = useState<PaymentClaim | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
-  // Receipt modal
+  // Receipt modal + WhatsApp reminder preview modal
   const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
     null
   );
+  const [waPreviewStudent, setWaPreviewStudent] = useState<Student | null>(null);
 
   const monthPrefix = currentMonthPrefix();
   const thisMonthPaymentsCount = payments.filter((p) =>
@@ -222,11 +224,18 @@ export function FeesView({
       setPayError(t.fees.invalidAmount);
       return;
     }
-    onMarkPaid(payingStudent, method, {
-      amount: parsed,
-      paidDate: paidDateInput || todayISO(),
-      note: paymentNote.trim() || undefined,
-    });
+    onMarkPaid(
+      payingStudent,
+      method,
+      {
+        amount: parsed,
+        paidDate: paidDateInput || todayISO(),
+        note: paymentNote.trim() || undefined,
+      },
+      (createdPayment) => {
+        setSelectedPayment(createdPayment);
+      }
+    );
     setPayingStudent(null);
   }
 
@@ -240,34 +249,51 @@ export function FeesView({
     parsedPayAmount < payingBalance.balanceDue;
 
   const receiptViewData: ReceiptViewData | null = selectedPayment
-    ? {
-        libraryName: settings.libraryName,
-        libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
-        receiptNo:
-          selectedPayment.receiptNo ||
-          selectedPayment.id.slice(0, 8).toUpperCase(),
-        studentName: selectedPayment.studentName,
-        seatShiftLabel: `${t.common.seat} ${formatStudentSeatLabel(
-          settings,
-          selectedPayment.blockId,
-          selectedPayment.seatNumber,
-          true,
-          true
-        )} · ${getShiftLabel(settings, selectedPayment.shift)}`,
-        amount: selectedPayment.amount,
-        paidDate: selectedPayment.paidDate,
-        periodLabel: selectedPayment.dueDateSnapshot
-          ? `${selectedPayment.monthLabel} (${t.fees.duePrefix} ${formatDateShort(
-              selectedPayment.dueDateSnapshot
-            )})`
-          : selectedPayment.monthLabel,
-        method: selectedPayment.method,
-        isPartial: selectedPayment.isPartial,
-        discountAmount: selectedPayment.discountAmount,
-        utrRef: selectedPayment.utrRef,
-        note: selectedPayment.note,
-        collectedByName: selectedPayment.collectedByName,
-      }
+    ? (() => {
+        const st = studentById.get(selectedPayment.studentId);
+        const totalFee = st?.monthlyFee;
+        const paidTotal = st
+          ? selectedPayment.isPartial
+            ? Math.max(selectedPayment.amount, st.paidTowardsDue || 0)
+            : st.monthlyFee - (selectedPayment.discountAmount || 0)
+          : selectedPayment.amount;
+        const balanceDue = st
+          ? selectedPayment.isPartial
+            ? getStudentBalanceSummary(st).balanceDue
+            : 0
+          : 0;
+        return {
+          libraryName: settings.libraryName,
+          libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+          receiptNo:
+            selectedPayment.receiptNo ||
+            selectedPayment.id.slice(0, 8).toUpperCase(),
+          studentName: selectedPayment.studentName,
+          seatShiftLabel: `${t.common.seat} ${formatStudentSeatLabel(
+            settings,
+            selectedPayment.blockId,
+            selectedPayment.seatNumber,
+            true,
+            true
+          )} · ${getShiftLabel(settings, selectedPayment.shift)}`,
+          amount: selectedPayment.amount,
+          totalFee,
+          paidTotal,
+          balanceDue,
+          paidDate: selectedPayment.paidDate,
+          periodLabel: selectedPayment.dueDateSnapshot
+            ? `${selectedPayment.monthLabel} (${t.fees.duePrefix} ${formatDateShort(
+                selectedPayment.dueDateSnapshot
+              )})`
+            : selectedPayment.monthLabel,
+          method: selectedPayment.method,
+          isPartial: selectedPayment.isPartial,
+          discountAmount: selectedPayment.discountAmount,
+          utrRef: selectedPayment.utrRef,
+          note: selectedPayment.note,
+          collectedByName: selectedPayment.collectedByName,
+        };
+      })()
     : null;
 
   const receiptWhatsAppUrl = selectedPayment
@@ -660,15 +686,14 @@ export function FeesView({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <a
-                        href={getWhatsAppReminderUrl(student, settings, lang)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setWaPreviewStudent(student)}
                         className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"
                       >
                         <IconWhatsApp className="h-3.5 w-3.5" />
                         <span>{t.fees.waRemind}</span>
-                      </a>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openPayModal(student)}
@@ -949,8 +974,43 @@ export function FeesView({
         }
         maxWidthClass="max-w-sm"
       >
-        {discountStudent && onApplyDiscount && (
+        {discountStudent && onApplyDiscount && (() => {
+          const bal = getStudentBalanceSummary(discountStudent);
+          const draftDiscount = Math.max(
+            0,
+            Math.min(
+              discountStudent.monthlyFee,
+              Math.round(Number(discountInput) || 0)
+            )
+          );
+          const projectedBalance = Math.max(
+            0,
+            discountStudent.monthlyFee - bal.paidTowardsDue - draftDiscount
+          );
+          return (
           <div className="space-y-4">
+            <div className="space-y-1 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3 text-xs text-[#134E4A]">
+              <div className="flex justify-between">
+                <span>{lang === "hinglish" ? "Kul fee" : "Total fee"}</span>
+                <strong className="text-[#1C1917]">{formatINR(bal.monthlyFee)}</strong>
+              </div>
+              {bal.paidTowardsDue > 0 && (
+                <div className="flex justify-between">
+                  <span>{lang === "hinglish" ? "Paid (ab tak)" : "Paid so far"}</span>
+                  <strong className="text-[#065F46]">-{formatINR(bal.paidTowardsDue)}</strong>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span>{lang === "hinglish" ? "Discount" : "Discount"}</span>
+                <strong className="text-[#115E59]">-{formatINR(draftDiscount)}</strong>
+              </div>
+              <div className="flex justify-between border-t border-dashed border-[#99C5C0] pt-1">
+                <span className="font-semibold">{lang === "hinglish" ? "Bacha balance" : "Balance due"}</span>
+                <strong className={projectedBalance > 0 ? "text-[#881337]" : "text-[#065F46]"}>
+                  {formatINR(projectedBalance)}
+                </strong>
+              </div>
+            </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                 {t.fees.discountAmountLabel}
@@ -994,14 +1054,11 @@ export function FeesView({
               <button
                 type="button"
                 onClick={() => {
-                  const val = Math.max(
-                    0,
-                    Math.min(
-                      discountStudent.monthlyFee,
-                      Math.round(Number(discountInput) || 0)
-                    )
+                  onApplyDiscount(
+                    discountStudent,
+                    draftDiscount,
+                    discountReasonInput.trim()
                   );
-                  onApplyDiscount(discountStudent, val, discountReasonInput.trim());
                   setDiscountStudent(null);
                 }}
                 className="min-h-[42px] flex-1 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
@@ -1010,7 +1067,8 @@ export function FeesView({
               </button>
             </div>
           </div>
-        )}
+          );
+        })()}
       </Modal>
 
       {/* Approve Claim Modal — Verification Checklist */}
@@ -1205,6 +1263,13 @@ export function FeesView({
         receipt={receiptViewData}
         onClose={() => setSelectedPayment(null)}
         whatsappUrl={receiptWhatsAppUrl}
+      />
+
+      {/* WhatsApp Reminder Preview Modal */}
+      <WhatsAppPreviewModal
+        student={waPreviewStudent}
+        settings={settings}
+        onClose={() => setWaPreviewStudent(null)}
       />
     </div>
   );

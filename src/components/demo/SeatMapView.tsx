@@ -45,6 +45,8 @@ const DENSITY_STORAGE_KEY = "seatsetu_map_density";
 
 interface SeatMapViewProps {
   state: AppState;
+  canAdmission?: boolean;
+  canFees?: boolean;
   onAssignNewToSeat: (blockId: string, seatNumber: number, shift: Shift) => void;
   onAssignWaitingToSeat: (
     entry: WaitingEntry,
@@ -60,6 +62,8 @@ interface SeatMapViewProps {
 
 export function SeatMapView({
   state,
+  canAdmission = true,
+  canFees = true,
   onAssignNewToSeat,
   onAssignWaitingToSeat,
   onEditStudent,
@@ -406,18 +410,16 @@ export function SeatMapView({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:text-sm ${
-              selectMode
-                ? "border-teal-700 bg-teal-700 text-white"
-                : "border-[#D6CFC2] bg-white text-[#1C1917] hover:bg-[#FAF7F2]"
-            }`}
-          >
-            <IconGrid className="h-4 w-4" />
-            {selectMode ? t.layout.exitSelectMode : t.layout.selectModeBtn}
-          </button>
+          {!selectMode && (
+            <button
+              type="button"
+              onClick={() => setSelectMode(true)}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2] sm:text-sm"
+            >
+              <IconGrid className="h-4 w-4" />
+              {t.layout.selectModeBtn}
+            </button>
+          )}
         </div>
       </div>
 
@@ -528,43 +530,6 @@ export function SeatMapView({
               )}`}
         </span>
       </div>
-
-      {/* Suggested Waiting Student Banner */}
-      {!selectMode && suggestedBannerData && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white">
-              <IconSparkle className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-[#134E4A]">
-                {t.seatMap.suggestedBannerShift(
-                  suggestedBannerData.openCount,
-                  suggestedBannerData.entry.name,
-                  getShiftLabel(settings, suggestedBannerData.shift)
-                )}
-              </p>
-              <p className="text-xs text-[#115E59]">
-                {suggestedBannerData.entry.examTarget} · {t.seatMap.budgetPrefix}{" "}
-                {formatINR(suggestedBannerData.entry.budgetFee)}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onAssignWaitingToSeat(
-                suggestedBannerData.entry,
-                suggestedBannerData.targetSeat.blockId,
-                suggestedBannerData.targetSeat.seatNumber
-              )
-            }
-            className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
-          >
-            {t.seatMap.assignFreeSeat}
-          </button>
-        </div>
-      )}
 
       {/* Block-wise Seat Maps */}
       <div className="space-y-4">
@@ -744,6 +709,8 @@ export function SeatMapView({
         summary={activeSummary}
         settings={settings}
         waitingList={waitingList}
+        canAdmission={canAdmission}
+        canFees={canFees}
         onClose={() => setActiveSeat(null)}
         onAssignNewToSeat={onAssignNewToSeat}
         onAssignWaitingToSeat={onAssignWaitingToSeat}
