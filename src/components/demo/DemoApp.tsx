@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { HelpHint } from "@/components/HelpHint";
 import { Logo } from "@/components/Logo";
+import { SupportCard } from "@/components/SupportCard";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Modal } from "@/components/Modal";
@@ -15,6 +16,7 @@ import {
   IconClock,
   IconDashboard,
   IconGrid,
+  IconHelpCircle,
   IconHome,
   IconInbox,
   IconList,
@@ -228,6 +230,7 @@ export function DemoApp({
       : "dashboard"
   );
   const [moreOpen, setMoreOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [state, setState] = useState<AppState | null>(
     isLive && initialState ? initialState : null
   );
@@ -2128,6 +2131,23 @@ export function DemoApp({
                 <IconChevronRight className="h-4 w-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false);
+                setSupportOpen(true);
+              }}
+              className="flex min-h-[50px] w-full items-center justify-between rounded-xl border border-[#E7E2D9] bg-white px-3.5 text-sm font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+            >
+              <span className="flex items-center gap-3">
+                <IconHelpCircle className="h-5 w-5 text-teal-800" />
+                <span>
+                  {lang === "hinglish" ? "Support & Help" : "Support & Help"}
+                </span>
+              </span>
+              <IconChevronRight className="h-4 w-4 text-[#57534E]" />
+            </button>
           </div>
 
           <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
@@ -2247,6 +2267,33 @@ export function DemoApp({
         isDemo={!isLive}
         onImport={handleBulkImportStudents}
       />
+
+      {/* In-app Support Modal (accessible from More menu) */}
+      <Modal
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        title={lang === "hinglish" ? "Support & Help" : "Support & Help"}
+        subtitle={
+          lang === "hinglish"
+            ? "Gps Labs team se seedha sampark karein"
+            : "Reach the Gps Labs team directly"
+        }
+      >
+        <SupportCard
+          libraryName={state.settings.libraryName}
+          userEmail={userEmail}
+          compact
+          onOpenBilling={
+            isLive && isOwner && onOpenPlanPicker
+              ? () => {
+                  setSupportOpen(false);
+                  onOpenPlanPicker();
+                }
+              : undefined
+          }
+          showFaqs
+        />
+      </Modal>
 
       {/* Toast Notification */}
       {toast && (

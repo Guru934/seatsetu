@@ -5,6 +5,26 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 17 complete: contact/support + logo concepts + brand notes (agy)
+- **1. Contact, Help/FAQ & Subtle Pan-India Copy**:
+  - Created `src/lib/support.ts` as single source of truth for `SUPPORT_EMAIL` (`gpslabs.official@gmail.com`), `getSupportWhatsAppUrl` (`wa.me link` with pre-filled demo/support/renewal messages — **raw number never displayed in text anywhere**), `getSupportMailtoUrl`, and concise EN/Hinglish FAQs (`getSupportFaqs`).
+  - Updated `src/components/LandingView.tsx`: added `#faq` (trial, payment/activation, data safety, bulk import, pan-India availability), `#contact` (`"Demo ke liye message karein"` with WhatsApp button + email mailto), footer WhatsApp icon button + email mailto, and nav links.
+  - Softened Patna-only copy to `"Made in Patna · Libraries har jagah"` / `"Made in Patna · For study libraries everywhere"` in `src/lib/i18n.ts` and `src/app/layout.tsx`.
+- **2. In-App Support & Billing Clarity**:
+  - Added reusable `src/components/SupportCard.tsx` and icons (`IconMail`, `IconHelpCircle` in `src/components/Icons.tsx`).
+  - Added `SupportCard` to `src/components/demo/SettingsView.tsx` and added a **Support & Help** button + modal in `src/components/demo/DemoApp.tsx` More menu (accessible to both owner & staff).
+  - Upgraded `src/components/app/PlanPicker.tsx` and `SettingsView.tsx` subscription card to clearly show **current status**, **trial days left**, **expiry/valid-until date**, **UPI pay + activation steps**, and direct **WhatsApp / Email** support buttons for renewal verification.
+- **3. Logo Concepts Preview (`docs/logo-concepts.html`)**:
+  - Created standalone HTML preview with **3 SeatSetu SVG concepts** (Setu Arch + 2 Shifts, Modular “S” Desk Grid, Open Book + Seat Spark — replacing the old chair icon) and **3 Gps Labs SVG concepts** (Compass Pin + Spark, Signal “G” Monogram, Orbit & Lab Node) in brand teal/warm paper palette with dark/light/favicon previews and 1-line rationale each.
+  - Live `src/components/Logo.tsx` untouched — awaiting Guru's selection.
+- **4. Brand Name Research (`docs/brand-notes.md`)**:
+  - Documented pros/cons of **SeatSetu** plus 5 alternative names (`DeskSetu`, `PadhaiDesk`, `LibDesk`, `KakshaOS`, `SeatMitra`) with meanings and Gps Labs pairing notes.
+- **Verification**: grep confirmed `support number` appears ONLY inside `SUPPORT_WA_PATH` in `src/lib/support.ts` (never rendered as text). `npx tsc --noEmit && npm run build` PASS (0 errors). No new dependencies, no secrets, no deploy/push/migration.
+- **Files touched**: `src/lib/support.ts` (new), `src/components/SupportCard.tsx` (new), `docs/logo-concepts.html` (new), `docs/brand-notes.md` (new), `src/components/Icons.tsx`, `src/components/LandingView.tsx`, `src/lib/i18n.ts`, `src/app/layout.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/app/PlanPicker.tsx`, `src/components/demo/DemoApp.tsx`, `docs/PROGRESS.md`.
+- **Next**: Guru reviews `docs/logo-concepts.html` and `docs/brand-notes.md` to pick final logos; Muse verifies landing contact/FAQ & in-app Support/Billing views, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 16 complete: strict payment claims + bulk student import (agy)
 - **A. Strict Payment Claims**:
   - Created `supabase/migrations/0013_phase16_claim_strict_import.sql` (**NOT applied** — Muse to apply): adds `students.claims_disabled boolean`, widens `payment_claims.status` check to include `'expired'`, adds `payment_claims.expires_at` (`now() + 7 days`), and adds unique partial index `idx_payment_claims_unique_utr` on `(library_id, upper(trim(utr_ref)))` for `pending`/`approved` claims. No anon RLS policies added.

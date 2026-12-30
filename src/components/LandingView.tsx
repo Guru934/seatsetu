@@ -10,6 +10,12 @@ import {
   NewFeaturesVisualGrid,
 } from "@/components/landing/LandingVisuals";
 import {
+  getSupportFaqs,
+  getSupportMailtoUrl,
+  getSupportWhatsAppUrl,
+  SUPPORT_EMAIL,
+} from "@/lib/support";
+import {
   IconAlert,
   IconArrowRight,
   IconBarChart,
@@ -17,6 +23,7 @@ import {
   IconClock,
   IconGrid,
   IconList,
+  IconMail,
   IconRupee,
   IconWhatsApp,
 } from "@/components/Icons";
@@ -32,6 +39,9 @@ const FEATURE_ICONS = [
 
 export function LandingView() {
   const { t, lang } = useLanguage();
+  const demoWaUrl = getSupportWhatsAppUrl(lang, "demo");
+  const supportMailUrl = getSupportMailtoUrl("SeatSetu Demo & Inquiry");
+  const faqs = getSupportFaqs(lang);
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917]">
@@ -54,6 +64,12 @@ export function LandingView() {
             </a>
             <a href="#pricing" className="transition hover:text-teal-700">
               {t.landing.navPricing}
+            </a>
+            <a href="#faq" className="transition hover:text-teal-700">
+              {lang === "hinglish" ? "Help" : "FAQ"}
+            </a>
+            <a href="#contact" className="transition hover:text-teal-700">
+              {lang === "hinglish" ? "Contact" : "Contact"}
             </a>
           </nav>
 
@@ -277,6 +293,80 @@ export function LandingView() {
         </div>
       </section>
 
+      {/* FAQ / Help Section */}
+      <section id="faq" className="border-t border-[#E7E2D9] bg-white">
+        <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">
+              {lang === "hinglish" ? "Help & Support" : "Help & Support"}
+            </p>
+            <h2 className="font-display mt-1.5 text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-3xl">
+              {lang === "hinglish" ? "Aam sawal aur jawab" : "Common questions"}
+            </h2>
+          </div>
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            {faqs.map((item) => (
+              <div
+                key={item.q}
+                className="rounded-2xl border border-[#E7E2D9] bg-[#FAF7F2]/60 p-4 sm:p-5"
+              >
+                <h3 className="text-sm font-semibold text-[#1C1917]">
+                  {item.q}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#57534E] sm:text-[13px]">
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Section */}
+      <section id="contact" className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] p-6 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-8">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-800">
+              {lang === "hinglish" ? "Seedha contact karein" : "Get in touch"}
+            </p>
+            <h2 className="font-display mt-1.5 text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-3xl">
+              {lang === "hinglish"
+                ? "Demo ke liye message karein"
+                : "Message us for a live demo"}
+            </h2>
+            <p className="mt-2 text-sm text-[#44403C]">
+              {lang === "hinglish"
+                ? "Apni library ka layout, shifts ya pricing ke baare me puchhna ho to Gps Labs team se WhatsApp ya email par baat karein."
+                : "Questions about your hall layout, shifts, or pricing? Reach the Gps Labs team directly on WhatsApp or email."}
+            </p>
+          </div>
+
+          <div className="mt-5 flex shrink-0 flex-col gap-2.5 sm:mt-0 sm:min-w-[260px]">
+            <a
+              href={demoWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 text-sm font-semibold text-white transition hover:bg-[#115E59]"
+            >
+              <IconWhatsApp className="h-4.5 w-4.5 shrink-0" />
+              <span>
+                {lang === "hinglish"
+                  ? "WhatsApp par message karein"
+                  : "Chat on WhatsApp"}
+              </span>
+            </a>
+            <a
+              href={supportMailUrl}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#CCE3DF] bg-white px-4 text-xs font-semibold text-[#134E4A] transition hover:bg-[#FAF7F2] sm:text-sm"
+            >
+              <IconMail className="h-4 w-4 shrink-0 text-teal-800" />
+              <span>{SUPPORT_EMAIL}</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* Final CTA */}
       <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
         <div className="rounded-2xl border border-teal-900/10 bg-[#115E59] px-6 py-12 text-center text-white sm:px-12 sm:py-16">
@@ -312,9 +402,33 @@ export function LandingView() {
             <p className="mt-3 text-xs text-[#57534E]">
               {t.landing.footerTagline}
             </p>
-            <p className="mt-1 text-xs text-[#57534E]">
+            <p className="mt-1 text-xs font-medium text-[#57534E]">
               {t.landing.footerLocation}
             </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <a
+                href={supportMailUrl}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#115E59] hover:underline"
+              >
+                <IconMail className="h-3.5 w-3.5" />
+                {SUPPORT_EMAIL}
+              </a>
+              <a
+                href={demoWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                title={
+                  lang === "hinglish"
+                    ? "Demo ke liye WhatsApp par message karein"
+                    : "Chat on WhatsApp"
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-1 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+              >
+                <IconWhatsApp className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-5 text-xs font-semibold text-[#44403C]">
             <a href="#features" className="hover:text-teal-700">
@@ -322,6 +436,12 @@ export function LandingView() {
             </a>
             <a href="#pricing" className="hover:text-teal-700">
               {t.landing.footerPricing}
+            </a>
+            <a href="#faq" className="hover:text-teal-700">
+              {lang === "hinglish" ? "Help" : "FAQ"}
+            </a>
+            <a href="#contact" className="hover:text-teal-700">
+              Contact
             </a>
             <Link href="/login" className="hover:text-teal-700">
               {t.landing.footerLogin}

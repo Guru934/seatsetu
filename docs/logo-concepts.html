@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gps Labs &amp; SeatSetu — Logo Concepts Preview</title>
+  <style>
+    :root {
+      --paper: #FAF7F2;
+      --card: #FFFFFF;
+      --border: #E7E2D9;
+      --ink: #1C1917;
+      --muted: #57534E;
+      --teal: #0F766E;
+      --teal-dark: #115E59;
+      --teal-soft: #EEF6F4;
+      --amber: #B45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 36px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      border: 1px solid #CCE3DF;
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 40px);
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .lead {
+      margin: 10px 0 0;
+      color: var(--muted);
+      max-width: 680px;
+      font-size: 15px;
+    }
+    .section-head {
+      margin: 40px 0 18px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.015em;
+    }
+    .section-head span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stage {
+      border-radius: 14px;
+      padding: 28px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper);
+      border: 1px solid var(--border);
+    }
+    .lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .wordmark {
+      line-height: 1.1;
+    }
+    .wordmark .main {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .wordmark .main em {
+      font-style: normal;
+      color: var(--teal);
+    }
+    .wordmark .sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .mini-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mini-box {
+      flex: 1;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .mini-dark {
+      background: var(--teal-dark);
+      color: #fff;
+    }
+    .mini-light {
+      background: #FFFFFF;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .why {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .palette {
+      margin-top: 44px;
+      padding: 18px 20px;
+      border-radius: 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.08);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">Preview Only · Live Logo Abhi Nahi Badla</div>
+      <h1>Gps Labs &amp; SeatSetu — Logo Concepts</h1>
+      <p class="lead">
+        3 concepts <strong>Gps Labs</strong> parent brand ke liye aur 3 concepts <strong>SeatSetu</strong> product ke liye (purane chair icon ko chhod kar). Saare pure SVG hain aur brand teal + warm paper palette se match karte hain.
+      </p>
+    </header>
+
+    <!-- SEATSETU CONCEPTS -->
+    <div class="section-head">
+      <h2>SeatSetu — Product Logo (3 Concepts)</h2>
+      <span>App icon, website header aur QR poster ke liye</span>
+    </div>
+
+    <div class="grid">
+      <!-- S1: Setu Bridge + Seat Grid -->
+      <article class="card">
+        <span class="tag">SeatSetu · Option A</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SeatSetu Bridge Icon">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <!-- Bridge / Setu arch connecting two desk dots -->
+              <path d="M10 31C10 21.5 16.3 15 24 15C31.7 15 38 21.5 38 31" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M10 31H38" stroke="#99F6E4" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Two seat dots under the bridge (Morning + Evening sharing) -->
+              <circle cx="19" cy="24.5" r="3" fill="#FAF7F2"/>
+              <circle cx="29" cy="24.5" r="3" fill="#FDE68A"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Seat<em>Setu</em></div>
+              <div class="sub">by Gps Labs</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <path d="M10 31C10 21.5 16.3 15 24 15C31.7 15 38 21.5 38 31" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M10 31H38" stroke="#99F6E4" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="19" cy="24.5" r="3.2" fill="#FFFFFF"/>
+              <circle cx="29" cy="24.5" r="3.2" fill="#FDE68A"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <path d="M10 31C10 21.5 16.3 15 24 15C31.7 15 38 21.5 38 31" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round"/>
+              <path d="M10 31H38" stroke="#99F6E4" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="19" cy="24.5" r="3.2" fill="#FAF7F2"/>
+              <circle cx="29" cy="24.5" r="3.2" fill="#FDE68A"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Setu Arch + 2 Shifts</h3>
+          <p class="why">Naam ka seedha matlab dikhata hai — ek "setu" (bridge) jo owner, students aur dual shifts (Morning + Evening dots) ko jorta hai.</p>
+        </div>
+      </article>
+
+      <!-- S2: Geometric S-Desk Lettermark -->
+      <article class="card">
+        <span class="tag">SeatSetu · Option B</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SeatSetu S Lettermark">
+              <rect width="48" height="48" rx="13" fill="#115E59"/>
+              <!-- Geometric modular S built like two opposite study tables -->
+              <rect x="13" y="11" width="22" height="7" rx="3.5" fill="#FFFFFF"/>
+              <rect x="13" y="20.5" width="22" height="7" rx="3.5" fill="#99F6E4"/>
+              <rect x="13" y="30" width="22" height="7" rx="3.5" fill="#FFFFFF"/>
+              <!-- Diagonal connector notches forming clean S flow -->
+              <path d="M16.5 18V20.5" stroke="#FFFFFF" stroke-width="5" stroke-linecap="square"/>
+              <path d="M31.5 27.5V30" stroke="#FFFFFF" stroke-width="5" stroke-linecap="square"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Seat<em>Setu</em></div>
+              <div class="sub">by Gps Labs</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect x="12" y="10" width="24" height="7.5" rx="3.75" fill="#FFFFFF"/>
+              <rect x="12" y="20.25" width="24" height="7.5" rx="3.75" fill="#99F6E4"/>
+              <rect x="12" y="30.5" width="24" height="7.5" rx="3.75" fill="#FFFFFF"/>
+              <path d="M15.75 17.5V20.25" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="square"/>
+              <path d="M32.25 27.75V30.5" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="square"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#115E59"/>
+              <rect x="12" y="10" width="24" height="7.5" rx="3.75" fill="#FFFFFF"/>
+              <rect x="12" y="20.25" width="24" height="7.5" rx="3.75" fill="#99F6E4"/>
+              <rect x="12" y="30.5" width="24" height="7.5" rx="3.75" fill="#FFFFFF"/>
+              <path d="M15.75 17.5V20.25" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="square"/>
+              <path d="M32.25 27.75V30.5" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="square"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Modular “S” Desk Grid</h3>
+          <p class="why">Boring chair ke bina modern SaaS look — 3 stacked study desk bars se ek bold “S” banta hai jo phone icon par sabse crisp dikhta hai.</p>
+        </div>
+      </article>
+
+      <!-- S3: Open Book + Seat Pin -->
+      <article class="card">
+        <span class="tag">SeatSetu · Option C</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SeatSetu Book and Pin">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <!-- Open book pages forming study desk -->
+              <path d="M10 33C14 30.2 19 30.2 24 33C29 30.2 34 30.2 38 33V19C34 16.5 29 16.5 24 19C19 16.5 14 16.5 10 19V33Z" fill="#FAF7F2"/>
+              <path d="M24 19V33" stroke="#0F766E" stroke-width="2"/>
+              <!-- Subtle seat/location dot rising from center -->
+              <circle cx="24" cy="12" r="3.4" fill="#FDE68A"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Seat<em>Setu</em></div>
+              <div class="sub">by Gps Labs</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <path d="M10 33C14 30.2 19 30.2 24 33C29 30.2 34 30.2 38 33V19C34 16.5 29 16.5 24 19C19 16.5 14 16.5 10 19V33Z" fill="#FAF7F2"/>
+              <path d="M24 19V33" stroke="#115E59" stroke-width="2.2"/>
+              <circle cx="24" cy="12" r="3.6" fill="#FDE68A"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <path d="M10 33C14 30.2 19 30.2 24 33C29 30.2 34 30.2 38 33V19C34 16.5 29 16.5 24 19C19 16.5 14 16.5 10 19V33Z" fill="#FAF7F2"/>
+              <path d="M24 19V33" stroke="#0F766E" stroke-width="2.2"/>
+              <circle cx="24" cy="12" r="3.6" fill="#FDE68A"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Open Book + Seat Spark</h3>
+          <p class="why">Self-study library ki pehchan turant aati hai (khuli kitaab), aur upar ka amber dot focus aur reserved seat ko denote karta hai.</p>
+        </div>
+      </article>
+    </div>
+
+    <!-- GPS LABS CONCEPTS -->
+    <div class="section-head">
+      <h2>Gps Labs — Parent Brand Logo (3 Concepts)</h2>
+      <span>Har future app/product ke footer aur profile ke liye</span>
+    </div>
+
+    <div class="grid">
+      <!-- G1: Pin + Compass Spark -->
+      <article class="card">
+        <span class="tag">Gps Labs · Option A</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Gps Labs Compass Pin">
+              <rect width="48" height="48" rx="13" fill="#1C1917"/>
+              <path d="M24 9C17.9 9 13 13.8 13 19.7C13 27.6 24 39 24 39C24 39 35 27.6 35 19.7C35 13.8 30.1 9 24 9Z" stroke="#99F6E4" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M24 14.5L26 19.5L31 20.5L26 22L24 27L22 22L17 20.5L22 19.5L24 14.5Z" fill="#FAF7F2"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Gps <em>Labs</em></div>
+              <div class="sub">Software Studio</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <path d="M24 9C17.9 9 13 13.8 13 19.7C13 27.6 24 39 24 39C24 39 35 27.6 35 19.7C35 13.8 30.1 9 24 9Z" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round"/>
+              <circle cx="24" cy="20" r="3.4" fill="#FDE68A"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#1C1917"/>
+              <path d="M24 9C17.9 9 13 13.8 13 19.7C13 27.6 24 39 24 39C24 39 35 27.6 35 19.7C35 13.8 30.1 9 24 9Z" stroke="#99F6E4" stroke-width="3.2" stroke-linejoin="round"/>
+              <circle cx="24" cy="20" r="3.4" fill="#FAF7F2"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Compass Pin + Spark</h3>
+          <p class="why">“Gps” (sahi disha) aur “Labs” (naye ideas/spark) ko ek saath jodta hai — kisi ek product se nahi, poore studio se match karta hai.</p>
+        </div>
+      </article>
+
+      <!-- G2: Geometric G Monogram -->
+      <article class="card">
+        <span class="tag">Gps Labs · Option B</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Gps Labs G Monogram">
+              <rect width="48" height="48" rx="13" fill="#1C1917"/>
+              <path d="M33 17.5C30.8 14.2 27.6 12.5 23.6 12.5C17 12.5 12 17.5 12 24C12 30.5 17 35.5 23.8 35.5C30.6 35.5 35.5 30.7 35.5 24H24" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="34.5" cy="14" r="3.2" fill="#0F766E"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Gps <em>Labs</em></div>
+              <div class="sub">Software Studio</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <path d="M33 17.5C30.8 14.2 27.6 12.5 23.6 12.5C17 12.5 12 17.5 12 24C12 30.5 17 35.5 23.8 35.5C30.6 35.5 35.5 30.7 35.5 24H24" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="34.5" cy="14" r="3.6" fill="#FDE68A"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#1C1917"/>
+              <path d="M33 17.5C30.8 14.2 27.6 12.5 23.6 12.5C17 12.5 12 17.5 12 24C12 30.5 17 35.5 23.8 35.5C30.6 35.5 35.5 30.7 35.5 24H24" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="34.5" cy="14" r="3.6" fill="#0F766E"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Signal “G” Monogram</h3>
+          <p class="why">Minimal aur timeless monogram — GitHub, Play Store aur email signature par bharosemand tech brand jaisa dikhta hai.</p>
+        </div>
+      </article>
+
+      <!-- G3: Orbit Node / Lab -->
+      <article class="card">
+        <span class="tag">Gps Labs · Option C</span>
+        <div class="stage">
+          <div class="lockup">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Gps Labs Orbit">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <circle cx="24" cy="24" r="12.5" stroke="#99F6E4" stroke-width="2.5" stroke-dasharray="6 4"/>
+              <path d="M24 14L27.5 20.5L34 24L27.5 27.5L24 34L20.5 27.5L14 24L20.5 20.5L24 14Z" fill="#FAF7F2"/>
+              <circle cx="34" cy="13.5" r="3" fill="#FDE68A"/>
+            </svg>
+            <div class="wordmark">
+              <div class="main">Gps <em>Labs</em></div>
+              <div class="sub">Software Studio</div>
+            </div>
+          </div>
+        </div>
+        <div class="mini-row">
+          <div class="mini-box mini-dark">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="12.5" stroke="#99F6E4" stroke-width="2.8" stroke-dasharray="6 4"/>
+              <circle cx="24" cy="24" r="5" fill="#FFFFFF"/>
+              <circle cx="34" cy="13.5" r="3.4" fill="#FDE68A"/>
+            </svg>
+            <span>Dark BG</span>
+          </div>
+          <div class="mini-box mini-light">
+            <svg width="24" height="24" viewBox="0 0 48 48" fill="none">
+              <rect width="48" height="48" rx="13" fill="#0F766E"/>
+              <circle cx="24" cy="24" r="12.5" stroke="#99F6E4" stroke-width="2.8" stroke-dasharray="6 4"/>
+              <circle cx="24" cy="24" r="5" fill="#FFFFFF"/>
+              <circle cx="34" cy="13.5" r="3.4" fill="#FDE68A"/>
+            </svg>
+            <span>Favicon</span>
+          </div>
+        </div>
+        <div>
+          <h3>Orbit &amp; Lab Node</h3>
+          <p class="why">GPS satellite orbit aur multiple products ke ecosystem ko represent karta hai — SeatSetu jaise aur tools ek hi orbit me.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="palette">
+      <strong>Brand Palette:</strong>
+      <span class="swatch"><span class="dot" style="background:#0F766E"></span> Teal #0F766E</span>
+      <span class="swatch"><span class="dot" style="background:#115E59"></span> Deep Teal #115E59</span>
+      <span class="swatch"><span class="dot" style="background:#FAF7F2"></span> Warm Paper #FAF7F2</span>
+      <span class="swatch"><span class="dot" style="background:#1C1917"></span> Ink #1C1917</span>
+      <span class="swatch"><span class="dot" style="background:#FDE68A"></span> Accent Amber #FDE68A</span>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+SeatSetu Phase 17 implement karo: contact/support + logo concepts. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. Live features intact, EN/Hinglish dono.
+
+GURU KE POINTS:
+- Official email: gpslabs.official@gmail.com
+- WhatsApp number support number hai lekin website par number seedha NA dikhe, sirf WhatsApp logo/button dikhe, click par wa.me chat khule.
+- Gps Labs brand hai, SeatSetu uska product. Abhi logo boring chair wala hai, naam/logo aur unique karna hai. Patna abhi theek hai lekin product Patna ke bahar bhi jayega, isliye har jagah Patna-Patna mat karo; "Made in Patna, libraries har jagah" type halka local touch.
+- App ke andar bhi support hona chahiye.
+
+CHANGES:
+1. CONTACT: Landing footer + contact section: email gpslabs.official@gmail.com (mailto), WhatsApp logo button (wa.me link, number text me kahin nahi), "Demo ke liye message karein" ready text ke saath. Help/support page ya section: aam sawal (trial, payment kaise, data safe hai kya) chhote jawab ke saath.
+2. IN-APP SUPPORT: Settings/More me "Support" — WhatsApp button, email, aur plan/billing page par saaf dikhe subscription kab khatam hoga, renew kaise karein (UPI pay + activation), trial din bache.
+3. LOGO CONCEPTS: docs/logo-concepts.html ek preview page banao jisme Gps Labs ke 3 aur SeatSetu ke 3 logo concept SVG se bane hon (chair wala purana chhod kar: seat+setu/bridge, S lettermark, book+seat, location pin+seat type ideas), har concept ke neeche ek line kyun. Rang brand teal/warm paper se match. Ye sirf preview hai, live logo abhi mat badlo — Guru choose karega.
+4. NAAM RESEARCH note: docs/brand-notes.md me SeatSetu naam ke fayde/nuksan aur 5 alternative naam matlab ke saath, Gps Labs ke saath kaise lagega.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first; number text me kahin print na ho (sirf wa.me link ke andar).
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push/migration mat karo, Muse karega.

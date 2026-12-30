@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { IconCheck, IconWallet } from "@/components/Icons";
+import { IconCheck, IconMail, IconWallet, IconWhatsApp } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
@@ -11,6 +11,11 @@ import {
   PAYMENT_UPI_ID,
   SEATSETU_PLAN,
 } from "@/lib/billing";
+import {
+  getSupportMailtoUrl,
+  getSupportWhatsAppUrl,
+  SUPPORT_EMAIL,
+} from "@/lib/support";
 import { SubscriptionSummary } from "@/lib/subscription";
 import { BillingCycle, SubscriptionPlan } from "@/lib/types";
 
@@ -37,12 +42,71 @@ export function PlanPicker({
   const chosenUpiUrl = getSubscriptionUpiUrl(cycle, libraryName);
   const hasTrialDaysLeft =
     summary?.status === "trial" && (summary.daysRemaining ?? 0) > 0;
+  const renewWaUrl = getSupportWhatsAppUrl(lang, "renew", {
+    libraryName,
+    email: userEmail,
+  });
+  const renewMailUrl = getSupportMailtoUrl(
+    `SeatSetu Plan Renewal — ${libraryName}`,
+    `Library: ${libraryName}\nAccount email: ${userEmail ?? "—"}\nPlan: ${chosenCycle.label} (₹${chosenCycle.price})\n\nUTR / Screenshot details:`
+  );
 
   const isYearly = cycle === "yearly";
   const allFeatures = t.billing.singlePlanFeatures;
 
   return (
     <div>
+      {/* Clear Subscription Status Summary */}
+      {summary && (
+        <div
+          className={`mb-4 rounded-2xl border p-3.5 sm:p-4 ${
+            summary.status === "expired"
+              ? "border-rose-200 bg-[#FDF0F2]"
+              : summary.isExpiringSoon
+              ? "border-[#F3DFB6] bg-[#FEF6E4]"
+              : summary.status === "active"
+              ? "border-emerald-200 bg-[#EFFAF5]"
+              : "border-[#CCE3DF] bg-[#EEF6F4]"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                {lang === "hinglish" ? "Aapka Current Status" : "Current Subscription"}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-[#1C1917]">
+                {summary.status === "trial"
+                  ? lang === "hinglish"
+                    ? `Free Trial · ${summary.daysRemaining} din bache`
+                    : `Free Trial · ${summary.daysRemaining} day(s) left`
+                  : summary.status === "active"
+                  ? lang === "hinglish"
+                    ? `Active Plan · ${summary.daysRemaining} din bache`
+                    : `Active Plan · ${summary.daysRemaining} day(s) left`
+                  : lang === "hinglish"
+                  ? "Plan / Trial khatam ho gaya hai"
+                  : "Trial / Plan has expired"}
+              </p>
+            </div>
+            {summary.formattedExpiry && (
+              <div className="rounded-xl border border-black/5 bg-white/80 px-3 py-1.5 text-right">
+                <p className="text-[10px] font-semibold uppercase text-[#57534E]">
+                  {summary.status === "expired"
+                    ? lang === "hinglish"
+                      ? "Khatam hua"
+                      : "Expired on"
+                    : lang === "hinglish"
+                    ? "Khatam hoga"
+                    : "Valid until"}
+                </p>
+                <p className="text-xs font-bold text-[#1C1917]">
+                  {summary.formattedExpiry}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {/* Billing Cycle Toggle */}
       <div className="mb-4 flex items-center justify-center">
         <div
@@ -183,6 +247,30 @@ export function PlanPicker({
               <p>{t.billing.noUpiDesc(userEmail ?? "—", libraryName)}</p>
             </>
           )}
+        </div>
+
+        {/* Direct Support Buttons for Activation / Renewal */}
+        <div className="mt-3 flex flex-col gap-2 border-t border-[#CCE3DF] pt-3 sm:flex-row">
+          <a
+            href={renewWaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-[#115E59] ring-1 ring-[#CCE3DF] transition hover:bg-[#FAF7F2]"
+          >
+            <IconWhatsApp className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {lang === "hinglish"
+                ? "Payment ke baad WhatsApp bhejein"
+                : "Confirm on WhatsApp"}
+            </span>
+          </a>
+          <a
+            href={renewMailUrl}
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-[#115E59] ring-1 ring-[#CCE3DF] transition hover:bg-[#FAF7F2]"
+          >
+            <IconMail className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{SUPPORT_EMAIL}</span>
+          </a>
         </div>
       </div>
     </div>

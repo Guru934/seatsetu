@@ -32,6 +32,7 @@ import {
   Student,
   SubscriptionPlan,
 } from "@/lib/types";
+import { SupportCard } from "@/components/SupportCard";
 import { AttendanceQrCard } from "./AttendanceQrCard";
 import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
@@ -398,6 +399,27 @@ export function SettingsView({
                     )
                   : t.settings.planExpiredDesc}
               </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] font-medium text-[#57534E]">
+                {subscriptionSummary.formattedExpiry && (
+                  <span>
+                    {lang === "hinglish"
+                      ? `Khatam hone ki date: ${subscriptionSummary.formattedExpiry}`
+                      : `Valid until: ${subscriptionSummary.formattedExpiry}`}
+                  </span>
+                )}
+                {subscriptionSummary.status === "trial" && (
+                  <span>
+                    {lang === "hinglish"
+                      ? `Trial bacha: ${subscriptionSummary.daysRemaining} din`
+                      : `Trial remaining: ${subscriptionSummary.daysRemaining} day(s)`}
+                  </span>
+                )}
+                <span>
+                  {lang === "hinglish"
+                    ? "Renew: UPI pay → activation"
+                    : "Renew: UPI pay → activation"}
+                </span>
+              </div>
             </div>
             <button
               type="button"
@@ -907,6 +929,13 @@ export function SettingsView({
           </div>
         </section>
       )}
+
+      {/* In-app Support & Help */}
+      <SupportCard
+        libraryName={settings.libraryName}
+        onOpenBilling={onOpenPlanPicker}
+        showFaqs
+      />
     </div>
   );
 }

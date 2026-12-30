@@ -20,7 +20,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "SeatSetu by Gps Labs — Study Library Seat Management",
   description:
-    "Smart seat map, shift management, fee reminders, waiting list, and monthly reports built for self-study libraries in Patna.",
+    "Smart seat map, shift management, fee reminders, QR attendance, and profit reports for self-study libraries. Made in Patna by Gps Labs.",
   applicationName: "SeatSetu",
   appleWebApp: {
     capable: true,

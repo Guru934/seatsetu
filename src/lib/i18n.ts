@@ -80,7 +80,7 @@ const EN = {
     navPricing: "Pricing",
     navLogin: "Sign in",
     navDemo: "Live demo",
-    heroEyebrow: "Built for Patna study libraries",
+    heroEyebrow: "Made in Patna · For study libraries everywhere",
     heroTitleLead: "Ditch the register.",
     heroTitleAccent: "See every seat live.",
     heroSubtitle:
@@ -177,8 +177,8 @@ const EN = {
       "The public demo comes pre-loaded with 40 seats, 28 students, shifts, payments, and a waiting list so you can test every workflow safely.",
     ctaButton: "Open live demo",
     footerTagline:
-      "Thoughtful seat management software for self-study libraries in Patna.",
-    footerLocation: "Musallahpur Hat · Boring Road · Kankarbagh",
+      "Simple seat management software for self-study libraries by Gps Labs.",
+    footerLocation: "Made in Patna · Built for libraries everywhere",
     footerLogin: "Owner sign in",
     footerDemo: "Live demo",
     footerFeatures: "Features",
@@ -1273,7 +1273,7 @@ const HINGLISH: TranslationDict = {
     navPricing: "Pricing",
     navLogin: "Login",
     navDemo: "Live Demo",
-    heroEyebrow: "Patna ke study libraries ke liye bana",
+    heroEyebrow: "Made in Patna · Har jagah study libraries ke liye",
     heroTitleLead: "Register chhodo.",
     heroTitleAccent: "Har seat live dekho.",
     heroSubtitle:
@@ -1369,8 +1369,8 @@ const HINGLISH: TranslationDict = {
     ctaSubtitle:
       "Demo me 40 seats, 28 students, shifts, payments aur waiting list pehle se daali hui hai — aaram se click karke try karo.",
     ctaButton: "Live Demo Kholein",
-    footerTagline: "Patna ke self-study libraries ke liye simple seat management.",
-    footerLocation: "Musallahpur Hat · Boring Road · Kankarbagh",
+    footerTagline: "Gps Labs ka simple seat management app self-study libraries ke liye.",
+    footerLocation: "Made in Patna · Libraries har jagah",
     footerLogin: "Owner Login",
     footerDemo: "Live Demo",
     footerFeatures: "Features",
