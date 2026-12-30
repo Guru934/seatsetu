@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { PwaProvider } from "@/components/PwaProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -20,6 +21,19 @@ export const metadata: Metadata = {
   title: "SeatSetu by Gps Labs — Study Library Seat Management",
   description:
     "Smart seat map, shift management, fee reminders, waiting list, and monthly reports built for self-study libraries in Patna.",
+  applicationName: "SeatSetu",
+  appleWebApp: {
+    capable: true,
+    title: "SeatSetu",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -36,7 +50,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="min-h-screen bg-[#FAF7F2] font-sans text-[#1C1917] antialiased selection:bg-[#CCFBF1] selection:text-[#115E59]">
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <PwaProvider>{children}</PwaProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

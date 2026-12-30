@@ -30,12 +30,14 @@ import {
 } from "@/lib/types";
 import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
+import { NotificationsCard } from "./NotificationsCard";
 import { QrPosterCard } from "./QrPosterCard";
 import { WhatsAppTemplateCard } from "./WhatsAppTemplateCard";
 
 interface SettingsViewProps {
   state: AppState;
   isDemo?: boolean;
+  libraryId?: string;
   onUpdateSettings: (next: LibrarySettings, toastMessage?: string) => void;
   subscriptionPlan?: SubscriptionPlan;
   subscriptionSummary?: SubscriptionSummary | null;
@@ -69,6 +71,7 @@ const DEFAULT_SHIFT_PRESETS: Record<Shift, ShiftConfig> = {
 export function SettingsView({
   state,
   isDemo = false,
+  libraryId,
   onUpdateSettings,
   subscriptionPlan,
   subscriptionSummary,
@@ -471,6 +474,9 @@ export function SettingsView({
           </div>
         </form>
       </section>
+
+      {/* Notifications & PWA Install */}
+      <NotificationsCard isDemo={isDemo} libraryId={libraryId} />
 
       {/* QR Poster for student self-registration */}
       <QrPosterCard settings={settings} isDemo={isDemo} />

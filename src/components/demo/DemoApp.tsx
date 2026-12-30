@@ -87,6 +87,7 @@ export interface DemoAppSupabaseHandlers {
 
 export interface DemoAppProps {
   mode?: "demo" | "supabase";
+  libraryId?: string;
   initialState?: AppState;
   userEmail?: string;
   onLogout?: () => void;
@@ -98,6 +99,7 @@ export interface DemoAppProps {
 
 export function DemoApp({
   mode = "demo",
+  libraryId,
   initialState,
   userEmail,
   onLogout,
@@ -680,13 +682,24 @@ export function DemoApp({
                 title={item.label}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[48px] w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-semibold transition ${
+                className={`relative flex min-h-[48px] w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-semibold transition ${
                   active
                     ? "bg-teal-700 text-white"
                     : "text-[#57534E] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
                 }`}
               >
                 <Icon className="h-5 w-5" />
+                {item.id === "requests" && pendingJoinCount > 0 && (
+                  <span
+                    className={`absolute right-1 top-1 min-w-[16px] rounded-full px-1 text-center text-[9px] font-bold leading-4 tabular-nums ${
+                      active
+                        ? "bg-white text-teal-800"
+                        : "bg-[#B45309] text-white"
+                    }`}
+                  >
+                    {pendingJoinCount}
+                  </span>
+                )}
                 <span className="max-w-full truncate">{item.shortLabel}</span>
               </button>
             );
@@ -884,6 +897,7 @@ export function DemoApp({
           {tab === "dashboard" && (
             <DashboardView
               state={state}
+              subscriptionSummary={subscriptionSummary}
               onNavigate={setTab}
               onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
               onAssignWaitingMatch={handleAssignWaitingToSeat}
@@ -964,6 +978,7 @@ export function DemoApp({
             <SettingsView
               state={state}
               isDemo={!isLive}
+              libraryId={libraryId}
               onUpdateSettings={handleUpdateSettings}
               subscriptionPlan={subscriptionPlan}
               subscriptionSummary={subscriptionSummary}
@@ -1024,7 +1039,9 @@ export function DemoApp({
             )}
             <IconMore className="h-5 w-5" />
             {pendingJoinCount > 0 && (
-              <span className="absolute right-3 top-2 h-2 w-2 rounded-full bg-[#B45309]" />
+              <span className="absolute right-2.5 top-1.5 min-w-[16px] rounded-full bg-[#B45309] px-1 text-center text-[9px] font-bold leading-4 tabular-nums text-white">
+                {pendingJoinCount}
+              </span>
             )}
             <span>{t.nav.moreShort}</span>
           </button>

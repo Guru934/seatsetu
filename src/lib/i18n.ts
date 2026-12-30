@@ -932,6 +932,53 @@ const EN = {
     toastAdded: (n: number) => `Added ${n} extra ${n === 1 ? "seat" : "seats"}.`,
     toastRemoved: (label: string) => `Removed extra seat ${label}.`,
   },
+  pwa: {
+    bannerTitle: "Install SeatSetu app",
+    bannerSub: "Open quickly from your home screen or laptop like an app.",
+    iosBannerSub: "Add SeatSetu to your iPhone Home Screen for quick access.",
+    iosSteps: "Tap Share -> Add to Home Screen",
+    iosHowBtn: "How to install",
+    installBtn: "Install app",
+    notNow: "Not now",
+    updateReady: "New version of SeatSetu is ready.",
+    updateBtn: "Refresh",
+  },
+  notifications: {
+    title: "Notifications & reminders",
+    subtitle: "Get instant app-style alerts on this device for requests, fees & trial",
+    enableBtn: "Enable notifications",
+    onLabel: "Notifications on",
+    testBtn: "Test notification",
+    unsupported: "This browser does not support push notifications. You will still see alerts inside the dashboard.",
+    permissionDenied: "Notifications are blocked in your browser settings. Allow them for SeatSetu to receive alerts.",
+    enabledMsg: "Notifications enabled on this device.",
+    disabledMsg: "Notifications turned off on this device.",
+    testSent: "Test notification sent! Check your device notifications.",
+    demoEnabled: "Demo preview enabled. Real push alerts work in your live account.",
+    demoPreviewNote: "Demo mode: alerts preview locally only (no real server push).",
+    demoTestTitle: "SeatSetu (Demo Preview)",
+    demoTestBody: "Sample alert: 2 overdue fees and 1 new join request waiting.",
+    demoTestSent: "Demo preview triggered! In live mode, this arrives as a real push notification.",
+    eventJoin: "Instant alert on new QR join request",
+    eventFees: "Daily morning overdue & due fees digest",
+    eventTrial: "Trial ending reminders (3 days & 1 day left)",
+    privacyNote: "Student mobile numbers are never included in notifications.",
+    errAuth: "Please log in again to manage notifications.",
+    errNotConfigured: "Push notifications are not configured yet on the server.",
+    errGeneric: "Could not update notification settings. Please try again.",
+  },
+  alertsCard: {
+    title: "Alerts & reminders",
+    manageNotifs: "Notification settings",
+    pendingRequests: (n: number) =>
+      `${n} pending join ${n === 1 ? "request" : "requests"}`,
+    overdueFees: (n: number, amount: string) =>
+      `${n} overdue ${n === 1 ? "fee" : "fees"} (${amount})`,
+    dueSoonFees: (n: number) =>
+      `${n} ${n === 1 ? "fee" : "fees"} due today/tomorrow`,
+    trialLeft: (n: number) =>
+      `Free trial: ${n} ${n === 1 ? "day" : "days"} left`,
+  },
 };
 
 export type TranslationDict = typeof EN;
@@ -1865,6 +1912,53 @@ const HINGLISH: TranslationDict = {
       `Seat ${label} par student baitha hai. Hatane se pehle shift karein.`,
     toastAdded: (n: number) => `${n} extra ${n === 1 ? "seat" : "seats"} jud gayin.`,
     toastRemoved: (label: string) => `Extra seat ${label} hatayi gayi.`,
+  },
+  pwa: {
+    bannerTitle: "App install karein",
+    bannerSub: "Mobile/laptop par seedha home screen se SeatSetu kholein.",
+    iosBannerSub: "iPhone par jaldi access ke liye Home Screen par jodein.",
+    iosSteps: "Share dabayein -> Add to Home Screen",
+    iosHowBtn: "Kaise install karein",
+    installBtn: "App install karein",
+    notNow: "Baad me",
+    updateReady: "SeatSetu ka naya version aa gaya hai.",
+    updateBtn: "Refresh karein",
+  },
+  notifications: {
+    title: "Notifications & reminders",
+    subtitle: "Join requests, fees digest aur trial alerts seedha is device par paayein",
+    enableBtn: "Notifications on karein",
+    onLabel: "Notifications ON hain",
+    testBtn: "Test notification",
+    unsupported: "Is browser me push notification support nahi hai. Dashboard par alerts dikhte rahenge.",
+    permissionDenied: "Browser settings me notifications block hain. Alerts paane ke liye allow karein.",
+    enabledMsg: "Is device par notifications ON ho gaye.",
+    disabledMsg: "Is device par notifications band kar diye gaye.",
+    testSent: "Test notification bhej diya gaya! Apne device par check karein.",
+    demoEnabled: "Demo preview ON ho gaya. Asli push alerts live account me aate hain.",
+    demoPreviewNote: "Demo mode: yahan sirf local preview dikhega (asli server push nahi).",
+    demoTestTitle: "SeatSetu (Demo Preview)",
+    demoTestBody: "Sample alert: 2 overdue fees aur 1 nayi join request pending hai.",
+    demoTestSent: "Demo preview dikh gaya! Live mode me ye asli push notification ban kar aayega.",
+    eventJoin: "Nayi QR join request par turant alert",
+    eventFees: "Roz subah overdue aur due fees digest",
+    eventTrial: "Trial khatam hone se 3 din aur 1 din pehle alert",
+    privacyNote: "Notification me student ka mobile number kabhi nahi bheja jaata.",
+    errAuth: "Notifications manage karne ke liye dobara login karein.",
+    errNotConfigured: "Server par push notifications abhi configure nahi hain.",
+    errGeneric: "Notification settings update nahi ho saki. Dobara try karein.",
+  },
+  alertsCard: {
+    title: "Alerts & reminders",
+    manageNotifs: "Notification settings",
+    pendingRequests: (n: number) =>
+      `${n} nayi join ${n === 1 ? "request" : "requests"} pending`,
+    overdueFees: (n: number, amount: string) =>
+      `${n} overdue ${n === 1 ? "fee" : "fees"} (${amount})`,
+    dueSoonFees: (n: number) =>
+      `${n} ${n === 1 ? "fee" : "fees"} aaj/kal due`,
+    trialLeft: (n: number) =>
+      `Free trial: ${n} din bache hain`,
   },
 };
 

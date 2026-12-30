@@ -1,0 +1,25 @@
+SeatSetu Phase 10 implement karo: PWA install + notifications/reminders + pending badge fix. Pehle AGENTS.md, docs/PROGRESS.md (latest), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live site, Google login, UPI gpslabs@slc, EN/Hinglish, premium UI, QR join, auto-assign — sab intact. Nayi strings dono language me i18n se.
+
+GURU KI REQUIREMENT: Website par reminders/notification aayein jaise apps me aate hain. Aur site install ho sake (PWA) mobile/laptop par, taaki baar-baar search na karna pade. Baaki kaam continue rakho.
+
+1. PWA INSTALL:
+- Web app manifest (name SeatSetu, short_name, standalone display, theme/background Phase 6 palette se, start_url /app ya / jo sahi ho, scope /), icons 192/512 + maskable + apple-touch-icon — existing logo se generate karo, saaf dikhne chahiye.
+- Service worker: app shell + static assets cache, offline par friendly offline page/message, naya version aane par update prompt/refresh. API/auth data cache mat karo (private data hai).
+- Install prompt UI: landing/app me "App install karein" button jab browser install allow kare (beforeinstallprompt), iPhone Safari ke liye "Share -> Add to Home Screen" ke chhote steps. Install ho chuka ho toh button gayab. Clutter mat karo — Settings + ek dismissible chhota banner.
+- Meta tags: theme-color, apple-mobile-web-app-capable, viewport sahi.
+
+2. NOTIFICATIONS (Web Push + in-app):
+- Owner opt-in: Settings me "Notifications on karein" toggle, browser permission maango, per-device subscription save (migration 0007: push_subscriptions, owner RLS). Test notification button.
+- VAPID keys generate karo: public key code/env me, private key SIRF Vercel env (VAPID_PRIVATE_KEY) + PC .env.local me — kabhi print, commit ya report mat karna. web-push dependency supervisor-approved hai (PROGRESS me note). CRON_SECRET bhi env me rakho, print mat karo.
+- Push events: (a) nayi join request aaye toh owner ko turant notification (server route se, join submit ke baad), (b) roz subah fees digest — kitne overdue, kitne aaj/kal due, total pending amount (Vercel Cron daily route /api/cron/daily, CRON_SECRET se protected, vercel.json cron config), (c) trial khatam hone se 3 din aur 1 din pehle owner ko reminder. Notification tap par sahi page khule (/app join requests / fees).
+- Jahan push permission na mili ho ya browser support na kare: in-app reminder center — dashboard par alerts card (pending join requests, overdue fees, trial days bache) + sidebar/bottom-nav badge counts. Phase 9 ka pending join-request badge jo sidebar par nahi dikh raha tha, woh bhi fix karo.
+- Demo mode: notifications ka demo preview (test notification local, alerts card demo data se), asli push demo me nahi.
+- Privacy: notification me student ka mobile number mat bhejo, sirf naam/count/amount.
+
+3. VERIFY:
+- Manifest + service worker sahi serve hon, installability criteria poore hon (icons, https, SW fetch handler).
+- Push subscription flow code review: expired subscription (410) par cleanup.
+- Cron route bina secret ke 401 de.
+
+Rules: web-push ke alawa nayi dependency nahi; secrets kabhi code/git/log me nahi; types types.ts me; logic lib me; file badi ho toh split.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (PWA, push events, migration 0007, env vars ke NAAM sirf, badge fix, files, build) + ROADMAP update. Deploy/push/migration-apply/env-set mat karo — Muse verify karke karega. VAPID/CRON secrets PC .env.local me chhod do, report me mat likho.

@@ -5,6 +5,39 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 10 complete: PWA install + Web Push notifications + pending badge fix (agy)
+- **PWA Install**:
+  - Added Next.js web app manifest `src/app/manifest.ts` (`/manifest.webmanifest`): `name: "SeatSetu — Study Library Manager"`, `short_name: "SeatSetu"`, `display: "standalone"`, `start_url: "/app"`, `scope: "/"`, `theme_color: "#0f766e"`, `background_color: "#FAF7F2"`.
+  - Generated crisp PNG icons from existing SeatSetu logo: `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-192.png`, `public/icons/icon-maskable-512.png`, `public/icons/icon.svg`, and `public/apple-touch-icon.png` (180×180).
+  - Added `public/sw.js` (app shell + static asset cache, network-first navigation with `/offline.html` fallback, **never caches** `/api/*`, `/auth/*`, `/_next/data/*`, or cross-origin/Supabase responses, handles `push`, `notificationclick`, and `SKIP_WAITING` update flow) and `public/offline.html`.
+  - Updated `src/app/layout.tsx` with `applicationName`, `appleWebApp` (`capable: true`, `title: "SeatSetu"`), `icons` (PNG + apple-touch-icon), existing `viewport` (`themeColor: "#0f766e"`), and mounted `<PwaProvider>`.
+  - Added `src/components/PwaProvider.tsx` + `src/lib/pwa.ts`: registers `/sw.js`, shows **new version available → Refresh** banner, handles `beforeinstallprompt` + iPhone Safari `"Share -> Add to Home Screen"` instructions, hides install UI once installed, renders one small dismissible install banner.
+- **Notifications (Web Push + In-app Reminder Center)**:
+  - Dependencies added (supervisor-approved): `web-push` + `@types/web-push` (devDependency). No other dependencies added.
+  - Migration created (**NOT applied** — Muse to apply): `supabase/migrations/0007_push_subscriptions.sql` adding `public.push_subscriptions` (owner-only RLS policies for SELECT/INSERT/UPDATE/DELETE, FK to `libraries` & `auth.users`, `updated_at` trigger) and `trial_reminder_3d_sent_at` / `trial_reminder_1d_sent_at` dedupe columns on `public.subscriptions`.
+  - Env vars generated locally in `.env.local` (values **never** printed/committed/reported) — **names only**: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET` (plus `SUPABASE_SERVICE_ROLE_KEY` documented in `.env.local.example` for server cron & public join notification).
+  - Server helpers: `src/lib/supabase-admin.ts` (service-role client + JWT auth helper) and `src/lib/push-server.ts` (`web-push` sender with automatic **404/410 expired subscription cleanup**).
+  - API routes:
+    - `POST/DELETE /api/push/subscribe` (auth-guarded, owner saves/removes device subscription).
+    - `POST /api/push/test` (auth-guarded, sends test push to owner's subscribed devices).
+    - `POST /api/notifications/join-request` (called after live public join request submit; verifies recent pending request in DB; sends instant push with **name + shift only, NO phone number**; opens `/app?tab=requests`).
+    - `GET /api/cron/daily` (protected by `CRON_SECRET` using `timingSafeEqual`; returns **401** without/with wrong secret). Configured in `vercel.json` (`0 3 * * *` UTC = 8:30 AM IST). Sends morning fees digest (overdue count, due today/tomorrow count, total pending amount, **NO phone numbers**, opens `/app?tab=fees`) and trial ending reminders at 3 days & 1 day left (deduped via DB timestamps).
+  - Owner UI:
+    - `src/components/demo/NotificationsCard.tsx` inside Settings: enable/disable notifications toggle, test notification button, browser-unsupported & permission-denied states, privacy note, demo-mode local preview (no real server push in demo), and PWA install card (hidden once installed).
+    - `src/components/demo/AlertsCard.tsx` on Dashboard: in-app reminder center showing pending join requests, overdue/due-soon fees, and trial days left (works even without push permission).
+- **Phase 9 Pending Join-Request Badge Fix**:
+  - Fixed `src/components/demo/DemoApp.tsx` tablet compact icon rail (`768px–1023px`) where `pendingJoinCount` badge was missing, and upgraded mobile **More** tab badge from a tiny dot to a numeric pill count (desktop sidebar + More sheet item already show exact count).
+- **i18n**: added `pwa`, `notifications`, and `alertsCard` in both `en` and `hinglish` in `src/lib/i18n.ts`.
+- **Verification**:
+  - Local `next start` smoke check PASS: `/manifest.webmanifest` (200), `/sw.js` (200), `/offline.html` (200), all 5 icons (200), `/api/cron/daily` (401 without secret, 401 with wrong secret), `/api/push/subscribe` (401 without auth), `/api/push/test` (401 without auth).
+  - Push cleanup review: `src/lib/push-server.ts` deletes rows returning HTTP `404` or `410`.
+  - Privacy review: zero student mobile numbers included in join-request or fee-digest push payloads.
+- **Files touched**: `package.json`, `package-lock.json`, `.env.local.example`, `vercel.json` (new), `supabase/migrations/0007_push_subscriptions.sql` (new), `public/sw.js` (new), `public/offline.html` (new), `public/apple-touch-icon.png` (new), `public/icons/*` (new), `src/app/manifest.ts` (new), `src/app/layout.tsx`, `src/app/api/push/subscribe/route.ts` (new), `src/app/api/push/test/route.ts` (new), `src/app/api/notifications/join-request/route.ts` (new), `src/app/api/cron/daily/route.ts` (new), `src/lib/types.ts`, `src/lib/pwa.ts` (new), `src/lib/supabase-admin.ts` (new), `src/lib/push-server.ts` (new), `src/lib/i18n.ts`, `src/components/Icons.tsx`, `src/components/PwaProvider.tsx` (new), `src/components/demo/NotificationsCard.tsx` (new), `src/components/demo/AlertsCard.tsx` (new), `src/components/demo/DashboardView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/components/join/JoinRequestPage.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes include `/manifest.webmanifest`, `/api/cron/daily`, `/api/notifications/join-request`, `/api/push/subscribe`, `/api/push/test`.
+- **Next**: Muse applies `supabase/migrations/0007_push_subscriptions.sql`, sets `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel env, verifies PWA install + push alerts, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 9 complete: QR self-registration, smart auto seat assign, extra/corner seats (agy)
 - **QR Join Requests (student self-registration + owner approval)**:
   - Migration created (**NOT applied** — Muse to apply): `supabase/migrations/0006_phase9_qr_gender.sql`:

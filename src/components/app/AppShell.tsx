@@ -280,6 +280,7 @@ export function AppShell() {
       )}
       <DemoApp
         mode="supabase"
+        libraryId={libraryId}
         initialState={state}
         userEmail={userEmail}
         onLogout={handleLogout}

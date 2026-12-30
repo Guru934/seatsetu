@@ -214,6 +214,18 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
 
       if (res.ok) {
         setSubmitted(true);
+        // Fire-and-forget owner push notification (never sends student phone number)
+        fetch("/api/notifications/join-request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            joinCode: library.joinCode,
+            name: cleanName,
+            shift,
+          }),
+        }).catch(() => {
+          // Non-critical: request is already saved in Supabase
+        });
       } else if (res.error === "duplicate_pending") {
         setError(t.joinRequests.errDuplicate);
       } else if (res.error === "blocked") {

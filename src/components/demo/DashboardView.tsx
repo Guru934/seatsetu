@@ -33,10 +33,13 @@ import {
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import { formatSuggestionReason } from "@/lib/suggestion-text";
+import { SubscriptionSummary } from "@/lib/subscription";
 import { AppState, Student, WaitingEntry } from "@/lib/types";
+import { AlertsCard } from "./AlertsCard";
 
 interface DashboardViewProps {
   state: AppState;
+  subscriptionSummary?: SubscriptionSummary | null;
   onNavigate: (
     tab:
       | "dashboard"
@@ -59,6 +62,7 @@ interface DashboardViewProps {
 
 export function DashboardView({
   state,
+  subscriptionSummary,
   onNavigate,
   onMarkPaid,
   onOpenAddStudent,
@@ -83,6 +87,10 @@ export function DashboardView({
     .filter((s) => daysUntil(s.feeDueDate) < 0)
     .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
   const overdueAmount = overdueStudents.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const dueSoonCount = students.filter((s) => {
+    const d = daysUntil(s.feeDueDate);
+    return d >= 0 && d <= 1;
+  }).length;
   const dueThisWeek = students
     .filter((s) => daysUntil(s.feeDueDate) <= 7)
     .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
@@ -200,6 +208,16 @@ export function DashboardView({
           </p>
         </div>
       </div>
+
+      {/* In-app Reminder Center (works even without push permission) */}
+      <AlertsCard
+        pendingJoinCount={pendingJoinCount}
+        overdueCount={overdueCount}
+        overdueAmount={overdueAmount}
+        dueSoonCount={dueSoonCount}
+        subscriptionSummary={subscriptionSummary}
+        onNavigate={onNavigate}
+      />
 
       {/* Pending QR Join Requests & Smart Waiting Match */}
       {(pendingJoinCount > 0 || waitingMatch) && (
