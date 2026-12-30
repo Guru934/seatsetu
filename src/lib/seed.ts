@@ -7,6 +7,7 @@ import {
   AttendanceRecord,
   JoinRequest,
   LibrarySettings,
+  PaymentClaim,
   PaymentRecord,
   Student,
   WaitingEntry,
@@ -143,6 +144,7 @@ export function createSeedState(): AppState {
       feeDueDate: addDays(today, 2), // expiring
       examTarget: "SSC",
       gender: "male",
+      paidTowardsDue: 300,
     }),
     seedStudent({
       id: "st-4",
@@ -432,9 +434,11 @@ export function createSeedState(): AppState {
   ];
 
   const monthLabel = formatMonthLabel(today);
+  const year = today.slice(0, 4);
   const payments: PaymentRecord[] = [
     seedPayment({
       id: "pay-1",
+      receiptNo: `SS-${year}-001`,
       studentId: "st-1",
       studentName: "Aman Kumar",
       seatNumber: 1,
@@ -443,9 +447,11 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -4),
       monthLabel,
       method: "UPI",
+      dueDateSnapshot: addDays(today, -16),
     }),
     seedPayment({
       id: "pay-2",
+      receiptNo: `SS-${year}-002`,
       studentId: "st-4",
       studentName: "Sneha Jha",
       seatNumber: 4,
@@ -454,9 +460,11 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -2),
       monthLabel,
       method: "UPI",
+      dueDateSnapshot: addDays(today, -12),
     }),
     seedPayment({
       id: "pay-3",
+      receiptNo: `SS-${year}-003`,
       studentId: "st-17",
       studentName: "Aditya Narayan",
       seatNumber: 13,
@@ -465,9 +473,11 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -3),
       monthLabel,
       method: "Cash",
+      dueDateSnapshot: addDays(today, -15),
     }),
     seedPayment({
       id: "pay-4",
+      receiptNo: `SS-${year}-004`,
       studentId: "st-20",
       studentName: "Komal Gupta",
       seatNumber: 16,
@@ -476,9 +486,11 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -1),
       monthLabel,
       method: "UPI",
+      dueDateSnapshot: addDays(today, -9),
     }),
     seedPayment({
       id: "pay-5",
+      receiptNo: `SS-${year}-005`,
       studentId: "st-22",
       studentName: "Swati Raj",
       seatNumber: 18,
@@ -487,9 +499,11 @@ export function createSeedState(): AppState {
       paidDate: today,
       monthLabel,
       method: "UPI",
+      dueDateSnapshot: addDays(today, -6),
     }),
     seedPayment({
       id: "pay-6",
+      receiptNo: `SS-${year}-006`,
       studentId: "st-13",
       studentName: "Arjun Singh",
       seatNumber: 5,
@@ -498,9 +512,11 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -5),
       monthLabel,
       method: "Cash",
+      dueDateSnapshot: addDays(today, -5),
     }),
     seedPayment({
       id: "pay-7",
+      receiptNo: `SS-${year}-007`,
       studentId: "st-27",
       studentName: "Nitesh Kumar",
       seatNumber: 25,
@@ -509,7 +525,38 @@ export function createSeedState(): AppState {
       paidDate: addDays(today, -2),
       monthLabel,
       method: "UPI",
+      dueDateSnapshot: addDays(today, -4),
     }),
+    seedPayment({
+      id: "pay-8",
+      receiptNo: `SS-${year}-008`,
+      studentId: "st-3",
+      studentName: "Rohit Ranjan",
+      seatNumber: 3,
+      shift: "morning",
+      amount: 300,
+      paidDate: addDays(today, -1),
+      monthLabel,
+      method: "Cash",
+      dueDateSnapshot: addDays(today, 2),
+      isPartial: true,
+      note: "Part payment (₹300 balance due)",
+    }),
+  ];
+
+  const paymentClaims: PaymentClaim[] = [
+    {
+      id: "claim-1",
+      studentId: "st-2",
+      studentName: "Priya Kumari",
+      seatLabel: "2 · Table 1",
+      shift: "morning",
+      amount: 600,
+      utrRef: "436512349876",
+      note: "Paid via PhonePe",
+      status: "pending",
+      createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+    },
   ];
 
   const waitingList: WaitingEntry[] = [
@@ -675,6 +722,7 @@ export function createSeedState(): AppState {
     students,
     leftStudents,
     payments,
+    paymentClaims,
     waitingList,
     joinRequests,
     attendance,

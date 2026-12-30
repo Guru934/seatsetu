@@ -26,6 +26,7 @@ import {
   formatDueBadge,
   formatINR,
 } from "@/lib/date";
+import { getStudentBalanceSummary } from "@/lib/payments";
 import {
   formatStudentSeatLabel,
   getDisabledSeatsCount,
@@ -78,6 +79,9 @@ export function DashboardView({
   const pendingJoinCount = (state.joinRequests ?? []).filter(
     (r) => r.status === "pending"
   ).length;
+  const pendingClaimsCount = (state.paymentClaims ?? []).filter(
+    (c) => c.status === "pending"
+  ).length;
   const waitingMatch = getBestWaitingMatch(waitingList, settings, students);
 
   const totalSeats = getTotalSeats(settings);
@@ -91,7 +95,10 @@ export function DashboardView({
   const overdueStudents = students
     .filter((s) => daysUntil(s.feeDueDate) < 0)
     .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
-  const overdueAmount = overdueStudents.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const overdueAmount = overdueStudents.reduce(
+    (sum, s) => sum + getStudentBalanceSummary(s).balanceDue,
+    0
+  );
   const dueSoonCount = students.filter((s) => {
     const d = daysUntil(s.feeDueDate);
     return d >= 0 && d <= 1;
@@ -235,6 +242,7 @@ export function DashboardView({
       {/* In-app Reminder Center (works even without push permission) */}
       <AlertsCard
         pendingJoinCount={pendingJoinCount}
+        pendingClaimsCount={pendingClaimsCount}
         overdueCount={overdueCount}
         overdueAmount={overdueAmount}
         dueSoonCount={dueSoonCount}

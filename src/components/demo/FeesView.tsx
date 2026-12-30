@@ -2,8 +2,16 @@
 
 import React, { useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
+import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
 import { useLanguage } from "@/components/LanguageProvider";
-import { IconCheck, IconWallet, IconWhatsApp } from "@/components/Icons";
+import {
+  IconAlert,
+  IconCheck,
+  IconWallet,
+  IconWhatsApp,
+  IconX,
+} from "@/components/Icons";
+import { getPortalUrl } from "@/lib/attendance";
 import {
   currentMonthPrefix,
   daysUntil,
@@ -12,27 +20,77 @@ import {
   formatINR,
 } from "@/lib/date";
 import {
+  buildReceiptWhatsAppUrl,
+  formatClaimTimeIST,
+  getStudentBalanceSummary,
+} from "@/lib/payments";
+import {
   formatStudentSeatLabel,
   getShiftLabel,
   getUpiPayUrl,
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
-import { AppState, PaymentMethod, Student } from "@/lib/types";
+import {
+  AppState,
+  PaymentClaim,
+  PaymentMethod,
+  PaymentRecord,
+  Student,
+} from "@/lib/types";
 
 interface FeesViewProps {
   state: AppState;
-  onMarkPaid: (student: Student, method: PaymentMethod) => void;
+  onMarkPaid: (
+    student: Student,
+    method: PaymentMethod,
+    opts?: { amount?: number; note?: string; utrRef?: string }
+  ) => void;
+  onApplyDiscount?: (student: Student, amount: number, reason: string) => void;
+  onApproveClaim?: (
+    claim: PaymentClaim,
+    method: PaymentMethod,
+    note?: string
+  ) => void;
+  onRejectClaim?: (claim: PaymentClaim, reason: string) => void;
 }
 
-type DueFilter = "all" | "overdue" | "expiring" | "week";
+type DueFilter = "all" | "overdue" | "expiring" | "week" | "partial";
 
-export function FeesView({ state, onMarkPaid }: FeesViewProps) {
+export function FeesView({
+  state,
+  onMarkPaid,
+  onApplyDiscount,
+  onApproveClaim,
+  onRejectClaim,
+}: FeesViewProps) {
   const { t, lang } = useLanguage();
   const { settings, students, payments } = state;
   const [subTab, setSubTab] = useState<"due" | "history">("due");
   const [filter, setFilter] = useState<DueFilter>("all");
+
+  // Record payment modal state
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
+  const [amountInput, setAmountInput] = useState("");
+  const [paymentNote, setPaymentNote] = useState("");
+  const [payError, setPayError] = useState<string | null>(null);
+
+  // Discount modal state
+  const [discountStudent, setDiscountStudent] = useState<Student | null>(null);
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountReasonInput, setDiscountReasonInput] = useState("");
+
+  // Claim verification modals
+  const [approvingClaim, setApprovingClaim] = useState<PaymentClaim | null>(null);
+  const [claimMethod, setClaimMethod] = useState<PaymentMethod>("UPI");
+  const [claimNote, setClaimNote] = useState("");
+  const [rejectingClaim, setRejectingClaim] = useState<PaymentClaim | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  // Receipt modal
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(
+    null
+  );
 
   const monthPrefix = currentMonthPrefix();
   const thisMonthPaymentsCount = payments.filter((p) =>
@@ -43,24 +101,133 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
     .reduce((sum, p) => sum + p.amount, 0);
 
   const overdueStudents = students.filter((s) => daysUntil(s.feeDueDate) < 0);
-  const overdueAmount = overdueStudents.reduce((sum, s) => sum + s.monthlyFee, 0);
+  const overdueAmount = overdueStudents.reduce(
+    (sum, s) => sum + getStudentBalanceSummary(s).balanceDue,
+    0
+  );
+
+  const pendingClaims = useMemo(
+    () =>
+      (state.paymentClaims ?? [])
+        .filter((c) => c.status === "pending")
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [state.paymentClaims]
+  );
+
+  const studentById = useMemo(
+    () => new Map(students.map((s) => [s.id, s])),
+    [students]
+  );
 
   const sortedStudents = useMemo(() => {
     return [...students]
       .filter((s) => {
         const d = daysUntil(s.feeDueDate);
+        const bal = getStudentBalanceSummary(s);
         if (filter === "overdue") return d < 0;
         if (filter === "expiring") return d >= 0 && d <= 3;
         if (filter === "week") return d <= 7;
+        if (filter === "partial") return bal.hasPartialOrDiscount;
         return true;
       })
       .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
   }, [students, filter]);
 
   const sortedPayments = useMemo(
-    () => [...payments].sort((a, b) => b.paidDate.localeCompare(a.paidDate)),
+    () =>
+      [...payments].sort((a, b) => {
+        const dateCmp = b.paidDate.localeCompare(a.paidDate);
+        if (dateCmp !== 0) return dateCmp;
+        return (b.receiptNo || "").localeCompare(a.receiptNo || "");
+      }),
     [payments]
   );
+
+  function openPayModal(student: Student) {
+    const bal = getStudentBalanceSummary(student);
+    setPayingStudent(student);
+    setMethod("UPI");
+    setAmountInput(String(bal.balanceDue > 0 ? bal.balanceDue : student.monthlyFee));
+    setPaymentNote("");
+    setPayError(null);
+  }
+
+  function openDiscountModal(student: Student) {
+    setDiscountStudent(student);
+    setDiscountInput(String(student.discountAmount || 0));
+    setDiscountReasonInput(student.discountReason || "");
+  }
+
+  function handleConfirmPay() {
+    if (!payingStudent) return;
+    const parsed = Math.round(Number(amountInput));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setPayError(t.fees.invalidAmount);
+      return;
+    }
+    onMarkPaid(payingStudent, method, {
+      amount: parsed,
+      note: paymentNote.trim() || undefined,
+    });
+    setPayingStudent(null);
+  }
+
+  const payingBalance = payingStudent
+    ? getStudentBalanceSummary(payingStudent)
+    : null;
+  const parsedPayAmount = Math.round(Number(amountInput) || 0);
+  const isPartEntry =
+    payingBalance !== null &&
+    parsedPayAmount > 0 &&
+    parsedPayAmount < payingBalance.balanceDue;
+
+  const receiptViewData: ReceiptViewData | null = selectedPayment
+    ? {
+        libraryName: settings.libraryName,
+        libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+        receiptNo:
+          selectedPayment.receiptNo ||
+          selectedPayment.id.slice(0, 8).toUpperCase(),
+        studentName: selectedPayment.studentName,
+        seatShiftLabel: `${t.common.seat} ${formatStudentSeatLabel(
+          settings,
+          selectedPayment.blockId,
+          selectedPayment.seatNumber,
+          true,
+          true
+        )} · ${getShiftLabel(settings, selectedPayment.shift)}`,
+        amount: selectedPayment.amount,
+        paidDate: selectedPayment.paidDate,
+        periodLabel: selectedPayment.dueDateSnapshot
+          ? `${selectedPayment.monthLabel} (${t.fees.duePrefix} ${formatDateShort(
+              selectedPayment.dueDateSnapshot
+            )})`
+          : selectedPayment.monthLabel,
+        method: selectedPayment.method,
+        isPartial: selectedPayment.isPartial,
+        discountAmount: selectedPayment.discountAmount,
+        utrRef: selectedPayment.utrRef,
+        note: selectedPayment.note,
+      }
+    : null;
+
+  const receiptWhatsAppUrl = selectedPayment
+    ? (() => {
+        const st = studentById.get(selectedPayment.studentId);
+        const portalUrl = st?.portalToken
+          ? `${getPortalUrl(st.portalToken)}?receipt=${encodeURIComponent(
+              selectedPayment.id
+            )}`
+          : undefined;
+        return buildReceiptWhatsAppUrl({
+          payment: selectedPayment,
+          studentPhone: st?.phone,
+          settings,
+          portalUrl,
+          lang,
+        });
+      })()
+    : undefined;
 
   return (
     <div className="space-y-5">
@@ -99,6 +266,106 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
         </div>
       </div>
 
+      {/* Pending Payment Claims (Owner Verify) */}
+      {pendingClaims.length > 0 && (
+        <section className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
+                <IconAlert className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-semibold text-[#78350F]">
+                    {t.fees.claimsTitle}
+                  </h2>
+                  <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {t.fees.claimsBadge(pendingClaims.length)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#92400E]">
+                  {t.fees.claimsSubtitle}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-3.5 space-y-2.5">
+            {pendingClaims.map((claim) => {
+              const st = studentById.get(claim.studentId);
+              const seatLabel = st
+                ? `${t.common.seat} ${formatStudentSeatLabel(
+                    settings,
+                    st.blockId,
+                    st.seatNumber,
+                    true,
+                    true
+                  )} · ${getShiftLabel(settings, st.shift)}`
+                : claim.seatLabel || "";
+
+              return (
+                <div
+                  key={claim.id}
+                  className="flex flex-col gap-3 rounded-xl border border-[#F3DFB6] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[#1C1917]">
+                        {claim.studentName}
+                      </p>
+                      <span className="rounded-full bg-[#EEF6F4] px-2 py-0.5 text-xs font-bold text-[#115E59]">
+                        {formatINR(claim.amount)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#57534E]">
+                      {seatLabel ? `${seatLabel} · ` : ""}
+                      {formatClaimTimeIST(claim.createdAt)}
+                    </p>
+                    <p className="mt-1 text-xs text-[#44403C]">
+                      <span className="font-semibold">{t.fees.claimUtr}:</span>{" "}
+                      {claim.utrRef ? (
+                        <code className="rounded bg-[#FAF7F2] px-1.5 py-0.5 font-mono font-semibold text-[#1C1917]">
+                          {claim.utrRef}
+                        </code>
+                      ) : (
+                        <span className="text-[#78716C]">{t.fees.claimNoUtr}</span>
+                      )}
+                      {claim.note ? ` · ${claim.note}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectingClaim(claim);
+                        setRejectReason("");
+                      }}
+                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 transition hover:bg-[#FDF0F2] sm:flex-none"
+                    >
+                      <IconX className="h-3.5 w-3.5" />
+                      {t.fees.claimReject}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApprovingClaim(claim);
+                        setClaimMethod("UPI");
+                        setClaimNote(claim.note || "");
+                      }}
+                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
+                    >
+                      <IconCheck className="h-3.5 w-3.5" />
+                      {t.fees.claimApprove}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4">
@@ -134,6 +401,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                 { id: "overdue", label: t.fees.filterOverdue },
                 { id: "expiring", label: t.fees.filterExpiring },
                 { id: "week", label: t.fees.filterWeek },
+                { id: "partial", label: t.fees.partPaymentLabel },
               ] as { id: DueFilter; label: string }[]
             ).map((item) => (
               <button
@@ -164,6 +432,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
             <div className="space-y-2.5">
               {sortedStudents.map((student) => {
                 const diff = daysUntil(student.feeDueDate);
+                const bal = getStudentBalanceSummary(student);
                 const seatLabel = formatStudentSeatLabel(
                   settings,
                   student.blockId,
@@ -171,7 +440,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                   true,
                   true
                 );
-                const upiPayUrl = getUpiPayUrl(settings, student);
+                const upiPayUrl = getUpiPayUrl(settings, student, bal.balanceDue);
                 const borderClass =
                   diff < 0
                     ? "border-rose-300 bg-[#FDF0F2]/55"
@@ -200,6 +469,19 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                         >
                           {formatDueBadge(student.feeDueDate, lang)}
                         </span>
+                        {bal.paidTowardsDue > 0 && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                            {t.fees.paidSoFar}: {formatINR(bal.paidTowardsDue)}
+                          </span>
+                        )}
+                        {bal.discountAmount > 0 && (
+                          <span
+                            title={bal.discountReason}
+                            className="rounded-full bg-[#EEF6F4] px-2 py-0.5 text-[10px] font-semibold text-[#115E59]"
+                          >
+                            {t.fees.discountBadge(formatINR(bal.discountAmount))}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-xs text-[#57534E]">
                         {t.common.seat} {seatLabel} ·{" "}
@@ -207,16 +489,35 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                         {student.examTarget} · {t.fees.duePrefix}{" "}
                         {formatDateShort(student.feeDueDate)}
                       </p>
-                      <p className="mt-0.5 text-sm font-semibold text-[#1C1917]">
-                        {formatINR(student.monthlyFee)}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm">
+                        <span className="font-semibold text-[#1C1917]">
+                          {bal.hasPartialOrDiscount
+                            ? `${t.fees.balanceDue}: ${formatINR(bal.balanceDue)}`
+                            : formatINR(bal.monthlyFee)}
+                        </span>
+                        {bal.hasPartialOrDiscount && (
+                          <span className="text-xs text-[#57534E]">
+                            (Fee {formatINR(bal.monthlyFee)}
+                            {bal.discountReason ? ` · ${bal.discountReason}` : ""})
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {onApplyDiscount && (
+                        <button
+                          type="button"
+                          onClick={() => openDiscountModal(student)}
+                          className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
+                        >
+                          {t.fees.discountLabel}
+                        </button>
+                      )}
                       {upiPayUrl && (
                         <a
                           href={upiPayUrl}
-                          title={`${t.fees.upiPay} ${formatINR(student.monthlyFee)} · ${settings.upiId}`}
+                          title={`${t.fees.upiPay} ${formatINR(bal.balanceDue)} · ${settings.upiId}`}
                           className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
                         >
                           <IconWallet className="h-4 w-4 text-[#57534E]" />
@@ -234,10 +535,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                       </a>
                       <button
                         type="button"
-                        onClick={() => {
-                          setPayingStudent(student);
-                          setMethod("UPI");
-                        }}
+                        onClick={() => openPayModal(student)}
                         className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
                       >
                         <IconCheck className="h-4 w-4" />
@@ -261,13 +559,25 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
               {sortedPayments.map((pay) => (
                 <div
                   key={pay.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                  className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#1C1917]">
-                      {pay.studentName}
-                    </p>
-                    <p className="text-xs text-[#57534E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-[#1C1917]">
+                        {pay.studentName}
+                      </p>
+                      {pay.receiptNo && (
+                        <span className="rounded bg-[#EEF6F4] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#115E59]">
+                          {pay.receiptNo}
+                        </span>
+                      )}
+                      {pay.isPartial && (
+                        <span className="rounded bg-[#FEF6E4] px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                          {t.fees.receiptPartialBadge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#57534E]">
                       {t.common.seat}{" "}
                       {formatStudentSeatLabel(
                         settings,
@@ -278,15 +588,30 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                       )}{" "}
                       · {getShiftLabel(settings, pay.shift)} ·{" "}
                       {formatDateShort(pay.paidDate)} · {pay.monthLabel}
+                      {pay.utrRef ? ` · UTR ${pay.utrRef}` : ""}
                     </p>
+                    {pay.note && (
+                      <p className="mt-0.5 text-[11px] text-[#78716C]">
+                        {pay.note}
+                      </p>
+                    )}
                   </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-semibold text-[#065F46]">
-                      +{formatINR(pay.amount)}
-                    </p>
-                    <span className="inline-block rounded border border-[#E7E2D9] bg-[#FAF7F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#44403C]">
-                      {pay.method}
-                    </span>
+                  <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                    <div className="text-left sm:text-right">
+                      <p className="text-sm font-semibold text-[#065F46]">
+                        +{formatINR(pay.amount)}
+                      </p>
+                      <span className="inline-block rounded border border-[#E7E2D9] bg-[#FAF7F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#44403C]">
+                        {pay.method}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPayment(pay)}
+                      className="min-h-[36px] rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+                    >
+                      {t.fees.receiptBtn}
+                    </button>
                   </div>
                 </div>
               ))}
@@ -295,30 +620,83 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
         </div>
       )}
 
-      {/* Mark Paid Modal */}
+      {/* Mark Paid / Part Payment Modal */}
       <Modal
         open={payingStudent !== null}
         onClose={() => setPayingStudent(null)}
         title={t.fees.modalTitle}
         subtitle={
           payingStudent
-            ? `${payingStudent.name} · ${t.common.seat} ${formatStudentSeatLabel(settings, payingStudent.blockId, payingStudent.seatNumber)}`
+            ? `${payingStudent.name} · ${t.common.seat} ${formatStudentSeatLabel(
+                settings,
+                payingStudent.blockId,
+                payingStudent.seatNumber
+              )}`
             : undefined
         }
         maxWidthClass="max-w-sm"
       >
-        {payingStudent && (
+        {payingStudent && payingBalance && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-4 text-center">
+            <div className="rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3.5 text-center">
               <p className="text-xs font-medium text-[#134E4A]">
-                {t.fees.amountReceived}
+                {t.fees.balanceDue}
               </p>
-              <p className="font-display mt-0.5 text-3xl font-semibold text-[#115E59]">
-                {formatINR(payingStudent.monthlyFee)}
+              <p className="font-display mt-0.5 text-2xl font-semibold text-[#115E59]">
+                {formatINR(payingBalance.balanceDue)}
               </p>
-              <p className="mt-1 text-xs text-[#134E4A]">
-                {t.fees.advanceNote}
+              {payingBalance.hasPartialOrDiscount && (
+                <p className="mt-1 text-[11px] text-[#134E4A]">
+                  Fee {formatINR(payingBalance.monthlyFee)}
+                  {payingBalance.paidTowardsDue > 0
+                    ? ` − ${t.fees.paidSoFar} ${formatINR(
+                        payingBalance.paidTowardsDue
+                      )}`
+                    : ""}
+                  {payingBalance.discountAmount > 0
+                    ? ` − Discount ${formatINR(payingBalance.discountAmount)}`
+                    : ""}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.amountInputLabel}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={amountInput}
+                  onChange={(e) => {
+                    setAmountInput(e.target.value);
+                    setPayError(null);
+                  }}
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+                />
+                {payingBalance.balanceDue > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAmountInput(String(payingBalance.balanceDue));
+                      setPayError(null);
+                    }}
+                    className="shrink-0 rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-xs font-semibold text-[#44403C] hover:bg-[#F4EFE6]"
+                  >
+                    {t.fees.fullPaymentLabel}
+                  </button>
+                )}
+              </div>
+              <p className="mt-1.5 text-[11px] text-[#57534E]">
+                {isPartEntry ? t.fees.partialNoteHint : t.fees.fullNoteHint}
               </p>
+              {payError && (
+                <p className="mt-1 text-xs font-medium text-rose-700">
+                  {payError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -331,7 +709,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                     key={m}
                     type="button"
                     onClick={() => setMethod(m)}
-                    className={`min-h-[44px] rounded-xl border text-sm font-semibold transition ${
+                    className={`min-h-[42px] rounded-xl border text-sm font-semibold transition ${
                       method === m
                         ? "border-teal-700 bg-[#EEF6F4] text-[#115E59]"
                         : "border-[#D6CFC2] bg-white text-[#44403C] hover:bg-[#FAF7F2]"
@@ -343,7 +721,21 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
               </div>
             </div>
 
-            <div className="flex gap-2.5 pt-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.noteLabel}
+              </label>
+              <input
+                type="text"
+                value={paymentNote}
+                onChange={(e) => setPaymentNote(e.target.value)}
+                placeholder={t.fees.notePlaceholder}
+                maxLength={120}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs text-[#1C1917] outline-none focus:border-teal-700"
+              />
+            </div>
+
+            <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setPayingStudent(null)}
@@ -353,10 +745,7 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onMarkPaid(payingStudent, method);
-                  setPayingStudent(null);
-                }}
+                onClick={handleConfirmPay}
                 className="min-h-[44px] flex-1 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
               >
                 {t.fees.confirmPaid}
@@ -365,6 +754,220 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
           </div>
         )}
       </Modal>
+
+      {/* Discount / Waive Modal */}
+      <Modal
+        open={discountStudent !== null}
+        onClose={() => setDiscountStudent(null)}
+        title={t.fees.discountModalTitle}
+        subtitle={
+          discountStudent
+            ? `${discountStudent.name} · Fee ${formatINR(discountStudent.monthlyFee)}`
+            : undefined
+        }
+        maxWidthClass="max-w-sm"
+      >
+        {discountStudent && onApplyDiscount && (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.discountAmountLabel}
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={discountStudent.monthlyFee}
+                inputMode="numeric"
+                value={discountInput}
+                onChange={(e) => setDiscountInput(e.target.value)}
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.discountReasonLabel}
+              </label>
+              <input
+                type="text"
+                value={discountReasonInput}
+                onChange={(e) => setDiscountReasonInput(e.target.value)}
+                placeholder={t.fees.discountReasonPlaceholder}
+                maxLength={120}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs text-[#1C1917] outline-none focus:border-teal-700"
+              />
+            </div>
+            <div className="flex gap-2">
+              {(discountStudent.discountAmount || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyDiscount(discountStudent, 0, "");
+                    setDiscountStudent(null);
+                  }}
+                  className="min-h-[42px] rounded-xl border border-rose-200 px-3 text-xs font-semibold text-rose-700 hover:bg-[#FDF0F2]"
+                >
+                  {t.fees.discountClear}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const val = Math.max(
+                    0,
+                    Math.min(
+                      discountStudent.monthlyFee,
+                      Math.round(Number(discountInput) || 0)
+                    )
+                  );
+                  onApplyDiscount(discountStudent, val, discountReasonInput.trim());
+                  setDiscountStudent(null);
+                }}
+                className="min-h-[42px] flex-1 rounded-xl bg-teal-700 text-sm font-semibold text-white hover:bg-teal-800"
+              >
+                {t.fees.discountSave}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Approve Claim Modal */}
+      <Modal
+        open={approvingClaim !== null}
+        onClose={() => setApprovingClaim(null)}
+        title={t.fees.claimApproveTitle}
+        subtitle={t.fees.claimApproveSub}
+        maxWidthClass="max-w-sm"
+      >
+        {approvingClaim && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3.5 text-center">
+              <p className="text-xs font-semibold text-[#134E4A]">
+                {approvingClaim.studentName}
+              </p>
+              <p className="font-display mt-0.5 text-2xl font-semibold text-[#115E59]">
+                {formatINR(approvingClaim.amount)}
+              </p>
+              {approvingClaim.utrRef && (
+                <p className="mt-1 font-mono text-xs text-[#134E4A]">
+                  {t.fees.claimUtr}: {approvingClaim.utrRef}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {(["UPI", "Cash"] as PaymentMethod[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setClaimMethod(m)}
+                  className={`min-h-[40px] rounded-xl border text-xs font-semibold transition ${
+                    claimMethod === m
+                      ? "border-teal-700 bg-[#EEF6F4] text-[#115E59]"
+                      : "border-[#D6CFC2] bg-white text-[#44403C]"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.noteLabel}
+              </label>
+              <input
+                type="text"
+                value={claimNote}
+                onChange={(e) => setClaimNote(e.target.value)}
+                placeholder={t.fees.notePlaceholder}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700"
+              />
+            </div>
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setApprovingClaim(null)}
+                className="min-h-[42px] flex-1 rounded-xl border border-[#D6CFC2] text-xs font-semibold text-[#44403C]"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onApproveClaim?.(
+                    approvingClaim,
+                    claimMethod,
+                    claimNote.trim() || undefined
+                  );
+                  setApprovingClaim(null);
+                }}
+                className="min-h-[42px] flex-1 rounded-xl bg-teal-700 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                {t.fees.claimApprove}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Reject Claim Modal */}
+      <Modal
+        open={rejectingClaim !== null}
+        onClose={() => setRejectingClaim(null)}
+        title={t.fees.claimRejectTitle}
+        subtitle={
+          rejectingClaim
+            ? `${rejectingClaim.studentName} · ${formatINR(rejectingClaim.amount)}`
+            : undefined
+        }
+        maxWidthClass="max-w-sm"
+      >
+        {rejectingClaim && (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.claimRejectReasonLabel}
+              </label>
+              <input
+                type="text"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder={t.fees.claimRejectReasonPlaceholder}
+                maxLength={140}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700"
+              />
+            </div>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setRejectingClaim(null)}
+                className="min-h-[42px] flex-1 rounded-xl border border-[#D6CFC2] text-xs font-semibold text-[#44403C]"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRejectClaim?.(rejectingClaim, rejectReason.trim());
+                  setRejectingClaim(null);
+                }}
+                className="min-h-[42px] flex-1 rounded-xl bg-rose-700 text-xs font-semibold text-white hover:bg-rose-800"
+              >
+                {t.fees.claimReject}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Receipt Modal */}
+      <ReceiptModal
+        receipt={receiptViewData}
+        onClose={() => setSelectedPayment(null)}
+        whatsappUrl={receiptWhatsAppUrl}
+      />
     </div>
   );
 }

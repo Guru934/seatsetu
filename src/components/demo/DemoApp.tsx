@@ -33,6 +33,11 @@ import {
   getPortalUrl,
 } from "@/lib/attendance";
 import { addMonths, formatMonthLabel, todayISO } from "@/lib/date";
+import {
+  computePaymentCycleUpdate,
+  generateNextReceiptNo,
+  getStudentBalanceSummary,
+} from "@/lib/payments";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
 import { generateId, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
@@ -42,6 +47,7 @@ import {
   JoinRequest,
   JoinRequestStatus,
   LibrarySettings,
+  PaymentClaim,
   PaymentMethod,
   PaymentRecord,
   Shift,
@@ -84,8 +90,27 @@ export interface DemoAppSupabaseHandlers {
   onRecordPayment: (
     studentId: string,
     newDueDate: string,
-    payment: PaymentRecord
+    payment: PaymentRecord,
+    cycleUpdate?: {
+      paidTowardsDue: number;
+      discountAmount: number;
+      discountReason?: string;
+    }
   ) => Promise<PaymentRecord>;
+  onUpdateDiscount?: (
+    studentId: string,
+    update: {
+      dueDate: string;
+      paidTowardsDue: number;
+      discountAmount: number;
+      discountReason?: string;
+    }
+  ) => Promise<void>;
+  onUpdateClaimStatus?: (
+    claimId: string,
+    status: "approved" | "rejected",
+    opts?: { paymentId?: string; rejectReason?: string }
+  ) => Promise<void>;
   onAddWaiting: (entry: WaitingEntry) => Promise<WaitingEntry>;
   onRemoveWaiting: (id: string) => Promise<void>;
   onUpdateJoinRequestStatus?: (
@@ -386,9 +411,22 @@ export function DemoApp({
     showToast(t.appShell.seatNowFree(label));
   }
 
-  function handleMarkPaid(student: Student, method: PaymentMethod = "UPI") {
+  function handleMarkPaid(
+    student: Student,
+    method: PaymentMethod = "UPI",
+    opts?: { amount?: number; note?: string; utrRef?: string }
+  ) {
     const today = todayISO();
-    const newDue = addMonths(student.feeDueDate, 1);
+    const bal = getStudentBalanceSummary(student);
+    const amountPaid = Math.max(
+      1,
+      Math.round(opts?.amount ?? (bal.balanceDue > 0 ? bal.balanceDue : student.monthlyFee))
+    );
+    const cycle = computePaymentCycleUpdate(student, amountPaid);
+    const receiptNo = isLive
+      ? undefined
+      : generateNextReceiptNo(state?.payments ?? [], today);
+
     const payment: PaymentRecord = {
       id: generateId("pay"),
       studentId: student.id,
@@ -397,22 +435,42 @@ export function DemoApp({
       seatNumber: student.seatNumber,
       seatId: student.seatId,
       shift: student.shift,
-      amount: student.monthlyFee,
+      amount: amountPaid,
       paidDate: today,
       monthLabel: formatMonthLabel(today),
       method,
+      receiptNo,
+      note: opts?.note?.trim() || undefined,
+      dueDateSnapshot: cycle.dueDateSnapshot,
+      discountAmount: !cycle.isPartial ? bal.discountAmount : undefined,
+      isPartial: cycle.isPartial,
+      utrRef: opts?.utrRef?.trim() || undefined,
+    };
+
+    const cycleUpdate = {
+      paidTowardsDue: cycle.nextPaidTowardsDue,
+      discountAmount: cycle.nextDiscountAmount,
+      discountReason: cycle.nextDiscountReason,
     };
 
     if (isLive && supabaseHandlers) {
       supabaseHandlers
-        .onRecordPayment(student.id, newDue, payment)
+        .onRecordPayment(student.id, cycle.nextDueDate, payment, cycleUpdate)
         .then((savedPayment) => {
           setState((prev) =>
             prev
               ? {
                   ...prev,
                   students: prev.students.map((s) =>
-                    s.id === student.id ? { ...s, feeDueDate: newDue } : s
+                    s.id === student.id
+                      ? {
+                          ...s,
+                          feeDueDate: cycle.nextDueDate,
+                          paidTowardsDue: cycle.nextPaidTowardsDue,
+                          discountAmount: cycle.nextDiscountAmount,
+                          discountReason: cycle.nextDiscountReason,
+                        }
+                      : s
                   ),
                   payments: [savedPayment, ...prev.payments],
                 }
@@ -431,11 +489,255 @@ export function DemoApp({
     updateState((prev) => ({
       ...prev,
       students: prev.students.map((s) =>
-        s.id === student.id ? { ...s, feeDueDate: newDue } : s
+        s.id === student.id
+          ? {
+              ...s,
+              feeDueDate: cycle.nextDueDate,
+              paidTowardsDue: cycle.nextPaidTowardsDue,
+              discountAmount: cycle.nextDiscountAmount,
+              discountReason: cycle.nextDiscountReason,
+            }
+          : s
       ),
       payments: [payment, ...prev.payments],
     }));
     showToast(t.appShell.paymentRecorded(student.name, method));
+  }
+
+  function handleApplyDiscount(student: Student, amount: number, reason: string) {
+    const cleanAmount = Math.max(0, Math.min(student.monthlyFee, Math.round(amount)));
+    const remainingAfterDiscount = Math.max(
+      0,
+      student.monthlyFee - (student.paidTowardsDue || 0) - cleanAmount
+    );
+    const shouldAdvance = remainingAfterDiscount === 0 && cleanAmount > 0;
+    const nextDue = shouldAdvance
+      ? addMonths(student.feeDueDate, 1)
+      : student.feeDueDate;
+    const nextUpdate = {
+      dueDate: nextDue,
+      paidTowardsDue: shouldAdvance ? 0 : student.paidTowardsDue || 0,
+      discountAmount: shouldAdvance ? 0 : cleanAmount,
+      discountReason: shouldAdvance ? undefined : reason || undefined,
+    };
+
+    const toastMsg =
+      cleanAmount === 0
+        ? t.fees.discountClearedToast(student.name)
+        : t.fees.discountAppliedToast(student.name, `₹${cleanAmount}`);
+
+    if (isLive && supabaseHandlers?.onUpdateDiscount) {
+      supabaseHandlers
+        .onUpdateDiscount(student.id, nextUpdate)
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === student.id
+                      ? {
+                          ...s,
+                          feeDueDate: nextUpdate.dueDate,
+                          paidTowardsDue: nextUpdate.paidTowardsDue,
+                          discountAmount: nextUpdate.discountAmount,
+                          discountReason: nextUpdate.discountReason,
+                        }
+                      : s
+                  ),
+                }
+              : prev
+          );
+          showToast(toastMsg);
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === student.id
+          ? {
+              ...s,
+              feeDueDate: nextUpdate.dueDate,
+              paidTowardsDue: nextUpdate.paidTowardsDue,
+              discountAmount: nextUpdate.discountAmount,
+              discountReason: nextUpdate.discountReason,
+            }
+          : s
+      ),
+    }));
+    showToast(toastMsg);
+  }
+
+  function handleApproveClaim(
+    claim: PaymentClaim,
+    method: PaymentMethod,
+    note?: string
+  ) {
+    if (!state) return;
+    const student = state.students.find((s) => s.id === claim.studentId);
+    if (!student) {
+      showToast("Student not found.");
+      return;
+    }
+
+    const today = todayISO();
+    const bal = getStudentBalanceSummary(student);
+    const cycle = computePaymentCycleUpdate(student, claim.amount);
+    const receiptNo = isLive
+      ? undefined
+      : generateNextReceiptNo(state.payments, today);
+
+    const payment: PaymentRecord = {
+      id: generateId("pay"),
+      studentId: student.id,
+      studentName: student.name,
+      blockId: student.blockId,
+      seatNumber: student.seatNumber,
+      seatId: student.seatId,
+      shift: student.shift,
+      amount: claim.amount,
+      paidDate: today,
+      monthLabel: formatMonthLabel(today),
+      method,
+      receiptNo,
+      note: note?.trim() || claim.note || undefined,
+      dueDateSnapshot: cycle.dueDateSnapshot,
+      discountAmount: !cycle.isPartial ? bal.discountAmount : undefined,
+      isPartial: cycle.isPartial,
+      utrRef: claim.utrRef,
+    };
+
+    const cycleUpdate = {
+      paidTowardsDue: cycle.nextPaidTowardsDue,
+      discountAmount: cycle.nextDiscountAmount,
+      discountReason: cycle.nextDiscountReason,
+    };
+
+    if (isLive && supabaseHandlers) {
+      supabaseHandlers
+        .onRecordPayment(student.id, cycle.nextDueDate, payment, cycleUpdate)
+        .then(async (savedPayment) => {
+          if (supabaseHandlers.onUpdateClaimStatus) {
+            await supabaseHandlers.onUpdateClaimStatus(claim.id, "approved", {
+              paymentId: savedPayment.id,
+            });
+          }
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === student.id
+                      ? {
+                          ...s,
+                          feeDueDate: cycle.nextDueDate,
+                          paidTowardsDue: cycle.nextPaidTowardsDue,
+                          discountAmount: cycle.nextDiscountAmount,
+                          discountReason: cycle.nextDiscountReason,
+                        }
+                      : s
+                  ),
+                  payments: [savedPayment, ...prev.payments],
+                  paymentClaims: (prev.paymentClaims ?? []).map((c) =>
+                    c.id === claim.id
+                      ? {
+                          ...c,
+                          status: "approved",
+                          decidedAt: new Date().toISOString(),
+                          paymentId: savedPayment.id,
+                        }
+                      : c
+                  ),
+                }
+              : prev
+          );
+          showToast(t.fees.claimApprovedToast(student.name, `₹${claim.amount}`));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === student.id
+          ? {
+              ...s,
+              feeDueDate: cycle.nextDueDate,
+              paidTowardsDue: cycle.nextPaidTowardsDue,
+              discountAmount: cycle.nextDiscountAmount,
+              discountReason: cycle.nextDiscountReason,
+            }
+          : s
+      ),
+      payments: [payment, ...prev.payments],
+      paymentClaims: (prev.paymentClaims ?? []).map((c) =>
+        c.id === claim.id
+          ? {
+              ...c,
+              status: "approved",
+              decidedAt: new Date().toISOString(),
+              paymentId: payment.id,
+            }
+          : c
+      ),
+    }));
+    showToast(t.fees.claimApprovedToast(student.name, `₹${claim.amount}`));
+  }
+
+  function handleRejectClaim(claim: PaymentClaim, reason: string) {
+    if (isLive && supabaseHandlers?.onUpdateClaimStatus) {
+      supabaseHandlers
+        .onUpdateClaimStatus(claim.id, "rejected", {
+          rejectReason: reason || undefined,
+        })
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  paymentClaims: (prev.paymentClaims ?? []).map((c) =>
+                    c.id === claim.id
+                      ? {
+                          ...c,
+                          status: "rejected",
+                          rejectReason: reason || undefined,
+                          decidedAt: new Date().toISOString(),
+                        }
+                      : c
+                  ),
+                }
+              : prev
+          );
+          showToast(t.fees.claimRejectedToast(claim.studentName));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      paymentClaims: (prev.paymentClaims ?? []).map((c) =>
+        c.id === claim.id
+          ? {
+              ...c,
+              status: "rejected",
+              rejectReason: reason || undefined,
+              decidedAt: new Date().toISOString(),
+            }
+          : c
+      ),
+    }));
+    showToast(t.fees.claimRejectedToast(claim.studentName));
   }
 
   function handleAddWaiting(entry: Omit<WaitingEntry, "id">) {
@@ -795,6 +1097,9 @@ export function DemoApp({
   const pendingJoinCount = (state.joinRequests ?? []).filter(
     (r) => r.status === "pending"
   ).length;
+  const pendingClaimsCount = (state.paymentClaims ?? []).filter(
+    (c) => c.status === "pending"
+  ).length;
   const primaryMobileItems = navItems.filter((item) =>
     PRIMARY_MOBILE_TABS.includes(item.id)
   );
@@ -919,6 +1224,17 @@ export function DemoApp({
                     }`}
                   >
                     {pendingJoinCount}
+                  </span>
+                )}
+                {item.id === "fees" && pendingClaimsCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active
+                        ? "bg-white/25 text-white"
+                        : "bg-[#B45309] text-white"
+                    }`}
+                  >
+                    {pendingClaimsCount}
                   </span>
                 )}
               </button>
@@ -1101,7 +1417,13 @@ export function DemoApp({
           )}
 
           {tab === "fees" && (
-            <FeesView state={state} onMarkPaid={handleMarkPaid} />
+            <FeesView
+              state={state}
+              onMarkPaid={handleMarkPaid}
+              onApplyDiscount={handleApplyDiscount}
+              onApproveClaim={handleApproveClaim}
+              onRejectClaim={handleRejectClaim}
+            />
           )}
 
           {tab === "waiting" && (

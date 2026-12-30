@@ -4,8 +4,16 @@ import {
   computeStudentStudyStats,
 } from "@/lib/attendance";
 import { findRowForSeat } from "@/lib/layout";
+import { getStudentBalanceSummary } from "@/lib/payments";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { AttendanceRecord, ExamTarget, PaymentMethod, SeatRow, StudentPortalData } from "@/lib/types";
+import {
+  AttendanceRecord,
+  ExamTarget,
+  PaymentClaimStatus,
+  PaymentMethod,
+  SeatRow,
+  StudentPortalData,
+} from "@/lib/types";
 
 export async function GET(
   _request: Request,
@@ -30,7 +38,7 @@ export async function GET(
   const { data: student, error: stuErr } = await admin
     .from("students")
     .select(
-      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status"
+      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status, paid_towards_due, discount_amount, discount_reason"
     )
     .eq("portal_token", cleanToken)
     .maybeSingle();
@@ -39,7 +47,7 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const [libRes, blockRes, shiftRes, payRes, attRes] = await Promise.all([
+  const [libRes, blockRes, shiftRes, payRes, claimsRes, attRes] = await Promise.all([
     admin
       .from("libraries")
       .select("name, area, city, owner_phone, upi_id")
@@ -58,11 +66,21 @@ export async function GET(
       .maybeSingle(),
     admin
       .from("payments")
-      .select("id, amount, paid_on, month_label, method")
+      .select(
+        "id, receipt_no, amount, paid_on, month_label, method, note, due_date_snapshot, discount_amount, is_partial, utr_ref"
+      )
       .eq("library_id", student.library_id)
       .eq("student_id", student.id)
       .order("paid_on", { ascending: false })
-      .limit(12),
+      .order("created_at", { ascending: false })
+      .limit(24),
+    admin
+      .from("payment_claims")
+      .select("id, amount, utr_ref, note, status, reject_reason, payment_id, created_at, decided_at")
+      .eq("library_id", student.library_id)
+      .eq("student_id", student.id)
+      .order("created_at", { ascending: false })
+      .limit(10),
     admin
       .from("attendance")
       .select("id, student_id, attendance_date, check_in, check_out, source")
@@ -115,6 +133,13 @@ export async function GET(
 
   const stats = computeStudentStudyStats(student.id, attendanceRecords);
 
+  const balanceSummary = getStudentBalanceSummary({
+    monthlyFee: Number(student.monthly_fee) || 0,
+    paidTowardsDue: Number(student.paid_towards_due) || 0,
+    discountAmount: Number(student.discount_amount) || 0,
+    discountReason: student.discount_reason ?? undefined,
+  });
+
   const payload: StudentPortalData = {
     libraryName: libRes.data.name,
     area: libRes.data.area,
@@ -129,17 +154,43 @@ export async function GET(
         ? `${shiftRes.data.start_time}–${shiftRes.data.end_time}`
         : "",
       examTarget: (student.exam_target || "Other") as ExamTarget,
-      monthlyFee: Number(student.monthly_fee) || 0,
+      monthlyFee: balanceSummary.monthlyFee,
       feeDueDate: student.due_date,
       joinDate: student.join_date,
+      paidTowardsDue: balanceSummary.paidTowardsDue,
+      discountAmount: balanceSummary.discountAmount,
+      discountReason: balanceSummary.discountReason,
+      balanceDue: balanceSummary.balanceDue,
     },
     payments: (payRes.data ?? []).map((p) => ({
       id: p.id,
+      receiptNo: p.receipt_no ?? undefined,
       amount: Number(p.amount) || 0,
       paidDate: p.paid_on,
       monthLabel: p.month_label,
       method: (p.method === "Cash" ? "Cash" : "UPI") as PaymentMethod,
+      note: p.note ?? undefined,
+      dueDateSnapshot: p.due_date_snapshot ?? undefined,
+      discountAmount:
+        typeof p.discount_amount === "number" ? p.discount_amount : undefined,
+      isPartial: Boolean(p.is_partial),
+      utrRef: p.utr_ref ?? undefined,
     })),
+    claims: claimsRes.error
+      ? []
+      : (claimsRes.data ?? []).map((c) => ({
+          id: c.id,
+          amount: Number(c.amount) || 0,
+          utrRef: c.utr_ref ?? undefined,
+          note: c.note ?? undefined,
+          status: (c.status === "approved" || c.status === "rejected"
+            ? c.status
+            : "pending") as PaymentClaimStatus,
+          rejectReason: c.reject_reason ?? undefined,
+          paymentId: c.payment_id ?? undefined,
+          createdAt: c.created_at,
+          decidedAt: c.decided_at ?? undefined,
+        })),
     studyStats: {
       todayMinutes: stats.todayMinutes,
       weekMinutes: stats.weekMinutes,

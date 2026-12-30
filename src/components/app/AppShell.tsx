@@ -22,6 +22,8 @@ import {
   resetStudentPortalToken,
   saveSettings,
   updateJoinRequestStatus,
+  updatePaymentClaimStatus,
+  updateStudentDiscount,
   upsertStudent,
 } from "@/lib/db";
 import { getSubscriptionSummary } from "@/lib/subscription";
@@ -155,8 +157,19 @@ export function AppShell() {
       onSaveStudent: (student) => upsertStudent(supabase, libraryId, student),
       onDeleteStudent: (studentId) =>
         deleteStudent(supabase, libraryId, studentId),
-      onRecordPayment: (studentId, newDueDate, payment) =>
-        recordPayment(supabase, libraryId, studentId, newDueDate, payment),
+      onRecordPayment: (studentId, newDueDate, payment, cycleUpdate) =>
+        recordPayment(
+          supabase,
+          libraryId,
+          studentId,
+          newDueDate,
+          payment,
+          cycleUpdate
+        ),
+      onUpdateDiscount: (studentId, update) =>
+        updateStudentDiscount(supabase, libraryId, studentId, update),
+      onUpdateClaimStatus: (claimId, status, opts) =>
+        updatePaymentClaimStatus(supabase, libraryId, claimId, status, opts),
       onAddWaiting: (entry) => addWaitingEntry(supabase, libraryId, entry),
       onRemoveWaiting: (id) => removeWaitingEntry(supabase, libraryId, id),
       onUpdateJoinRequestStatus: (requestId, status, decidedStudentId) =>

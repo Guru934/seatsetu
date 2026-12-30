@@ -29,6 +29,8 @@ export type SeatFilter =
 
 export type PaymentMethod = "UPI" | "Cash";
 
+export type PaymentClaimStatus = "pending" | "approved" | "rejected";
+
 export type Gender = "male" | "female" | "other";
 
 export type JoinRequestStatus = "pending" | "approved" | "rejected" | "blocked";
@@ -120,6 +122,9 @@ export interface Student {
   gender?: Gender; // optional
   notes?: string;
   portalToken?: string; // unique random token for /me/[token] student portal
+  paidTowardsDue?: number; // partial amount paid towards current cycle due
+  discountAmount?: number; // discount/waiver applied to current cycle due
+  discountReason?: string; // optional reason for discount/waiver
 }
 
 export interface PaymentRecord {
@@ -134,6 +139,28 @@ export interface PaymentRecord {
   paidDate: string; // YYYY-MM-DD
   monthLabel: string; // e.g. "Dec 2026"
   method: PaymentMethod;
+  receiptNo?: string; // sequential per library, e.g. "SS-2026-001"
+  note?: string;
+  dueDateSnapshot?: string; // YYYY-MM-DD period/due date covered
+  discountAmount?: number;
+  isPartial?: boolean;
+  utrRef?: string;
+}
+
+export interface PaymentClaim {
+  id: string;
+  studentId: string;
+  studentName: string;
+  seatLabel?: string;
+  shift?: Shift;
+  amount: number;
+  utrRef?: string;
+  note?: string;
+  status: PaymentClaimStatus;
+  rejectReason?: string;
+  paymentId?: string;
+  createdAt: string; // ISO timestamp
+  decidedAt?: string;
 }
 
 export interface WaitingEntry {
@@ -201,13 +228,34 @@ export interface StudentPortalData {
     monthlyFee: number;
     feeDueDate: string;
     joinDate: string;
+    paidTowardsDue: number;
+    discountAmount: number;
+    discountReason?: string;
+    balanceDue: number;
   };
   payments: {
     id: string;
+    receiptNo?: string;
     amount: number;
     paidDate: string;
     monthLabel: string;
     method: PaymentMethod;
+    note?: string;
+    dueDateSnapshot?: string;
+    discountAmount?: number;
+    isPartial?: boolean;
+    utrRef?: string;
+  }[];
+  claims: {
+    id: string;
+    amount: number;
+    utrRef?: string;
+    note?: string;
+    status: PaymentClaimStatus;
+    rejectReason?: string;
+    paymentId?: string;
+    createdAt: string;
+    decidedAt?: string;
   }[];
   studyStats: {
     todayMinutes: number;
@@ -232,6 +280,7 @@ export interface AppState {
   students: Student[];
   leftStudents?: Student[];
   payments: PaymentRecord[];
+  paymentClaims?: PaymentClaim[];
   waitingList: WaitingEntry[];
   joinRequests?: JoinRequest[];
   attendance?: AttendanceRecord[];

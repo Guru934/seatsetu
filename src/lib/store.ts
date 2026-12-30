@@ -135,6 +135,19 @@ export function loadState(): AppState {
       leftStudents: Array.isArray(parsed.leftStudents)
         ? parsed.leftStudents
         : [],
+      paymentClaims: Array.isArray(parsed.paymentClaims)
+        ? parsed.paymentClaims
+        : createSeedState().paymentClaims,
+      payments: parsed.payments.map((p, idx) =>
+        p.receiptNo
+          ? p
+          : {
+              ...p,
+              receiptNo: `SS-${(p.paidDate || "2026").slice(0, 4)}-${String(
+                idx + 1
+              ).padStart(3, "0")}`,
+            }
+      ),
       joinRequests: Array.isArray(parsed.joinRequests)
         ? parsed.joinRequests
         : [],

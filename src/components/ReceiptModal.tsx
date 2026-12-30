@@ -1,0 +1,174 @@
+"use client";
+
+import React from "react";
+import { Modal } from "@/components/Modal";
+import { useLanguage } from "@/components/LanguageProvider";
+import { IconPrinter, IconWhatsApp } from "@/components/Icons";
+import { formatDateFull, formatINR } from "@/lib/date";
+import { PaymentMethod } from "@/lib/types";
+
+export interface ReceiptViewData {
+  libraryName: string;
+  libraryArea?: string;
+  receiptNo: string;
+  studentName: string;
+  seatShiftLabel: string;
+  amount: number;
+  paidDate: string;
+  periodLabel: string;
+  method: PaymentMethod;
+  isPartial?: boolean;
+  discountAmount?: number;
+  utrRef?: string;
+  note?: string;
+}
+
+interface ReceiptModalProps {
+  receipt: ReceiptViewData | null;
+  onClose: () => void;
+  whatsappUrl?: string;
+}
+
+export function ReceiptModal({
+  receipt,
+  onClose,
+  whatsappUrl,
+}: ReceiptModalProps) {
+  const { t } = useLanguage();
+
+  return (
+    <Modal
+      open={receipt !== null}
+      onClose={onClose}
+      title={t.fees.receiptTitle}
+      subtitle={receipt ? `${t.fees.receiptNo}: ${receipt.receiptNo}` : undefined}
+      maxWidthClass="max-w-md"
+    >
+      {receipt && (
+        <div className="space-y-4">
+          {/* Printable Receipt Card */}
+          <div className="rounded-2xl border border-[#D6CFC2] bg-[#FAF7F2] p-5 print:border-black print:bg-white">
+            <div className="flex items-start justify-between gap-2 border-b border-dashed border-[#D6CFC2] pb-3">
+              <div className="min-w-0">
+                <p className="font-display text-lg font-semibold text-[#1C1917]">
+                  {receipt.libraryName}
+                </p>
+                {receipt.libraryArea && (
+                  <p className="text-xs text-[#57534E]">{receipt.libraryArea}</p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
+                  {t.fees.receiptNo}
+                </p>
+                <p className="font-mono text-xs font-bold text-[#115E59]">
+                  {receipt.receiptNo}
+                </p>
+              </div>
+            </div>
+
+            <div className="my-4 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3.5 text-center">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#134E4A]">
+                {t.fees.receiptAmount}
+              </p>
+              <p className="font-display mt-0.5 text-3xl font-semibold text-[#115E59]">
+                {formatINR(receipt.amount)}
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#134E4A]">
+                  {receipt.method}
+                </span>
+                {receipt.isPartial && (
+                  <span className="rounded-full bg-[#FEF6E4] px-2 py-0.5 text-[10px] font-semibold text-[#92400E] ring-1 ring-[#F3DFB6]">
+                    {t.fees.receiptPartialBadge}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <dl className="space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-[#57534E]">{t.fees.receiptStudent}</dt>
+                <dd className="text-right font-semibold text-[#1C1917]">
+                  {receipt.studentName}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-[#57534E]">{t.fees.receiptSeatShift}</dt>
+                <dd className="text-right font-medium text-[#1C1917]">
+                  {receipt.seatShiftLabel}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-[#57534E]">{t.fees.receiptPeriod}</dt>
+                <dd className="text-right font-medium text-[#1C1917]">
+                  {receipt.periodLabel}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-[#57534E]">{t.fees.receiptPaidDate}</dt>
+                <dd className="text-right font-medium text-[#1C1917]">
+                  {formatDateFull(receipt.paidDate)}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="text-[#57534E]">{t.fees.receiptMethod}</dt>
+                <dd className="text-right font-medium text-[#1C1917]">
+                  {receipt.method}
+                </dd>
+              </div>
+              {typeof receipt.discountAmount === "number" &&
+                receipt.discountAmount > 0 && (
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="text-[#57534E]">{t.fees.receiptDiscount}</dt>
+                    <dd className="text-right font-medium text-[#065F46]">
+                      -{formatINR(receipt.discountAmount)}
+                    </dd>
+                  </div>
+                )}
+              {receipt.utrRef && (
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-[#57534E]">{t.fees.receiptUtr}</dt>
+                  <dd className="break-all text-right font-mono font-medium text-[#1C1917]">
+                    {receipt.utrRef}
+                  </dd>
+                </div>
+              )}
+              {receipt.note && (
+                <div className="border-t border-dashed border-[#D6CFC2] pt-2">
+                  <dt className="text-[11px] font-medium text-[#57534E]">
+                    {t.fees.receiptNote}
+                  </dt>
+                  <dd className="mt-0.5 text-[#1C1917]">{receipt.note}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          {/* Actions */}
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+            >
+              <IconPrinter className="h-4 w-4" />
+              {t.fees.receiptPrint}
+            </button>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                <IconWhatsApp className="h-4 w-4" />
+                {t.fees.receiptWhatsApp}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}

@@ -12,6 +12,8 @@ import {
   JoinRequest,
   JoinRequestStatus,
   LibrarySettings,
+  PaymentClaim,
+  PaymentClaimStatus,
   PaymentMethod,
   PaymentRecord,
   PublicLibraryInfo,
@@ -100,6 +102,9 @@ interface StudentRow {
   notes: string | null;
   status: string;
   portal_token?: string | null;
+  paid_towards_due?: number | null;
+  discount_amount?: number | null;
+  discount_reason?: string | null;
 }
 
 interface AttendanceDbRow {
@@ -126,6 +131,26 @@ interface PaymentRow {
   method: string;
   paid_on: string;
   month_label: string;
+  receipt_no?: string | null;
+  note?: string | null;
+  due_date_snapshot?: string | null;
+  discount_amount?: number | null;
+  is_partial?: boolean | null;
+  utr_ref?: string | null;
+}
+
+interface PaymentClaimRow {
+  id: string;
+  library_id: string;
+  student_id: string;
+  amount: number;
+  utr_ref: string | null;
+  note: string | null;
+  status: string;
+  reject_reason: string | null;
+  payment_id: string | null;
+  created_at: string;
+  decided_at: string | null;
 }
 
 interface WaitingRow {
@@ -225,6 +250,11 @@ function mapStudent(row: StudentRow): Student {
     gender: mapGender(row.gender),
     notes: row.notes ?? undefined,
     portalToken: row.portal_token ?? undefined,
+    paidTowardsDue:
+      typeof row.paid_towards_due === "number" ? row.paid_towards_due : 0,
+    discountAmount:
+      typeof row.discount_amount === "number" ? row.discount_amount : 0,
+    discountReason: row.discount_reason ?? undefined,
   };
 }
 
@@ -275,7 +305,60 @@ function mapPayment(row: PaymentRow): PaymentRecord {
     paidDate: row.paid_on,
     monthLabel: row.month_label,
     method: (row.method === "Cash" ? "Cash" : "UPI") as PaymentMethod,
+    receiptNo: row.receipt_no ?? undefined,
+    note: row.note ?? undefined,
+    dueDateSnapshot: row.due_date_snapshot ?? undefined,
+    discountAmount:
+      typeof row.discount_amount === "number" ? row.discount_amount : undefined,
+    isPartial: Boolean(row.is_partial),
+    utrRef: row.utr_ref ?? undefined,
   };
+}
+
+function mapPaymentClaim(
+  row: PaymentClaimRow,
+  studentMap: Map<string, Student>
+): PaymentClaim {
+  const st = studentMap.get(row.student_id);
+  const status: PaymentClaimStatus =
+    row.status === "approved" || row.status === "rejected"
+      ? row.status
+      : "pending";
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    studentName: st?.name ?? "Student",
+    shift: st?.shift,
+    amount: row.amount,
+    utrRef: row.utr_ref ?? undefined,
+    note: row.note ?? undefined,
+    status,
+    rejectReason: row.reject_reason ?? undefined,
+    paymentId: row.payment_id ?? undefined,
+    createdAt: row.created_at,
+    decidedAt: row.decided_at ?? undefined,
+  };
+}
+
+export async function loadPaymentClaims(
+  supabase: SupabaseClient,
+  libraryId: string,
+  students: Student[]
+): Promise<PaymentClaim[]> {
+  const { data, error } = await supabase
+    .from("payment_claims")
+    .select("*")
+    .eq("library_id", libraryId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) {
+    // Gracefully handle case where migration 0009 hasn't been applied yet
+    return [];
+  }
+  const map = new Map(students.map((s) => [s.id, s]));
+  return ((data ?? []) as PaymentClaimRow[]).map((r) =>
+    mapPaymentClaim(r, map)
+  );
 }
 
 function mapWaiting(row: WaitingRow): WaitingEntry {
@@ -468,6 +551,11 @@ export async function loadLibraryState(
     .filter((r) => r.status === "inactive")
     .map(mapStudent);
 
+  const paymentClaims = await loadPaymentClaims(supabase, libraryId, [
+    ...activeStudents,
+    ...leftStudents,
+  ]);
+
   return {
     libraryId,
     subscription,
@@ -476,6 +564,7 @@ export async function loadLibraryState(
       students: activeStudents,
       leftStudents,
       payments: ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment),
+      paymentClaims,
       waitingList: ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting),
       joinRequests,
       attendance,
@@ -749,18 +838,30 @@ export async function deleteStudent(
 }
 
 /**
- * Records a payment and updates the student's next due_date.
+ * Records a payment (full or partial) and updates the student's due date & balance counters.
  */
 export async function recordPayment(
   supabase: SupabaseClient,
   libraryId: string,
   studentId: string,
   newDueDate: string,
-  payment: PaymentRecord
+  payment: PaymentRecord,
+  cycleUpdate?: {
+    paidTowardsDue: number;
+    discountAmount: number;
+    discountReason?: string;
+  }
 ): Promise<PaymentRecord> {
+  const stuPayload: Record<string, unknown> = { due_date: newDueDate };
+  if (cycleUpdate) {
+    stuPayload.paid_towards_due = cycleUpdate.paidTowardsDue;
+    stuPayload.discount_amount = cycleUpdate.discountAmount;
+    stuPayload.discount_reason = cycleUpdate.discountReason?.trim() || null;
+  }
+
   const { error: stuErr } = await supabase
     .from("students")
-    .update({ due_date: newDueDate })
+    .update(stuPayload)
     .eq("library_id", libraryId)
     .eq("id", studentId);
 
@@ -781,12 +882,69 @@ export async function recordPayment(
       method: payment.method,
       paid_on: payment.paidDate,
       month_label: payment.monthLabel,
+      note: payment.note?.trim() || null,
+      due_date_snapshot: payment.dueDateSnapshot ?? null,
+      discount_amount: payment.discountAmount ?? 0,
+      is_partial: Boolean(payment.isPartial),
+      utr_ref: payment.utrRef?.trim() || null,
     })
     .select("*")
     .single();
 
   if (payErr) throw payErr;
   return mapPayment(data as PaymentRow);
+}
+
+/**
+ * Updates a student's discount/waiver for the current billing cycle.
+ */
+export async function updateStudentDiscount(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string,
+  update: {
+    dueDate: string;
+    paidTowardsDue: number;
+    discountAmount: number;
+    discountReason?: string;
+  }
+): Promise<void> {
+  const { error } = await supabase
+    .from("students")
+    .update({
+      due_date: update.dueDate,
+      paid_towards_due: update.paidTowardsDue,
+      discount_amount: update.discountAmount,
+      discount_reason: update.discountReason?.trim() || null,
+    })
+    .eq("library_id", libraryId)
+    .eq("id", studentId);
+
+  if (error) throw error;
+}
+
+/**
+ * Marks a student payment claim approved (linked to generated payment) or rejected.
+ */
+export async function updatePaymentClaimStatus(
+  supabase: SupabaseClient,
+  libraryId: string,
+  claimId: string,
+  status: "approved" | "rejected",
+  opts?: { paymentId?: string; rejectReason?: string }
+): Promise<void> {
+  const { error } = await supabase
+    .from("payment_claims")
+    .update({
+      status,
+      decided_at: new Date().toISOString(),
+      payment_id: opts?.paymentId ?? null,
+      reject_reason: opts?.rejectReason?.trim() || null,
+    })
+    .eq("library_id", libraryId)
+    .eq("id", claimId);
+
+  if (error) throw error;
 }
 
 /**

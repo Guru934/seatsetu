@@ -291,14 +291,28 @@ export const WHATSAPP_PLACEHOLDERS = [
 
 export function getUpiPayUrl(
   settings: LibrarySettings,
-  student: Pick<Student, "name" | "monthlyFee">
+  student: Pick<Student, "name" | "monthlyFee"> & {
+    paidTowardsDue?: number;
+    discountAmount?: number;
+  },
+  amountOverride?: number
 ): string | null {
   const upiId = settings.upiId.trim();
   if (!upiId) return null;
+  const computedDue = Math.max(
+    0,
+    Math.round(
+      amountOverride ??
+        student.monthlyFee -
+          (student.paidTowardsDue || 0) -
+          (student.discountAmount || 0)
+    )
+  );
+  if (computedDue <= 0) return null;
   const params = new URLSearchParams({
     pa: upiId,
     pn: settings.libraryName.trim() || "SeatSetu Library",
-    am: String(Math.round(student.monthlyFee)),
+    am: String(computedDue),
     cu: "INR",
     tn: `Library fee - ${student.name}`,
   });
@@ -317,7 +331,10 @@ export function renderWhatsAppMessage(
   ).trim() || DEFAULT_WHATSAPP_TEMPLATE;
 
   const upiId = settings.upiId.trim();
-  const amountText = formatINR(student.monthlyFee);
+  const paid = Math.max(0, Math.round(student.paidTowardsDue || 0));
+  const discount = Math.max(0, Math.round(student.discountAmount || 0));
+  const balance = Math.max(0, Math.round(student.monthlyFee - paid - discount));
+  const amountText = formatINR(balance > 0 ? balance : student.monthlyFee);
   const dueText = formatDateShort(student.feeDueDate);
 
   let message = template
@@ -327,7 +344,11 @@ export function renderWhatsAppMessage(
     .replaceAll("{upi}", upiId || "Owner se UPI ID lein")
     .replaceAll("{dueDate}", dueText);
 
-  const upiPayUrl = getUpiPayUrl(settings, student);
+  if (paid > 0 && balance > 0) {
+    message = `${message}\n(Paid: ${formatINR(paid)} / Fee: ${formatINR(student.monthlyFee)} · Balance: ${formatINR(balance)})`;
+  }
+
+  const upiPayUrl = getUpiPayUrl(settings, student, balance);
   if (upiId && upiPayUrl && !message.includes("upi://pay")) {
     message = `${message}\n\nPay via UPI: ${upiId}\n${upiPayUrl}`;
   }

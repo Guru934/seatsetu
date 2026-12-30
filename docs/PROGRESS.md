@@ -5,6 +5,31 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 12 complete: numbered receipts + part payments + payment claim verify (agy)
+- **1. Numbered Receipts (`0009_phase12_receipts_claims.sql`, `ReceiptModal.tsx`)**:
+  - Created `supabase/migrations/0009_phase12_receipts_claims.sql` (**NOT applied** — Muse to apply): adds `receipt_no`, `note`, `due_date_snapshot`, `discount_amount`, `is_partial`, and `utr_ref` to `public.payments`; backfills existing payments sequentially per library per year (`SS-2026-001`, ...); adds `trg_assign_payment_receipt_no` trigger with `pg_advisory_xact_lock` for collision-free sequential numbering and unique index `(library_id, receipt_no)`.
+  - Added reusable printable `src/components/ReceiptModal.tsx` showing library name/area, receipt number, student name, seat/shift, amount, method, period/due date, paid date, discount, UTR, note, Print button, and manual WhatsApp (`wa.me`) share link with `?receipt=<id>` portal link.
+  - Updated `FeesView.tsx` payment history to show `receiptNo`, part-payment badge, UTR/note, and one-tap **Receipt** button.
+  - Updated `StudentPortalPage.tsx` payment history so every receipt is clickable and printable (also auto-opens on `?receipt=<id>`).
+- **2. Part Payments & Discounts/Waivers (`src/lib/payments.ts`)**:
+  - Extended `public.students` in `0009` with `paid_towards_due`, `discount_amount`, and `discount_reason`.
+  - Pure logic in `src/lib/payments.ts`: `getStudentBalanceSummary`, `computePaymentCycleUpdate` (full payment advances due date by 1 month & resets counters; part payment keeps due date unchanged & increments `paidTowardsDue`), `generateNextReceiptNo` (demo mode), `buildReceiptWhatsAppUrl`, and `formatClaimTimeIST`.
+  - Updated `FeesView.tsx` with Full/Part editable amount + note in **Mark Paid** modal, **Discount / Waive** modal (amount + reason; auto-advances if balance reaches ₹0), balance display on due list, and `Part payment` filter chip.
+  - Updated `StudentsView.tsx` (desktop table & mobile cards), `DashboardView.tsx` (overdue amount uses remaining balance), `seat-utils.ts` (WhatsApp reminder & UPI link use remaining balance), and `StudentPortalPage.tsx` (balance breakdown + UPI prefilled with remaining balance).
+- **3. Payment Claim Verification**:
+  - Created `public.payment_claims` in `0009` with partial unique index `(library_id, student_id) where status = 'pending'` to prevent duplicate pending claims at DB level. **RLS is owner-only (NO anon policies)**.
+  - Added `POST /api/portal/[token]/claim` validating unique `portal_token`, rejecting duplicate pending claims (`409 duplicate_pending` returning existing claim), inserting pending claim (fees stay unpaid), and sending Web Push alert to owner (`url: /app?tab=fees`, **no student phone number**).
+  - Updated `GET /api/portal/[token]` to return balance summary, extended receipt fields, and student's own claims only.
+  - Updated `StudentPortalPage.tsx` with **"I have paid" / "Maine pay kar diya"** modal (amount prefilled, optional UTR/reference & note), pending verification card (replaces form to block duplicates), and rejected claim card with optional reason.
+  - Updated `FeesView.tsx` with **Pending Payment Claims** section (student, seat/shift, amount, UTR, note, IST time, Approve/Reject modals), `AlertsCard.tsx` (in-app pending claims alert), and Fees nav badge count in `DemoApp.tsx`.
+- **Demo seed**: backfilled `SS-2026-001`..`007`, added part-payment student `Rohit Ranjan` (`st-3`, paid ₹300 / balance ₹300 + partial receipt `SS-2026-008`), and 1 pending payment claim (`Priya Kumari`, `st-2`, ₹600, UTR `436512349876`, `"Paid via PhonePe"`).
+- **Dependencies**: none added. Existing live features intact. All new strings added in both EN & Hinglish i18n.
+- **Files touched**: `supabase/migrations/0009_phase12_receipts_claims.sql` (new), `src/lib/types.ts`, `src/lib/payments.ts` (new), `src/lib/seat-utils.ts`, `src/lib/db.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/i18n.ts`, `src/app/api/portal/[token]/route.ts`, `src/app/api/portal/[token]/claim/route.ts` (new), `src/components/ReceiptModal.tsx` (new), `src/components/demo/FeesView.tsx`, `src/components/demo/AlertsCard.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/components/portal/StudentPortalPage.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `rm -rf .next/types && npx next typegen && npx tsc --noEmit && npm run build` PASS (0 errors). New route: `/api/portal/[token]/claim`. No deploy, push, or migration apply performed.
+- **Next**: Muse applies `supabase/migrations/0009_phase12_receipts_claims.sql`, verifies receipts/part-payments/discounts/claims in demo & live, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 11.5 complete: static print-friendly attendance QR + portal-first flow (agy)
 - **Static Print-Friendly Entrance QR**:
   - Removed daily rotation completely (`src/app/api/attendance/daily-token/route.ts` deleted; `computeDailyAttendanceToken`/`verifyDailyAttendanceToken`/`getDemoDailyToken` removed).

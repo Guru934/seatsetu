@@ -21,6 +21,7 @@ import {
   formatDueBadge,
   formatINR,
 } from "@/lib/date";
+import { getStudentBalanceSummary } from "@/lib/payments";
 import {
   formatStudentSeatLabel,
   getShiftLabel,
@@ -269,7 +270,23 @@ export function StudentsView({
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#1C1917]">
-                          {formatINR(student.monthlyFee)}
+                          {(() => {
+                            const bal = getStudentBalanceSummary(student);
+                            return (
+                              <>
+                                <span>{formatINR(bal.monthlyFee)}</span>
+                                {bal.hasPartialOrDiscount && (
+                                  <span className="mt-0.5 block text-[11px] font-medium text-[#92400E]">
+                                    {t.fees.paidSoFar} {formatINR(bal.paidTowardsDue)}
+                                    {bal.discountAmount > 0
+                                      ? ` · -${formatINR(bal.discountAmount)}`
+                                      : ""}{" "}
+                                    · {t.fees.balanceDue} {formatINR(bal.balanceDue)}
+                                  </span>
+                                )}
+                              </>
+                            );
+                          })()}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span
@@ -431,6 +448,15 @@ export function StudentsView({
                       {formatINR(student.monthlyFee)}
                       {t.common.perMonth}
                     </span>
+                    {(() => {
+                      const bal = getStudentBalanceSummary(student);
+                      if (!bal.hasPartialOrDiscount) return null;
+                      return (
+                        <span className="rounded-md bg-[#FEF6E4] px-2 py-0.5 font-semibold text-[#92400E]">
+                          {t.fees.balanceDue}: {formatINR(bal.balanceDue)}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E2D9] pt-3">

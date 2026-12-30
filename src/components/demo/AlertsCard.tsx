@@ -8,6 +8,7 @@ import { SubscriptionSummary } from "@/lib/subscription";
 
 interface AlertsCardProps {
   pendingJoinCount: number;
+  pendingClaimsCount?: number;
   overdueCount: number;
   overdueAmount: number;
   dueSoonCount: number;
@@ -17,6 +18,7 @@ interface AlertsCardProps {
 
 export function AlertsCard({
   pendingJoinCount,
+  pendingClaimsCount = 0,
   overdueCount,
   overdueAmount,
   dueSoonCount,
@@ -30,7 +32,11 @@ export function AlertsCard({
     subscriptionSummary.daysRemaining <= 7;
 
   const hasAlerts =
-    pendingJoinCount > 0 || overdueCount > 0 || dueSoonCount > 0 || Boolean(showTrial);
+    pendingJoinCount > 0 ||
+    pendingClaimsCount > 0 ||
+    overdueCount > 0 ||
+    dueSoonCount > 0 ||
+    Boolean(showTrial);
 
   if (!hasAlerts) return null;
 
@@ -56,6 +62,19 @@ export function AlertsCard({
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {pendingClaimsCount > 0 && (
+          <button
+            type="button"
+            onClick={() => onNavigate("fees")}
+            className="flex items-center gap-3 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] px-3.5 py-2.5 text-left transition hover:border-[#E5C17B]"
+          >
+            <IconBell className="h-4.5 w-4.5 shrink-0 text-[#B45309]" />
+            <span className="min-w-0 flex-1 text-xs font-semibold text-[#78350F]">
+              {t.alertsCard.pendingClaims(pendingClaimsCount)}
+            </span>
+          </button>
+        )}
+
         {pendingJoinCount > 0 && (
           <button
             type="button"

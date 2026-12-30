@@ -1,0 +1,21 @@
+SeatSetu Phase 12 implement karo: numbered receipts + part payment + payment claim verify. Pehle AGENTS.md, docs/PROGRESS.md latest, docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live features (static QR attendance, portal, ek plan Rs499, PWA/push, Google login, UPI gpslabs@slc, EN/Hinglish) intact. Nayi strings dono language i18n se.
+
+GURU KA DESIGN: Student portal se UPI pay kare toh website ko khud pata nahi chalta, fake claim bhi ho sakta hai. Isliye: student claim kare, owner verify karke approve kare. Payment gateway abhi nahi.
+
+1. RECEIPTS:
+- Migration 0009: payments me receipt_no (library-wise sequential, jaise SS-2026-001 ya library prefix), payment method (cash/upi), note. Purane payments ko bhi number backfill.
+- Har paid payment par receipt bane: student naam, seat/shift, library, amount, period/due date, date, method, receipt number. Owner receipt dekh/print/WhatsApp par bhej sake (manual wa.me ready message + receipt link). Student portal par receipt history aur har receipt khule.
+- Fees page par payment history me receipt number dikhe.
+
+2. PART PAYMENT:
+- Student ki due amount se kam payment accept ho: paid amount, bacha hua balance saaf dikhe (student card, fees list, portal). Poora ho jaye toh due date aage badhe; part ho toh due date wahi rahe aur balance reminder me dikhe.
+- Discount/waive option owner ke liye (amount + reason), balance adjust ho.
+
+3. PAYMENT CLAIM VERIFY:
+- Student portal par UPI pay button ke baad "Maine pay kar diya" — amount (prefill due/balance), UTR/reference number (optional lekin manga jaye), note. Claim pending bane, fees paid NA ho.
+- Owner ko push notification + in-app alert + Fees page par pending claims list: student, amount, UTR, time. Owner apne UPI/bank app me check karke Approve (payment record + receipt auto, balance/due update, student portal par dikhe) ya Reject (reason optional, student portal par status dikhe).
+- Duplicate claim roko (same student pending claim ho toh naya na bane, purana dikhe). Anon sirf apne portal token se claim kar sake, dusre ka data na dikhe (RLS/server validation).
+- Demo: ek pending claim seed, part payment wala student seed.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry + ROADMAP update. Deploy/push/migration mat karo, Muse karega.
