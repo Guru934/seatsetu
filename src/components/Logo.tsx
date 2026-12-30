@@ -1,5 +1,37 @@
 import React from "react";
 
+interface SeatSetuMarkProps {
+  className?: string;
+}
+
+export function SeatSetuMark({ className = "h-9 w-9" }: SeatSetuMarkProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect width="48" height="48" rx="13" fill="#0F766E" />
+      <path
+        d="M10 31C10 21.5 16.3 15 24 15C31.7 15 38 21.5 38 31"
+        stroke="#FFFFFF"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M10 31H38"
+        stroke="#99F6E4"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <circle cx="19" cy="24.5" r="3" fill="#FAF7F2" />
+      <circle cx="29" cy="24.5" r="3" fill="#FDE68A" />
+    </svg>
+  );
+}
+
 interface LogoProps {
   compact?: boolean;
 }
@@ -7,23 +39,7 @@ interface LogoProps {
 export function Logo({ compact = false }: LogoProps) {
   return (
     <div className="inline-flex items-center gap-2.5">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white shadow-xs ring-1 ring-teal-900/15">
-        <svg
-          className="h-5 w-5"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4" />
-          <path d="M4 10h16a1 1 0 0 1 1 1v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a1 1 0 0 1 1-1Z" />
-          <path d="M6 17v3" />
-          <path d="M18 17v3" />
-        </svg>
-      </div>
+      <SeatSetuMark className="h-9 w-9 shrink-0 shadow-xs" />
       {!compact && (
         <div className="leading-tight">
           <div className="font-display text-[17px] font-semibold tracking-tight text-[#1C1917]">

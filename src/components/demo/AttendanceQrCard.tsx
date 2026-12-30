@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useLanguage } from "@/components/LanguageProvider";
+import { SeatSetuMark } from "@/components/Logo";
 import {
   IconCheck,
   IconCopy,
@@ -234,9 +235,12 @@ export function AttendanceQrCard({
           id="attendance-qr-poster"
           className="rounded-2xl border-2 border-[#E7E2D9] bg-[#FAF7F2] p-5 text-center sm:col-span-5 print:fixed print:inset-0 print:z-[9999] print:flex print:flex-col print:items-center print:justify-center print:rounded-none print:border-0 print:bg-white print:p-12"
         >
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-800">
-            SeatSetu · {t.attendance.posterBadge}
-          </p>
+          <div className="inline-flex items-center justify-center gap-1.5">
+            <SeatSetuMark className="h-4 w-4 shrink-0 print:h-6 print:w-6" />
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-teal-800 print:text-sm">
+              SeatSetu · {t.attendance.posterBadge}
+            </p>
+          </div>
           <h3 className="font-display mt-1 text-xl font-semibold text-[#1C1917] print:text-3xl">
             {settings.libraryName}
           </h3>

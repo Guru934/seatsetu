@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { GpsLabsLogo } from "@/components/GpsLabsLogo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
@@ -399,7 +400,11 @@ export function LandingView() {
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
           <div>
             <Logo />
-            <p className="mt-3 text-xs text-[#57534E]">
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E7E2D9] bg-[#FAF7F2] px-2.5 py-1 text-xs font-medium text-[#44403C]">
+              <GpsLabsLogo className="h-4 w-4 shrink-0" />
+              <span>by Gps Labs</span>
+            </div>
+            <p className="mt-2.5 text-xs text-[#57534E]">
               {t.landing.footerTagline}
             </p>
             <p className="mt-1 text-xs font-medium text-[#57534E]">

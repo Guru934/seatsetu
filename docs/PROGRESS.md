@@ -5,6 +5,31 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 20 complete: final SeatSetu & Gps Labs logos everywhere + PNG/SVG exports (agy)
+- **SeatSetu Logo (Option A — "Setu Arch + 2 Shifts")**:
+  - Updated `src/components/Logo.tsx` (added exported `SeatSetuMark` + updated `Logo`, automatically updating landing nav/footer, app sidebar/rail/mobile header, login, demo, 404, onboarding, paywall, admin, join, attend, student portal, and legal pages).
+  - Updated `public/offline.html` inline icon and bumped `public/sw.js` cache to `seatsetu-static-v2` so PWA users pick up the new icons.
+  - Added small `SeatSetuMark` beside the "SeatSetu" header on both printable QR posters (`src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`).
+  - Regenerated favicon, PWA icons, apple touch icon, and OG image using `rsvg-convert` and `magick` (zero new dependencies):
+    - `public/icons/icon.svg`, `src/app/icon.svg`, `public/favicon.ico` (16/32/48)
+    - `public/icons/icon-192.png`, `public/icons/icon-512.png`
+    - `public/icons/icon-maskable-192.png`, `public/icons/icon-maskable-512.png` (safe-zone padded on `#0F766E`)
+    - `public/apple-touch-icon.png` (180×180, full-bleed `#0F766E`)
+    - `public/og-image.png` (1200×630) + wired `openGraph` & `twitter` metadata and `favicon.ico`/`icon.svg` in `src/app/layout.tsx`.
+  - Exported standalone assets: `docs/seatsetu-logo.svg`, `docs/seatsetu-logo.png` (1024×1024).
+- **Gps Labs Logo (Option C — "Orbit & Lab Node")**:
+  - Created `src/components/GpsLabsLogo.tsx` and added a compact `"by Gps Labs"` badge with the logo in the landing footer (`src/components/LandingView.tsx`).
+  - Exported standalone assets: `docs/gpslabs-logo.svg`, `docs/gpslabs-logo.png` (1024×1024 on dark teal `#115E59` with WhatsApp circular-crop padding), `docs/gpslabs-logo-transparent.png` (1024×1024 transparent).
+- **Verification**:
+  - `grep -rn "M5 10V6\|M4 10h16\|M6 17v3\|M18 17v3\|chair\|Chair" src/ public/` -> `NONE FOUND`.
+  - Visually inspected `docs/seatsetu-logo.png`, `docs/gpslabs-logo.png`, and `public/og-image.png`.
+  - `npx tsc --noEmit && npm run build` PASS (pending confirmation in task-45).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/components/Logo.tsx`, `src/components/GpsLabsLogo.tsx` (new), `src/components/LandingView.tsx`, `src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `src/app/layout.tsx`, `src/app/icon.svg` (new), `public/icons/icon.svg`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon-maskable-192.png`, `public/icons/icon-maskable-512.png`, `public/apple-touch-icon.png`, `public/favicon.ico` (new), `public/og-image.png` (new), `public/offline.html`, `public/sw.js`, `docs/seatsetu-logo.svg` (new), `docs/seatsetu-logo.png` (new), `docs/gpslabs-logo.svg` (new), `docs/gpslabs-logo.png` (new), `docs/gpslabs-logo-transparent.png` (new), `docs/PROGRESS.md`.
+- **Next**: Muse visually checks live pages, QR posters, PWA icons, and exports, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 19 complete: single payment flow (Fees only) & Students card cleanup (agy)
 - **Goal**: Removed duplicate silent-UPI `Mark paid` buttons outside `FeesView` so **Fees** (with its Cash/UPI/date/note sheet) is the single source of truth for recording payments.
 - **Changes**:

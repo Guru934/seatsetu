@@ -1,0 +1,9 @@
+SeatSetu Phase 20: final logo lagao. Pehle AGENTS.md, docs/PROGRESS.md, docs/logo-concepts.html padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+GURU KA FAISLA:
+- SeatSetu logo: Option A "Setu Arch + 2 Shifts" final. Har jagah lagao: landing nav/footer, app sidebar/rail/mobile header, login, demo, 404, favicon, PWA icons (192/512/maskable), apple touch icon, OG/social preview image agar hai, QR poster par chhota logo agar jagah hai. Purana chair logo kahin na bache, grep karke confirm karo.
+- Gps Labs logo: Option C "Orbit & Lab Node" final (GPS ka matlab Guru's Production Studio Labs hai, asli GPS wala feel nahi chahiye). Website footer me "by Gps Labs" ke saath chhota ye logo. Aur is logo ki ek badi saaf PNG file banao docs/gpslabs-logo.png (1024x1024, dark teal background par logo, WhatsApp profile ke liye) aur ek transparent version docs/gpslabs-logo-transparent.png. SVG source bhi docs/gpslabs-logo.svg rakho.
+- SeatSetu logo ki bhi PNG/SVG export docs/seatsetu-logo.png + .svg rakho taaki Guru kahin bhi use kar sake.
+
+Rules: nayi dependency nahi (PNG ke liye jo tool pehle se hai wahi, nahi toh SVG se sharp/canvas jo available ho; nahi bane toh batao). Har button kaam kare, mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push mat karo, Muse karega.

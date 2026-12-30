@@ -1,5 +1,5 @@
 /* SeatSetu Service Worker — app shell/static cache + offline fallback + Web Push */
-const CACHE_NAME = "seatsetu-static-v1";
+const CACHE_NAME = "seatsetu-static-v2";
 const OFFLINE_URL = "/offline.html";
 
 const PRECACHE_URLS = [
