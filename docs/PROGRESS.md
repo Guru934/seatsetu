@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 15 complete: WhatsApp portal link fix + streak motivation + goal tracker + UI help (agy)
+- **1. WhatsApp Message Fix (No raw `upi://pay?...` links)**:
+  - Removed automatic raw `upi://pay?...` link appending from `renderWhatsAppMessage` (`src/lib/seat-utils.ts`) and added `stripRawUpiLinks` so even custom saved templates never send raw `upi://` URLs inside WhatsApp text.
+  - Now appends the student's clickable personal portal link (`"Fees pay karne ke liye apna page kholein (UPI button & receipt): <portal link>"` / EN equivalent) where the UPI pay button lives, plus plain-text `UPI ID: <upiId>`.
+  - Passed `lang` into all `getWhatsAppReminderUrl` callers (`FeesView.tsx`, `SeatDetailModal.tsx`, `DashboardView.tsx`, `StudentsView.tsx`, `WhatsAppTemplateCard.tsx`). Updated `WhatsAppTemplateCard` preview to show a sample portal link and updated EN/Hinglish helper copy in `src/lib/i18n.ts`.
+- **2. Student Portal Streak Motivation (`src/lib/goals.ts`, `StudentPortalPage.tsx`)**:
+  - Added personal milestone messages (with student's first name, EN & Hinglish) for **3, 7, 15, and 30+ day** streaks ("Keep it up", "Well done", "You achieved it") plus a gentle nudge when today's attendance isn't marked yet.
+- **3. Goal Tracker (`0012_phase15_student_goals.sql`, `GoalTrackerCard.tsx`, `PATCH /api/portal/[token]/goal`, `StudentFormModal.tsx`)**:
+  - Created `supabase/migrations/0012_phase15_student_goals.sql` (**NOT applied** — Muse to apply): adds `exam_name text`, `exam_date date`, and `daily_goal_minutes integer` (`30..960` check constraint) on `public.students`. No anon RLS policies added.
+  - Added `PATCH /api/portal/[token]/goal` strictly validating `portal_token` and allowlisting ONLY those 3 fields (students cannot modify any other data).
+  - Updated `GET /api/portal/[token]` to return `examName`, `examDate`, `dailyGoalMinutes`, and `attendedToday` with graceful fallback if `0012` isn't applied yet.
+  - Built `src/components/portal/GoalTrackerCard.tsx` showing exam countdown (`"Exam me X din baaki"` / EN), today's study goal progress bar (`3h/4h/6h/8h/10h` presets + custom hours), and inline edit mode (works in live & demo modes).
+  - Added optional **Exam name** and **Exam date** inputs in owner `StudentFormModal.tsx`. Seeded sample goals on `st-1` and `st-2` in `src/lib/seed.ts`.
+- **4. Student Card Portal WhatsApp Action (`StudentsView.tsx`)**:
+  - Replaced the Copy Portal Link icon button with a direct **Send Portal Link on WhatsApp** button on both desktop table rows and mobile cards.
+  - Moved **Copy portal link** and **Reset portal link** (plus fee reminder WA on mobile) into a compact overflow (`⋯`) menu with click-outside / Escape dismiss.
+- **5. Dismissible UI Help Hints (`HelpHint.tsx`)**:
+  - Added reusable `src/components/HelpHint.tsx` (persisted per key in `localStorage` so dismissed hints stay hidden).
+  - Added concise EN/Hinglish hints on **Seat Map** (half-booked meaning), **Attendance** (static QR check-in/out explanation), **Fees** (what Claim Verify is), and **More Menu** (`DemoApp.tsx`) plus clear one-line descriptions under every More menu item.
+- **Dependencies**: none added. Live features & EN/Hinglish intact.
+- **Files touched**: `supabase/migrations/0012_phase15_student_goals.sql` (new), `src/lib/goals.ts` (new), `src/app/api/portal/[token]/goal/route.ts` (new), `src/components/portal/GoalTrackerCard.tsx` (new), `src/components/HelpHint.tsx` (new), `src/lib/types.ts`, `src/lib/seat-utils.ts`, `src/lib/db.ts`, `src/lib/seed.ts`, `src/lib/i18n.ts`, `src/app/api/portal/[token]/route.ts`, `src/components/portal/StudentPortalPage.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/WhatsAppTemplateCard.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/SeatDetailModal.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/AttendanceView.tsx`, `src/components/demo/DemoApp.tsx`, `docs/PROGRESS.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). New route: `/api/portal/[token]/goal`. Verified via grep: zero raw `upi://` links inside WhatsApp message builders. No deploy, push, or migration apply performed.
+- **Next**: Muse applies `supabase/migrations/0012_phase15_student_goals.sql`, verifies WhatsApp portal link messages, streak motivation, goal tracker, student card portal WA button, and dismissible UI hints on phone (~380px), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 14 complete: fees card cleanup + cash/UPI sheet + landing visuals + expenses (agy)
 - **1. Fees Card Cleanup & Cash/UPI Payment Sheet (`FeesView.tsx`, `DemoApp.tsx`)**:
   - Removed owner-side **UPI pay** button from fees due cards (kept UPI pay link inside student portal and WhatsApp reminders).

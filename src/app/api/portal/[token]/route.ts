@@ -35,15 +35,35 @@ export async function GET(
   }
 
   // Strictly lookup single student by unique portal_token
-  const { data: student, error: stuErr } = await admin
+  let student: Record<string, unknown> | null = null;
+  const { data: fullStudent, error: stuErr } = await admin
     .from("students")
     .select(
-      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status, paid_towards_due, discount_amount, discount_reason"
+      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason"
     )
     .eq("portal_token", cleanToken)
     .maybeSingle();
 
-  if (stuErr || !student || student.status !== "active") {
+  if (stuErr && stuErr.message?.toLowerCase().includes("column")) {
+    // Graceful fallback if migration 0012 hasn't been applied yet
+    const { data: fallbackStudent, error: fbErr } = await admin
+      .from("students")
+      .select(
+        "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status, paid_towards_due, discount_amount, discount_reason"
+      )
+      .eq("portal_token", cleanToken)
+      .maybeSingle();
+    if (fbErr || !fallbackStudent) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    student = fallbackStudent as Record<string, unknown>;
+  } else if (stuErr || !fullStudent) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  } else {
+    student = fullStudent as Record<string, unknown>;
+  }
+
+  if (!student || student.status !== "active") {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
@@ -51,41 +71,41 @@ export async function GET(
     admin
       .from("libraries")
       .select("name, area, city, owner_phone, upi_id")
-      .eq("id", student.library_id)
+      .eq("id", String(student.library_id))
       .maybeSingle(),
     admin
       .from("blocks")
       .select("name, seat_prefix, seat_start, seat_count, seats_per_row, disabled_seats, layout")
-      .eq("id", student.block_id)
+      .eq("id", String(student.block_id))
       .maybeSingle(),
     admin
       .from("shifts")
       .select("name, start_time, end_time")
-      .eq("library_id", student.library_id)
-      .eq("id", student.shift_id)
+      .eq("library_id", String(student.library_id))
+      .eq("id", String(student.shift_id))
       .maybeSingle(),
     admin
       .from("payments")
       .select(
         "id, receipt_no, amount, paid_on, month_label, method, note, due_date_snapshot, discount_amount, is_partial, utr_ref, collected_by_name"
       )
-      .eq("library_id", student.library_id)
-      .eq("student_id", student.id)
+      .eq("library_id", String(student.library_id))
+      .eq("student_id", String(student.id))
       .order("paid_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(24),
     admin
       .from("payment_claims")
       .select("id, amount, utr_ref, note, status, reject_reason, payment_id, created_at, decided_at")
-      .eq("library_id", student.library_id)
-      .eq("student_id", student.id)
+      .eq("library_id", String(student.library_id))
+      .eq("student_id", String(student.id))
       .order("created_at", { ascending: false })
       .limit(10),
     admin
       .from("attendance")
       .select("id, student_id, attendance_date, check_in, check_out, source")
-      .eq("library_id", student.library_id)
-      .eq("student_id", student.id)
+      .eq("library_id", String(student.library_id))
+      .eq("student_id", String(student.id))
       .order("check_in", { ascending: false })
       .limit(120),
   ]);
@@ -94,15 +114,20 @@ export async function GET(
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  let seatLabel = String(student.seat_number);
+  const studentId = String(student.id);
+  const studentBlockId = String(student.block_id);
+  const studentSeatNumber = Number(student.seat_number);
+  const studentShiftId = String(student.shift_id);
+
+  let seatLabel = String(studentSeatNumber);
   if (blockRes.data) {
-    seatLabel = `${blockRes.data.seat_prefix ?? ""}${student.seat_number}`;
+    seatLabel = `${blockRes.data.seat_prefix ?? ""}${studentSeatNumber}`;
     const layout = Array.isArray(blockRes.data.layout)
       ? (blockRes.data.layout as SeatRow[])
       : undefined;
     const row = findRowForSeat(
       {
-        id: student.block_id,
+        id: studentBlockId,
         name: blockRes.data.name,
         seatPrefix: blockRes.data.seat_prefix ?? "",
         seatStart: blockRes.data.seat_start,
@@ -113,7 +138,7 @@ export async function GET(
           : [],
         layout,
       },
-      student.seat_number
+      studentSeatNumber
     );
     if (row) {
       seatLabel = `${seatLabel} · ${row.name}`;
@@ -131,13 +156,16 @@ export async function GET(
     source: r.source === "manual" || r.source === "kiosk" ? r.source : "qr",
   }));
 
-  const stats = computeStudentStudyStats(student.id, attendanceRecords);
+  const stats = computeStudentStudyStats(studentId, attendanceRecords);
 
   const balanceSummary = getStudentBalanceSummary({
     monthlyFee: Number(student.monthly_fee) || 0,
     paidTowardsDue: Number(student.paid_towards_due) || 0,
     discountAmount: Number(student.discount_amount) || 0,
-    discountReason: student.discount_reason ?? undefined,
+    discountReason:
+      typeof student.discount_reason === "string"
+        ? student.discount_reason
+        : undefined,
   });
 
   const payload: StudentPortalData = {
@@ -147,16 +175,28 @@ export async function GET(
     ownerPhone: libRes.data.owner_phone || "",
     upiId: libRes.data.upi_id || "",
     student: {
-      name: student.name,
+      name: String(student.name ?? ""),
       seatLabel,
-      shiftName: shiftRes.data?.name ?? student.shift_id,
+      shiftName: shiftRes.data?.name ?? studentShiftId,
       shiftTiming: shiftRes.data
         ? `${shiftRes.data.start_time}–${shiftRes.data.end_time}`
         : "",
-      examTarget: (student.exam_target || "Other") as ExamTarget,
+      examTarget: (String(student.exam_target || "Other")) as ExamTarget,
+      examName:
+        typeof student.exam_name === "string" && student.exam_name.trim()
+          ? student.exam_name.trim()
+          : undefined,
+      examDate:
+        typeof student.exam_date === "string" && student.exam_date.trim()
+          ? student.exam_date.trim()
+          : undefined,
+      dailyGoalMinutes:
+        typeof student.daily_goal_minutes === "number"
+          ? student.daily_goal_minutes
+          : undefined,
       monthlyFee: balanceSummary.monthlyFee,
-      feeDueDate: student.due_date,
-      joinDate: student.join_date,
+      feeDueDate: String(student.due_date ?? ""),
+      joinDate: String(student.join_date ?? ""),
       paidTowardsDue: balanceSummary.paidTowardsDue,
       discountAmount: balanceSummary.discountAmount,
       discountReason: balanceSummary.discountReason,
@@ -197,6 +237,7 @@ export async function GET(
       weekMinutes: stats.weekMinutes,
       monthMinutes: stats.monthMinutes,
       streakDays: stats.streakDays,
+      attendedToday: stats.attendedToday,
       isInsideNow: stats.isInsideNow,
       activeCheckIn: stats.activeSession?.checkIn ?? null,
     },

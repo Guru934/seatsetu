@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { HelpHint } from "@/components/HelpHint";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -1952,10 +1953,43 @@ export function DemoApp({
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
+          <HelpHint
+            hintKey="more_menu"
+            title={lang === "hinglish" ? "More menu me kya hai" : "What's in More"}
+            text={
+              lang === "hinglish"
+                ? "Attendance QR, Join Requests, Waiting List, Reports/Expenses, Settings aur Language toggle sab yahan milenge."
+                : "Attendance QR, Join Requests, Waiting List, Reports & Expenses, Settings, and Language toggle are all organized here."
+            }
+          />
           <div className="space-y-1.5">
             {moreSheetItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const itemDesc: Record<TabId, string> =
+                lang === "hinglish"
+                  ? {
+                      dashboard: "Overview & alerts",
+                      seats: "Hall layout & occupancy",
+                      students: "List, edit & portal link",
+                      attendance: "QR check-in, hours & streak",
+                      fees: "Due list, receipts & claims",
+                      requests: "QR form se aayi requests",
+                      waiting: "Queue for free seats",
+                      reports: "Collection, expenses & profit",
+                      settings: "Library, shifts, staff & QR",
+                    }
+                  : {
+                      dashboard: "Overview & alerts",
+                      seats: "Hall layout & occupancy",
+                      students: "List, edit & portal links",
+                      attendance: "QR check-in, hours & streaks",
+                      fees: "Due list, receipts & claims",
+                      requests: "Requests from QR join form",
+                      waiting: "Queue for free seats",
+                      reports: "Collection, expenses & profit",
+                      settings: "Library, shifts, staff & QR",
+                    };
               return (
                 <button
                   key={item.id}
@@ -1964,17 +1998,32 @@ export function DemoApp({
                     setTab(item.id);
                     setMoreOpen(false);
                   }}
-                  className={`flex min-h-[50px] w-full items-center justify-between rounded-xl border px-3.5 text-sm font-semibold transition ${
+                  className={`flex min-h-[56px] w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left transition ${
                     active
                       ? "border-[#CCE3DF] bg-[#EEF6F4] text-teal-900"
                       : "border-[#E7E2D9] bg-white text-[#1C1917] hover:bg-[#FAF7F2]"
                   }`}
                 >
-                  <span className="flex items-center gap-3">
-                    <Icon className="h-5 w-5" />
-                    <span>{item.label}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        active
+                          ? "bg-teal-700 text-white"
+                          : "bg-[#FAF7F2] text-teal-800"
+                      }`}
+                    >
+                      <Icon className="h-4.5 w-4.5" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold leading-tight">
+                        {item.label}
+                      </span>
+                      <span className="block truncate text-[11px] font-normal text-[#57534E]">
+                        {itemDesc[item.id]}
+                      </span>
+                    </span>
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex shrink-0 items-center gap-2">
                     {item.id === "requests" && pendingJoinCount > 0 && (
                       <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
                         {pendingJoinCount}

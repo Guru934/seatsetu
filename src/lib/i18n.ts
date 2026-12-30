@@ -748,7 +748,7 @@ const EN = {
     profileSavedToast: "Library details saved.",
     waTitle: "WhatsApp reminder template",
     waSub:
-      "All WhatsApp reminders on the Fees page use this template. When a UPI ID is set, a upi://pay link is appended automatically.",
+      "All WhatsApp reminders use this template. Your student's personal portal link (with UPI pay button) and plain UPI ID are included automatically — no raw upi:// links.",
     waResetDefault: "Reset default",
     waPlaceholders: "Placeholders (tap to insert)",
     waTemplateLabel: "Message template (English / Hinglish)",
@@ -1938,7 +1938,7 @@ const HINGLISH: TranslationDict = {
     profileSavedToast: "Library details save ho gayi.",
     waTitle: "WhatsApp reminder template",
     waSub:
-      "Fees page ke saare reminders isi message se banenge. UPI ID set ho toh upi://pay link apne aap jud jayega.",
+      "Fees page ke saare reminders isi message se banenge. Student ka personal portal link (jahan UPI pay button hai) aur plain UPI ID apne aap judega — koi raw upi:// link nahi.",
     waResetDefault: "Reset default",
     waPlaceholders: "Placeholders (tap karke jodein)",
     waTemplateLabel: "Message template (Hinglish / English)",

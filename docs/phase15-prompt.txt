@@ -1,18 +1,11 @@
-You are the implementer. Your supervisor is Muse. FIRST read AGENTS.md, docs/ROADMAP.md and docs/PROGRESS.md in this folder and follow them exactly, especially AGENTS.md section 1 (Scope of Changes) and the file-structure rules.
+SeatSetu Phase 15 implement karo: WhatsApp message fix + portal motivation/goal tracker + UI help. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. Live features intact, EN/Hinglish dono.
 
-PHASE 1.5 TASK — Configurable seats & library settings.
-Problem: Phase 1 hardcoded 40 seats. Every library is different. The owner must be able to change everything himself. Implement the seat-configuration design from docs/ROADMAP.md ("Seat configuration design"):
+GURU KA FEEDBACK (asli phone par test karke):
+1. WhatsApp fee reminder me raw "upi://pay?pa=..." link text ban kar ja raha hai — clickable nahi hota, dikhne me bhi kharab hai. Fix: reminder message me raw upi:// link BILKUL nahi. Uske badle student ke personal portal link do ("Fees pay karne ke liye apna page kholein: <portal link>") jahan UPI pay button hai, aur UPI ID plain text me rahe. Har jagah jahan WhatsApp message banta hai (fees reminder, student card, claim/receipt message) yehi rule.
+2. Student portal par streak motivational message: streak bane toh badhai wala message dikhe — 3 din, 7 din, 15 din, 30 din par alag message ("Keep it up", "Well done", "You achieved it" type, Hinglish/EN dono, student ke naam ke saath personal lage). Aaj attendance na lagi ho toh halka nudge.
+3. Goal tracker portal par: student apni exam date khud set kar sake (exam naam + date), portal par countdown dikhe "Exam me X din baaki", roz ke study hours ka chhota goal (jaise 6 ghante) set kar sake aur aaj ka progress bar dikhe. Owner student edit me bhi exam date daal sake. Migration zarurat ho toh 0012 (students me exam_date, exam_name, daily_goal_minutes; portal token se student sirf ye fields update kar sake, dusra data nahi).
+4. Student card par portal link copy wala icon hata kar seedha WhatsApp par portal link bhejne ka button karo (copy option chhote menu me reh sakta hai). Owner ko copy karke WhatsApp kholne ka jhanjhat nahi.
+5. UI help/discoverability: jo cheez samajh na aaye wahan chhota help hint — pehli baar ke liye chhote "?" info button ya ek-line hint text main screens par (seat map half-booked matlab, attendance QR kaise kaam karta hai, claim verify kya hai, More menu me kya-kya hai). More menu ke item saaf label + icon ke saath, dhundhne me mushkil na ho. Hint band karne par dobara na dikhe (localStorage).
 
-1. Data model (src/lib/types.ts): add LibrarySettings { libraryName, area, ownerPhone, upiId, blocks: Block[], shifts: ShiftConfig[] }, Block { id, name, seatPrefix, seatStart, seatCount, seatsPerRow, disabledSeats }, ShiftConfig { id, name, startTime, endTime, defaultFee }. Seat identity = blockId + seatNumber; display label = prefix + number. Migrate Student seat reference to this identity. Keep shift overlap rules working.
-2. Seed: default settings = 1 block "Hall A", prefix "", start 1, 40 seats, 8 per row; shifts Morning 6-12 ₹600, Evening 12-18... use realistic Patna timings/fees (Morning ₹600, Evening ₹600, Full Day ₹1000). Existing seed students must still map correctly.
-3. Settings screen in demo app (new tab "Settings"): edit library name/area/owner phone/UPI ID; add/edit/delete blocks (name, prefix, start, count, seats per row); disable/enable individual seats; edit shifts (name, timing, default fee). All persisted in localStorage with the rest of state. Bump storage key version and handle old saved state gracefully (reset to seed if shape mismatches).
-4. Seat Map: render block-wise sections with block name headings, grid columns = seatsPerRow, disabled seats shown greyed with a blocked style and not assignable. Dashboard totals computed from settings, never hardcoded.
-5. Safety: shrinking a block or deleting a block/shift that has students must warn and block the change (list affected students) — never silently orphan a student. Adding seats is always allowed.
-6. Student form: seat picker grouped by block, only free seats for chosen shift, fee prefilled from shift defaultFee (editable).
-7. Landing page: add one line/feature mentioning owner can configure seats/shifts as per his library. Small change only.
-
-RULES:
-- Work ONLY inside this folder. No git push, no deploy, no secrets, no new dependencies.
-- Small focused changes per AGENTS.md, but quality over diff size.
-- End: run `npx tsc --noEmit && npm run build`, fix all errors. Append dated entry to docs/PROGRESS.md (what changed, files touched, build result, next step) and update docs/PHASE-NOTES.md.
-- Final message: short summary + build result.
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push/migration mat karo, Muse karega.

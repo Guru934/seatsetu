@@ -22,7 +22,7 @@ export function WhatsAppTemplateCard({
   sampleStudent,
   onSaveTemplate,
 }: WhatsAppTemplateCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [template, setTemplate] = useState(
     settings.whatsappTemplate?.trim() || DEFAULT_WHATSAPP_TEMPLATE
   );
@@ -44,12 +44,14 @@ export function WhatsAppTemplateCard({
     joinDate: addDays(todayISO(), -30),
     feeDueDate: todayISO(),
     examTarget: "BPSC",
+    portalToken: "demo-token-st-1",
   };
 
   const previewText = renderWhatsAppMessage(
     previewStudent,
     settings,
-    template
+    template,
+    { lang }
   );
 
   function insertPlaceholder(placeholder: string) {

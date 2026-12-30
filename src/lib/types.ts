@@ -137,6 +137,9 @@ export interface Student {
   feeDueDate: string; // YYYY-MM-DD
   leftDate?: string; // YYYY-MM-DD (set when student leaves / becomes inactive)
   examTarget: ExamTarget;
+  examName?: string; // optional custom exam name (e.g. "BPSC 71st Prelims")
+  examDate?: string; // optional YYYY-MM-DD target exam date
+  dailyGoalMinutes?: number; // optional daily study goal in minutes (e.g. 360 = 6h)
   gender?: Gender; // optional
   notes?: string;
   portalToken?: string; // unique random token for /me/[token] student portal
@@ -292,6 +295,9 @@ export interface StudentPortalData {
     shiftName: string;
     shiftTiming: string;
     examTarget: ExamTarget;
+    examName?: string;
+    examDate?: string;
+    dailyGoalMinutes?: number;
     monthlyFee: number;
     feeDueDate: string;
     joinDate: string;
@@ -330,6 +336,7 @@ export interface StudentPortalData {
     weekMinutes: number;
     monthMinutes: number;
     streakDays: number;
+    attendedToday?: boolean;
     isInsideNow: boolean;
     activeCheckIn: string | null;
   };

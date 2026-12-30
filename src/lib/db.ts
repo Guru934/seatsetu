@@ -106,6 +106,9 @@ interface StudentRow {
   due_date: string;
   left_date?: string | null;
   exam_target: string;
+  exam_name?: string | null;
+  exam_date?: string | null;
+  daily_goal_minutes?: number | null;
   gender?: string | null;
   notes: string | null;
   status: string;
@@ -269,6 +272,12 @@ function mapStudent(row: StudentRow): Student {
     feeDueDate: resolveMonthlyDueDate(row.join_date, row.due_date),
     leftDate: row.left_date ?? undefined,
     examTarget: row.exam_target as ExamTarget,
+    examName: row.exam_name ?? undefined,
+    examDate: row.exam_date ?? undefined,
+    dailyGoalMinutes:
+      typeof row.daily_goal_minutes === "number"
+        ? row.daily_goal_minutes
+        : undefined,
     gender: mapGender(row.gender),
     notes: row.notes ?? undefined,
     portalToken: row.portal_token ?? undefined,
@@ -1053,6 +1062,12 @@ export async function upsertStudent(
     join_date: student.joinDate,
     due_date: student.feeDueDate,
     exam_target: student.examTarget,
+    exam_name: student.examName?.trim() || null,
+    exam_date: student.examDate?.trim() || null,
+    daily_goal_minutes:
+      typeof student.dailyGoalMinutes === "number"
+        ? student.dailyGoalMinutes
+        : null,
     gender: student.gender ?? null,
     notes: student.notes ?? null,
     status: "active",

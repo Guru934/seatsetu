@@ -121,6 +121,9 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -120),
       feeDueDate: addDays(today, 14),
       examTarget: "BPSC",
+      examName: "BPSC 71st Prelims",
+      examDate: addDays(today, 24),
+      dailyGoalMinutes: 360,
       gender: "male",
     }),
     seedStudent({
@@ -133,6 +136,9 @@ export function createSeedState(): AppState {
       joinDate: addDays(today, -95),
       feeDueDate: addDays(today, -3), // expired
       examTarget: "NEET",
+      examName: "NEET UG 2027",
+      examDate: addDays(today, 125),
+      dailyGoalMinutes: 480,
       gender: "female",
     }),
     seedStudent({

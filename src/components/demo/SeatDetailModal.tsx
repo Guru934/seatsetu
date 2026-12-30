@@ -125,7 +125,7 @@ export function SeatDetailModal({
             {t.seatMap.markPaidBtn}
           </button>
           <a
-            href={getWhatsAppReminderUrl(student, settings)}
+            href={getWhatsAppReminderUrl(student, settings, lang)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"

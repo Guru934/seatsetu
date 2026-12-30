@@ -489,7 +489,7 @@ export function DashboardView({
                   </div>
                   <div className="flex items-center gap-2">
                     <a
-                      href={getWhatsAppReminderUrl(student, settings)}
+                      href={getWhatsAppReminderUrl(student, settings, lang)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-[#065F46] transition hover:bg-[#EFFAF5]"
@@ -588,7 +588,7 @@ export function DashboardView({
                     {canFees && (
                       <div className="flex shrink-0 items-center gap-2">
                         <a
-                          href={getWhatsAppReminderUrl(student, settings)}
+                          href={getWhatsAppReminderUrl(student, settings, lang)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"

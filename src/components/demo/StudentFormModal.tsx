@@ -64,7 +64,8 @@ export function StudentFormModal({
   initialValues,
   onSave,
 }: StudentFormModalProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const isHi = lang === "hinglish";
   const defaultShiftId: Shift = settings.shifts[0]?.id ?? "morning";
 
   const [name, setName] = useState("");
@@ -75,6 +76,8 @@ export function StudentFormModal({
   const [joinDate, setJoinDate] = useState<string>(todayISO());
   const [feeDueDate, setFeeDueDate] = useState<string>(addMonths(todayISO(), 1));
   const [examTarget, setExamTarget] = useState<ExamTarget>("BPSC");
+  const [examName, setExamName] = useState("");
+  const [examDate, setExamDate] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +95,8 @@ export function StudentFormModal({
       setJoinDate(editingStudent.joinDate);
       setFeeDueDate(editingStudent.feeDueDate);
       setExamTarget(editingStudent.examTarget);
+      setExamName(editingStudent.examName ?? "");
+      setExamDate(editingStudent.examDate ?? "");
       setGender(editingStudent.gender ?? "");
       setNotes(editingStudent.notes ?? "");
       setLastSuggestedSeatId(null);
@@ -132,6 +137,8 @@ export function StudentFormModal({
       setJoinDate(today);
       setFeeDueDate(addMonths(today, 1));
       setExamTarget(initialValues?.examTarget ?? "BPSC");
+      setExamName("");
+      setExamDate("");
       setGender(defGender ?? "");
       setNotes(initialValues?.notes ?? "");
     }
@@ -282,6 +289,9 @@ export function StudentFormModal({
         joinDate,
         feeDueDate: resolveMonthlyDueDate(joinDate, feeDueDate),
         examTarget,
+        examName: examName.trim() || undefined,
+        examDate: examDate.trim() || undefined,
+        dailyGoalMinutes: editingStudent?.dailyGoalMinutes,
         gender: gender || undefined,
         notes: notes.trim() || undefined,
       },
@@ -533,6 +543,33 @@ export function StudentFormModal({
               type="date"
               value={feeDueDate}
               onChange={(e) => setFeeDueDate(e.target.value)}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {isHi ? "Exam naam (optional)" : "Exam name (optional)"}
+            </label>
+            <input
+              type="text"
+              maxLength={80}
+              value={examName}
+              onChange={(e) => setExamName(e.target.value)}
+              placeholder="e.g. BPSC 71st Prelims"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {isHi ? "Exam date (optional)" : "Exam date (optional)"}
+            </label>
+            <input
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
               className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>

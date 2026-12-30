@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { HelpHint } from "@/components/HelpHint";
 import { IconGrid, IconSparkle } from "@/components/Icons";
 import { formatINR } from "@/lib/date";
 import {
@@ -67,7 +68,7 @@ export function SeatMapView({
   onOpenSettings,
   onUpdateSettings,
 }: SeatMapViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { settings, students, waitingList } = state;
   const availableShifts = settings.shifts;
   const partialShifts = useMemo(
@@ -320,6 +321,17 @@ export function SeatMapView({
 
   return (
     <div className="space-y-4">
+      {/* First-time help hint for half-booked seats */}
+      <HelpHint
+        hintKey="seatmap_half_booked"
+        title={lang === "hinglish" ? "Half-booked ka matlab" : "What Half-booked means"}
+        text={
+          lang === "hinglish"
+            ? "Ek shift (jaise Morning) booked hai aur dusri shift (Evening) khali hai — is seat par dusre student ko bitha sakte hain."
+            : "One shift (e.g. Morning) is booked while the other shift (Evening) is still free — you can assign a second student to this seat."
+        }
+      />
+
       {/* Header + Shift Tabs + Density + Select Mode */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>

@@ -279,7 +279,7 @@ export function cleanPhoneForWhatsApp(phone: string): string {
 }
 
 export const DEFAULT_WHATSAPP_TEMPLATE =
-  "Namaste {name} ji, {library} se reminder hai. Aapki monthly fee {amount} date {dueDate} ko due hai. Kripya samay par payment kar dein taaki seat reserved rahe. UPI: {upi} — Dhanyawaad!";
+  "Namaste {name} ji, {library} se reminder hai. Aapki monthly fee {amount} date {dueDate} ko due hai. Kripya samay par payment kar dein taaki seat reserved rahe. UPI ID: {upi} — Dhanyawaad!";
 
 export const WHATSAPP_PLACEHOLDERS = [
   "{name}",
@@ -288,6 +288,14 @@ export const WHATSAPP_PLACEHOLDERS = [
   "{upi}",
   "{dueDate}",
 ] as const;
+
+function stripRawUpiLinks(text: string): string {
+  return text
+    .replace(/upi:\/\/pay\?[^\s]*/gi, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 export function getUpiPayUrl(
   settings: LibrarySettings,
@@ -322,7 +330,8 @@ export function getUpiPayUrl(
 export function renderWhatsAppMessage(
   student: Student,
   settings: LibrarySettings,
-  templateOverride?: string
+  templateOverride?: string,
+  opts?: { portalUrl?: string; lang?: "en" | "hinglish" }
 ): string {
   const template = (
     templateOverride ??
@@ -344,13 +353,33 @@ export function renderWhatsAppMessage(
     .replaceAll("{upi}", upiId || "Owner se UPI ID lein")
     .replaceAll("{dueDate}", dueText);
 
+  // Never send raw upi://pay links inside WhatsApp text (not clickable & looks broken).
+  message = stripRawUpiLinks(message);
+
   if (paid > 0 && balance > 0) {
     message = `${message}\n(Paid: ${formatINR(paid)} / Fee: ${formatINR(student.monthlyFee)} · Balance: ${formatINR(balance)})`;
   }
 
-  const upiPayUrl = getUpiPayUrl(settings, student, balance);
-  if (upiId && upiPayUrl && !message.includes("upi://pay")) {
-    message = `${message}\n\nPay via UPI: ${upiId}\n${upiPayUrl}`;
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://seatsetu.vercel.app";
+  const resolvedPortalUrl =
+    opts?.portalUrl ??
+    (student.portalToken
+      ? `${origin}/me/${encodeURIComponent(student.portalToken)}`
+      : undefined);
+
+  if (resolvedPortalUrl) {
+    const portalLine =
+      opts?.lang === "en"
+        ? `Open your personal page to pay fees (UPI button & receipt): ${resolvedPortalUrl}`
+        : `Fees pay karne ke liye apna page kholein (UPI button & receipt): ${resolvedPortalUrl}`;
+    if (!message.includes(resolvedPortalUrl)) {
+      message = `${message}\n\n${portalLine}`;
+    }
+  }
+
+  if (upiId && !message.includes(upiId)) {
+    message = `${message}\nUPI ID: ${upiId}`;
   }
 
   return message;
@@ -358,10 +387,11 @@ export function renderWhatsAppMessage(
 
 export function getWhatsAppReminderUrl(
   student: Student,
-  settings: LibrarySettings
+  settings: LibrarySettings,
+  lang?: "en" | "hinglish"
 ): string {
   const phone = cleanPhoneForWhatsApp(student.phone);
-  const message = renderWhatsAppMessage(student, settings);
+  const message = renderWhatsAppMessage(student, settings, undefined, { lang });
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 

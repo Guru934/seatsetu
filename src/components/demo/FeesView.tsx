@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { HelpHint } from "@/components/HelpHint";
 import { Modal } from "@/components/Modal";
 import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -295,6 +296,17 @@ export function FeesView({
         </div>
       </div>
 
+      {/* First-time help hint for claim verification */}
+      <HelpHint
+        hintKey="fees_claim_verify"
+        title={lang === "hinglish" ? "Claim Verify kya hai" : "What is Claim Verify"}
+        text={
+          lang === "hinglish"
+            ? "Jab student apna portal kholkar UPI pay karke 'Maine pay kar diya' bhejta hai, woh yahan verification ke liye aata hai. Bank/UPI check karke Approve karein — tabhi fee paid hogi aur receipt banegi."
+            : "When a student pays via UPI and taps 'I have paid' on their portal, it appears here for verification. Check your UPI/bank app and approve to mark it paid and issue a receipt."
+        }
+      />
+
       {/* Pending Payment Claims (Owner Verify) */}
       {pendingClaims.length > 0 && (
         <section className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:p-5">
@@ -532,7 +544,7 @@ export function FeesView({
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       <a
-                        href={getWhatsAppReminderUrl(student, settings)}
+                        href={getWhatsAppReminderUrl(student, settings, lang)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"

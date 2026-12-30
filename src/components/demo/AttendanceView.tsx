@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
+import { HelpHint } from "@/components/HelpHint";
 import {
   IconCheck,
   IconClock,
@@ -151,12 +152,15 @@ export function AttendanceView({
       </div>
 
       {/* Optional attendance info strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-2.5 text-xs text-[#134E4A]">
-        <div className="flex items-center gap-2 font-medium">
-          <IconSparkle className="h-4 w-4 shrink-0 text-teal-700" />
-          <span>{t.attendance.optionalBanner}</span>
-        </div>
-      </div>
+      <HelpHint
+        hintKey="attendance_qr"
+        title={lang === "hinglish" ? "QR Attendance kaise kaam karta hai" : "How QR Attendance works"}
+        text={
+          lang === "hinglish"
+            ? "Ek static QR poster print karke gate par lagayein. Students phone se scan karke check-in/out karte hain (bilkul optional). Study hours & streak unke portal par auto update hote hain."
+            : "Print one static QR poster for your entrance. Students scan to check in/out (optional). Study hours and streaks update automatically on their personal portal."
+        }
+      />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

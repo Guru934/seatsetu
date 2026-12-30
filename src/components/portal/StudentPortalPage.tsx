@@ -27,6 +27,8 @@ import {
   formatDueBadge,
   formatINR,
 } from "@/lib/date";
+import { GoalTrackerCard } from "@/components/portal/GoalTrackerCard";
+import { getStreakMotivation } from "@/lib/goals";
 import { formatClaimTimeIST, getStudentBalanceSummary } from "@/lib/payments";
 import {
   formatStudentSeatLabel,
@@ -118,6 +120,9 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             shiftName: getShiftLabel(state.settings, student.shift),
             shiftTiming: getShiftTimeRange(state.settings, student.shift),
             examTarget: student.examTarget,
+            examName: student.examName,
+            examDate: student.examDate,
+            dailyGoalMinutes: student.dailyGoalMinutes,
             monthlyFee: bal.monthlyFee,
             feeDueDate: student.feeDueDate,
             joinDate: student.joinDate,
@@ -155,6 +160,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             weekMinutes: stats.weekMinutes,
             monthMinutes: stats.monthMinutes,
             streakDays: stats.streakDays,
+            attendedToday: stats.attendedToday,
             isInsideNow: stats.isInsideNow,
             activeCheckIn: stats.activeSession?.checkIn ?? null,
           },
@@ -685,7 +691,81 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
               </p>
             </div>
           </div>
+
+          {(() => {
+            const attendedToday =
+              data.studyStats.attendedToday ?? data.studyStats.todayMinutes > 0;
+            const motivation = getStreakMotivation({
+              studentName: data.student.name,
+              streakDays: data.studyStats.streakDays,
+              attendedToday,
+              lang,
+            });
+            return (
+              <div
+                className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  motivation.tone === "milestone"
+                    ? "border-amber-200 bg-[#FEF6E4] text-[#78350F]"
+                    : motivation.tone === "progress"
+                    ? "border-emerald-200 bg-[#EFFAF5] text-[#065F46]"
+                    : "border-[#E7E2D9] bg-[#FAF7F2] text-[#44403C]"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <p className="font-bold">{motivation.title}</p>
+                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold">
+                    {motivation.badge}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-relaxed opacity-90">
+                  {motivation.message}
+                </p>
+              </div>
+            );
+          })()}
         </div>
+
+        {/* Exam Countdown & Daily Study Goal Tracker */}
+        <GoalTrackerCard
+          token={token}
+          isDemo={isDemoToken}
+          examTarget={data.student.examTarget}
+          examName={data.student.examName}
+          examDate={data.student.examDate}
+          dailyGoalMinutes={data.student.dailyGoalMinutes}
+          todayMinutes={data.studyStats.todayMinutes}
+          onUpdated={(next) => {
+            setData((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    student: {
+                      ...prev.student,
+                      examName: next.examName,
+                      examDate: next.examDate,
+                      dailyGoalMinutes: next.dailyGoalMinutes,
+                    },
+                  }
+                : prev
+            );
+          }}
+          onSaveDemo={(next) => {
+            const state = loadState();
+            saveState({
+              ...state,
+              students: state.students.map((s) =>
+                s.portalToken === token
+                  ? {
+                      ...s,
+                      examName: next.examName,
+                      examDate: next.examDate,
+                      dailyGoalMinutes: next.dailyGoalMinutes,
+                    }
+                  : s
+              ),
+            });
+          }}
+        />
 
         {/* Receipt / Payment History */}
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5">
