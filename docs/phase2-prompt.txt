@@ -1,0 +1,27 @@
+You are the implementer. Your supervisor is Muse. FIRST read AGENTS.md, docs/ROADMAP.md and docs/PROGRESS.md and follow them exactly.
+
+PHASE 2 TASK — Supabase backend + owner auth (code + SQL ready; owner will create the Supabase project and paste keys later).
+
+IMPORTANT CONSTRAINTS:
+- NO real Supabase keys exist yet. Build everything so it works in two modes:
+  (a) Demo mode (no env vars): current localStorage demo keeps working exactly as now.
+  (b) Supabase mode (NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY set): real auth + database.
+- Only dependency you may add: @supabase/supabase-js (and @supabase/ssr if truly needed; prefer just supabase-js).
+- Never commit real keys. Provide .env.local.example. Ensure .env*.local is gitignored.
+- Work only inside this folder. No git push, no deploy.
+
+DELIVERABLES:
+1. SQL migration file supabase/migrations/0001_init.sql — complete, runnable in Supabase SQL editor in one paste:
+   Tables: libraries (id, owner_id -> auth.users, name, area, owner_phone, upi_id, created_at),
+   blocks (id, library_id, name, seat_prefix, seat_start, seat_count, seats_per_row, disabled_seats int[]),
+   shifts (id text, library_id, name, start_time, end_time, default_fee),
+   students (id, library_id, block_id, seat_number, shift_id, name, phone, monthly_fee, join_date, due_date, exam_target, status),
+   payments (id, library_id, student_id, amount, method, paid_on),
+   waiting_list (id, library_id, name, phone, preferred_shift_id, exam_target, created_at).
+   Enable RLS on every table. Policies: owner can select/insert/update/delete only rows of libraries they own (via libraries.owner_id = auth.uid()). Add indexes on library_id foreign keys. Add a unique constraint preventing double-booking: same library+block+seat+shift active student (partial unique index where status='active'), noting full_day overlap is enforced in app logic.
+2. supabase/README.md — step-by-step for Guru (Hinglish-friendly, simple): create free Supabase project named seatsetu (separate from TableLeaf), run the SQL, copy Project URL + anon public key into .env.local, restart dev server. Warn: never share service_role key.
+3. Auth UI: /login page (email + password, sign up + sign in, Hinglish copy), session handling with supabase-js, logout button in demo shell when in Supabase mode, route guard: /app requires login in Supabase mode; /demo stays public demo always.
+4. Data layer: src/lib/supabase.ts client factory (null in demo mode), src/lib/db.ts with functions loadLibraryState / saveSettings / upsertStudent / deleteStudent / recordPayment / waiting list ops mapping DB rows <-> existing AppState types. Reuse existing types and seat-utils; do not rewrite views. The /app route renders the same DemoApp component wired to Supabase data when logged in, with onboarding: if owner has no library yet, show setup wizard (library name, area, phone, first block seats, shifts with defaults) that creates rows, then loads app.
+5. Keep demo mode untouched in behavior. Build must pass with NO env vars set.
+
+END: npx tsc --noEmit && npm run build pass; append dated entry to docs/PROGRESS.md; update docs/PHASE-NOTES.md; final message short summary + build result + exactly what Guru must do next (3-4 steps).

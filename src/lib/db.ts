@@ -1,0 +1,676 @@
+import { SupabaseClient } from "@supabase/supabase-js";
+import { resolveMonthlyDueDate, todayISO } from "./date";
+import { makeSeatId } from "./seat-utils";
+import {
+  AppState,
+  Block,
+  ExamTarget,
+  LibrarySettings,
+  PaymentMethod,
+  PaymentRecord,
+  Shift,
+  ShiftConfig,
+  Student,
+  SubscriptionInfo,
+  SubscriptionPlan,
+  WaitingEntry,
+} from "./types";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string): boolean {
+  return UUID_RE.test(value);
+}
+
+function makeUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  // Fallback UUID v4 format
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+// --- DB Row Types (snake_case from Postgres) ---
+
+interface LibraryRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  area: string;
+  city: string | null;
+  owner_name: string | null;
+  owner_phone: string;
+  upi_id: string;
+  whatsapp_template?: string | null;
+}
+
+interface BlockRow {
+  id: string;
+  library_id: string;
+  name: string;
+  seat_prefix: string;
+  seat_start: number;
+  seat_count: number;
+  seats_per_row: number;
+  disabled_seats: number[] | null;
+}
+
+interface ShiftRow {
+  id: string;
+  library_id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  default_fee: number;
+}
+
+interface StudentRow {
+  id: string;
+  library_id: string;
+  block_id: string;
+  seat_number: number;
+  shift_id: string;
+  name: string;
+  phone: string;
+  monthly_fee: number;
+  join_date: string;
+  due_date: string;
+  left_date?: string | null;
+  exam_target: string;
+  notes: string | null;
+  status: string;
+}
+
+interface PaymentRow {
+  id: string;
+  library_id: string;
+  student_id: string | null;
+  student_name: string;
+  block_id: string | null;
+  seat_number: number | null;
+  shift_id: string;
+  amount: number;
+  method: string;
+  paid_on: string;
+  month_label: string;
+}
+
+interface WaitingRow {
+  id: string;
+  library_id: string;
+  name: string;
+  phone: string;
+  preferred_shift_id: string;
+  exam_target: string;
+  requested_date: string;
+  budget_fee: number;
+  notes: string | null;
+}
+
+interface SubscriptionRow {
+  library_id: string;
+  plan: string;
+  trial_ends_at: string;
+  current_period_end: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+// --- Mappers ---
+
+function mapBlock(row: BlockRow): Block {
+  return {
+    id: row.id,
+    name: row.name,
+    seatPrefix: row.seat_prefix ?? "",
+    seatStart: row.seat_start,
+    seatCount: row.seat_count,
+    seatsPerRow: row.seats_per_row,
+    disabledSeats: Array.isArray(row.disabled_seats) ? row.disabled_seats : [],
+  };
+}
+
+function mapShift(row: ShiftRow): ShiftConfig {
+  return {
+    id: row.id as Shift,
+    name: row.name,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    defaultFee: row.default_fee,
+  };
+}
+
+function mapStudent(row: StudentRow): Student {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    blockId: row.block_id,
+    seatNumber: row.seat_number,
+    seatId: makeSeatId(row.block_id, row.seat_number),
+    shift: row.shift_id as Shift,
+    monthlyFee: row.monthly_fee,
+    joinDate: row.join_date,
+    feeDueDate: resolveMonthlyDueDate(row.join_date, row.due_date),
+    leftDate: row.left_date ?? undefined,
+    examTarget: row.exam_target as ExamTarget,
+    notes: row.notes ?? undefined,
+  };
+}
+
+function mapPayment(row: PaymentRow): PaymentRecord {
+  const blockId = row.block_id ?? "";
+  const seatNumber = row.seat_number ?? 0;
+  return {
+    id: row.id,
+    studentId: row.student_id ?? "",
+    studentName: row.student_name,
+    blockId,
+    seatNumber,
+    seatId: makeSeatId(blockId, seatNumber),
+    shift: row.shift_id as Shift,
+    amount: row.amount,
+    paidDate: row.paid_on,
+    monthLabel: row.month_label,
+    method: (row.method === "Cash" ? "Cash" : "UPI") as PaymentMethod,
+  };
+}
+
+function mapWaiting(row: WaitingRow): WaitingEntry {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    preferredShift: row.preferred_shift_id as Shift,
+    examTarget: row.exam_target as ExamTarget,
+    requestedDate: row.requested_date,
+    budgetFee: row.budget_fee,
+    notes: row.notes ?? undefined,
+  };
+}
+
+function mapSubscription(row: SubscriptionRow): SubscriptionInfo {
+  const plan: SubscriptionPlan =
+    row.plan === "basic" || row.plan === "pro" ? row.plan : "trial";
+  return {
+    libraryId: row.library_id,
+    plan,
+    trialEndsAt: row.trial_ends_at,
+    currentPeriodEnd: row.current_period_end,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function loadSubscription(
+  supabase: SupabaseClient,
+  libraryId: string
+): Promise<SubscriptionInfo | null> {
+  const { data, error } = await supabase
+    .from("subscriptions")
+    .select("*")
+    .eq("library_id", libraryId)
+    .maybeSingle();
+
+  if (error) {
+    // Gracefully handle case where migration 0003 hasn't been applied yet
+    return null;
+  }
+  if (!data) return null;
+  return mapSubscription(data as SubscriptionRow);
+}
+
+const SHIFT_ORDER: Record<string, number> = {
+  morning: 0,
+  evening: 1,
+  full_day: 2,
+};
+
+export interface LoadedLibrary {
+  libraryId: string;
+  state: AppState;
+  subscription: SubscriptionInfo | null;
+}
+
+/**
+ * Loads the logged-in owner's first library and all related rows.
+ * Returns null if the owner hasn't completed onboarding yet.
+ */
+export async function loadLibraryState(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<LoadedLibrary | null> {
+  const { data: libraries, error: libErr } = await supabase
+    .from("libraries")
+    .select("*")
+    .eq("owner_id", userId)
+    .order("created_at", { ascending: true })
+    .limit(1);
+
+  if (libErr) throw libErr;
+  if (!libraries || libraries.length === 0) return null;
+
+  const library = libraries[0] as LibraryRow;
+  const libraryId = library.id;
+
+  const [
+    blocksRes,
+    shiftsRes,
+    studentsRes,
+    paymentsRes,
+    waitingRes,
+    subscription,
+  ] = await Promise.all([
+    supabase
+      .from("blocks")
+      .select("*")
+      .eq("library_id", libraryId)
+      .order("created_at", { ascending: true }),
+    supabase.from("shifts").select("*").eq("library_id", libraryId),
+    supabase
+      .from("students")
+      .select("*")
+      .eq("library_id", libraryId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("payments")
+      .select("*")
+      .eq("library_id", libraryId)
+      .order("paid_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("waiting_list")
+      .select("*")
+      .eq("library_id", libraryId)
+      .order("created_at", { ascending: true }),
+    loadSubscription(supabase, libraryId),
+  ]);
+
+  if (blocksRes.error) throw blocksRes.error;
+  if (shiftsRes.error) throw shiftsRes.error;
+  if (studentsRes.error) throw studentsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
+  if (waitingRes.error) throw waitingRes.error;
+
+  const blocks = ((blocksRes.data ?? []) as BlockRow[]).map(mapBlock);
+  const shifts = ((shiftsRes.data ?? []) as ShiftRow[])
+    .map(mapShift)
+    .sort((a, b) => (SHIFT_ORDER[a.id] ?? 9) - (SHIFT_ORDER[b.id] ?? 9));
+
+  const settings: LibrarySettings = {
+    libraryName: library.name,
+    area: library.area,
+    city: library.city ?? "Patna",
+    ownerName: library.owner_name ?? undefined,
+    ownerPhone: library.owner_phone ?? "",
+    upiId: library.upi_id ?? "",
+    whatsappTemplate: library.whatsapp_template ?? undefined,
+    blocks,
+    shifts,
+  };
+
+  const allStudentRows = (studentsRes.data ?? []) as StudentRow[];
+  const activeStudents = allStudentRows
+    .filter((r) => r.status !== "inactive")
+    .map(mapStudent);
+  const leftStudents = allStudentRows
+    .filter((r) => r.status === "inactive")
+    .map(mapStudent);
+
+  return {
+    libraryId,
+    subscription,
+    state: {
+      settings,
+      students: activeStudents,
+      leftStudents,
+      payments: ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment),
+      waitingList: ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting),
+    },
+  };
+}
+
+export interface OnboardingInput {
+  libraryName: string;
+  area: string;
+  city?: string;
+  ownerName?: string;
+  ownerPhone: string;
+  upiId: string;
+  blockName: string;
+  seatPrefix: string;
+  seatStart: number;
+  seatCount: number;
+  seatsPerRow: number;
+  shifts: ShiftConfig[];
+}
+
+/**
+ * Creates the initial library, first block, and default shifts for a new owner.
+ */
+export async function createLibraryFromOnboarding(
+  supabase: SupabaseClient,
+  userId: string,
+  input: OnboardingInput
+): Promise<LoadedLibrary> {
+  const { data: libData, error: libErr } = await supabase
+    .from("libraries")
+    .insert({
+      owner_id: userId,
+      name: input.libraryName.trim(),
+      area: input.area.trim(),
+      city: input.city?.trim() || "Patna",
+      owner_name: input.ownerName?.trim() || null,
+      owner_phone: input.ownerPhone.trim(),
+      upi_id: input.upiId.trim(),
+    })
+    .select("*")
+    .single();
+
+  if (libErr) throw libErr;
+  const library = libData as LibraryRow;
+
+  const { data: blockData, error: blockErr } = await supabase
+    .from("blocks")
+    .insert({
+      library_id: library.id,
+      name: input.blockName.trim() || "Hall A",
+      seat_prefix: input.seatPrefix.trim(),
+      seat_start: input.seatStart,
+      seat_count: input.seatCount,
+      seats_per_row: input.seatsPerRow,
+      disabled_seats: [],
+    })
+    .select("*")
+    .single();
+
+  if (blockErr) throw blockErr;
+
+  const shiftRows = input.shifts.map((s) => ({
+    id: s.id,
+    library_id: library.id,
+    name: s.name.trim() || s.id,
+    start_time: s.startTime,
+    end_time: s.endTime,
+    default_fee: s.defaultFee,
+  }));
+
+  const { data: shiftsData, error: shiftErr } = await supabase
+    .from("shifts")
+    .insert(shiftRows)
+    .select("*");
+
+  if (shiftErr) throw shiftErr;
+
+  const block = mapBlock(blockData as BlockRow);
+  const shifts = ((shiftsData ?? []) as ShiftRow[])
+    .map(mapShift)
+    .sort((a, b) => (SHIFT_ORDER[a.id] ?? 9) - (SHIFT_ORDER[b.id] ?? 9));
+
+  const subscription = await loadSubscription(supabase, library.id);
+
+  return {
+    libraryId: library.id,
+    subscription,
+    state: {
+      settings: {
+        libraryName: library.name,
+        area: library.area,
+        city: library.city ?? "Patna",
+        ownerName: library.owner_name ?? undefined,
+        ownerPhone: library.owner_phone ?? "",
+        upiId: library.upi_id ?? "",
+        blocks: [block],
+        shifts,
+      },
+      students: [],
+      payments: [],
+      waitingList: [],
+    },
+  };
+}
+
+/**
+ * Persists updated LibrarySettings (profile + blocks + shifts).
+ * Ensures newly added blocks get valid Postgres UUIDs and returns the
+ * normalized LibrarySettings so local UI state stays in sync.
+ */
+export async function saveSettings(
+  supabase: SupabaseClient,
+  libraryId: string,
+  next: LibrarySettings,
+  prev: LibrarySettings
+): Promise<LibrarySettings> {
+  const { error: libErr } = await supabase
+    .from("libraries")
+    .update({
+      name: next.libraryName,
+      area: next.area,
+      city: next.city ?? "Patna",
+      owner_name: next.ownerName ?? null,
+      owner_phone: next.ownerPhone,
+      upi_id: next.upiId,
+      whatsapp_template: next.whatsappTemplate?.trim() || null,
+    })
+    .eq("id", libraryId);
+
+  if (libErr) throw libErr;
+
+  // Normalize block IDs to UUIDs
+  const normalizedBlocks: Block[] = next.blocks.map((b) =>
+    isUuid(b.id) ? b : { ...b, id: makeUuid() }
+  );
+
+  // Upsert current blocks
+  if (normalizedBlocks.length > 0) {
+    const blockRows = normalizedBlocks.map((b) => ({
+      id: b.id,
+      library_id: libraryId,
+      name: b.name,
+      seat_prefix: b.seatPrefix,
+      seat_start: b.seatStart,
+      seat_count: b.seatCount,
+      seats_per_row: b.seatsPerRow,
+      disabled_seats: b.disabledSeats,
+    }));
+    const { error: blockUpsertErr } = await supabase
+      .from("blocks")
+      .upsert(blockRows, { onConflict: "id" });
+    if (blockUpsertErr) throw blockUpsertErr;
+  }
+
+  // Delete removed blocks
+  const keptBlockIds = new Set(normalizedBlocks.map((b) => b.id));
+  const deletedBlockIds = prev.blocks
+    .filter((b) => isUuid(b.id) && !keptBlockIds.has(b.id))
+    .map((b) => b.id);
+  if (deletedBlockIds.length > 0) {
+    const { error: blockDelErr } = await supabase
+      .from("blocks")
+      .delete()
+      .eq("library_id", libraryId)
+      .in("id", deletedBlockIds);
+    if (blockDelErr) throw blockDelErr;
+  }
+
+  // Upsert current shifts
+  if (next.shifts.length > 0) {
+    const shiftRows = next.shifts.map((s) => ({
+      id: s.id,
+      library_id: libraryId,
+      name: s.name,
+      start_time: s.startTime,
+      end_time: s.endTime,
+      default_fee: s.defaultFee,
+    }));
+    const { error: shiftUpsertErr } = await supabase
+      .from("shifts")
+      .upsert(shiftRows, { onConflict: "library_id,id" });
+    if (shiftUpsertErr) throw shiftUpsertErr;
+  }
+
+  // Delete removed shifts
+  const keptShiftIds = new Set(next.shifts.map((s) => s.id));
+  const deletedShiftIds = prev.shifts
+    .filter((s) => !keptShiftIds.has(s.id))
+    .map((s) => s.id);
+  if (deletedShiftIds.length > 0) {
+    const { error: shiftDelErr } = await supabase
+      .from("shifts")
+      .delete()
+      .eq("library_id", libraryId)
+      .in("id", deletedShiftIds);
+    if (shiftDelErr) throw shiftDelErr;
+  }
+
+  return {
+    ...next,
+    blocks: normalizedBlocks,
+  };
+}
+
+/**
+ * Inserts or updates a student row. Uses a real UUID if the provided id isn't one.
+ */
+export async function upsertStudent(
+  supabase: SupabaseClient,
+  libraryId: string,
+  student: Student
+): Promise<Student> {
+  const id = isUuid(student.id) ? student.id : makeUuid();
+  const payload = {
+    id,
+    library_id: libraryId,
+    block_id: student.blockId,
+    seat_number: student.seatNumber,
+    shift_id: student.shift,
+    name: student.name,
+    phone: student.phone,
+    monthly_fee: student.monthlyFee,
+    join_date: student.joinDate,
+    due_date: student.feeDueDate,
+    exam_target: student.examTarget,
+    notes: student.notes ?? null,
+    status: "active",
+  };
+
+  const { data, error } = await supabase
+    .from("students")
+    .upsert(payload, { onConflict: "id" })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapStudent(data as StudentRow);
+}
+
+/**
+ * Marks a student inactive (frees the seat immediately via partial unique index)
+ * and records left_date for monthly report tracking ("chhode hue students").
+ * Past payments keep student_name safely.
+ */
+export async function deleteStudent(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("students")
+    .update({ status: "inactive", left_date: todayISO() })
+    .eq("library_id", libraryId)
+    .eq("id", studentId);
+
+  if (error) throw error;
+}
+
+/**
+ * Records a payment and updates the student's next due_date.
+ */
+export async function recordPayment(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string,
+  newDueDate: string,
+  payment: PaymentRecord
+): Promise<PaymentRecord> {
+  const { error: stuErr } = await supabase
+    .from("students")
+    .update({ due_date: newDueDate })
+    .eq("library_id", libraryId)
+    .eq("id", studentId);
+
+  if (stuErr) throw stuErr;
+
+  const paymentId = isUuid(payment.id) ? payment.id : makeUuid();
+  const { data, error: payErr } = await supabase
+    .from("payments")
+    .insert({
+      id: paymentId,
+      library_id: libraryId,
+      student_id: studentId,
+      student_name: payment.studentName,
+      block_id: isUuid(payment.blockId) ? payment.blockId : null,
+      seat_number: payment.seatNumber,
+      shift_id: payment.shift,
+      amount: payment.amount,
+      method: payment.method,
+      paid_on: payment.paidDate,
+      month_label: payment.monthLabel,
+    })
+    .select("*")
+    .single();
+
+  if (payErr) throw payErr;
+  return mapPayment(data as PaymentRow);
+}
+
+/**
+ * Adds a waiting list entry.
+ */
+export async function addWaitingEntry(
+  supabase: SupabaseClient,
+  libraryId: string,
+  entry: WaitingEntry
+): Promise<WaitingEntry> {
+  const id = isUuid(entry.id) ? entry.id : makeUuid();
+  const { data, error } = await supabase
+    .from("waiting_list")
+    .insert({
+      id,
+      library_id: libraryId,
+      name: entry.name,
+      phone: entry.phone,
+      preferred_shift_id: entry.preferredShift,
+      exam_target: entry.examTarget,
+      requested_date: entry.requestedDate,
+      budget_fee: entry.budgetFee,
+      notes: entry.notes ?? null,
+    })
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapWaiting(data as WaitingRow);
+}
+
+/**
+ * Removes a waiting list entry.
+ */
+export async function removeWaitingEntry(
+  supabase: SupabaseClient,
+  libraryId: string,
+  id: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("waiting_list")
+    .delete()
+    .eq("library_id", libraryId)
+    .eq("id", id);
+
+  if (error) throw error;
+}

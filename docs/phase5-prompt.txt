@@ -1,0 +1,24 @@
+SeatSetu Phase 5 implement karo: (A) direct plan lene ka button, (B) Guru ke liye Admin dashboard jahan sab libraries ka detail dikhe. Pehle AGENTS.md, docs/ROADMAP.md, docs/PROGRESS.md (Phase 4.5 entry), docs/ADMIN.md padho. Kaam sirf ~/Projects/seatsetu ke andar. Site live hai https://seatsetu.vercel.app, migrations 0001-0003 applied. Keys/secrets print mat karo. /demo mat todo.
+
+A. DIRECT PLAN BUTTON:
+- Trial banner (TrialBanner.tsx) me "Plan lein" button add karo, aur Settings me bhi Plan section: current plan/trial status + din bache + "Plan lein / Upgrade karein" button. Paid active plan par bhi renew/upgrade option dikhe.
+- Button par plan choose screen/modal khule (naya component, jaise src/components/app/PlanPicker.tsx, PaywallView ke pricing UI ko reuse/share karo duplication kam rakh ke): Basic 499/month, Pro 999/month, features short me. PAYMENT_UPI_ID (src/lib/billing.ts) bhara ho toh chosen plan ke amount ke saath upi://pay button; khaali ho toh "Payment ke liye Gps Labs se sampark karein" + note ki payment ke baad plan activate ho jayega aur trial ke bache din paid period me add ho jayenge. Fake UPI/contact mat likho.
+- Paywall (trial expire) par bhi yahi plan picker consistent rahe.
+
+B. ADMIN DASHBOARD (/admin):
+- Migration supabase/migrations/0004_admin.sql banao (apply mat karo, Muse apply karega):
+  - public.admin_users table (email text primary key, created_at), RLS enable, koi client policy nahi (sirf SQL editor/service role se manage ho). Seed: gurugovind6516@gmail.com (Guru ka email).
+  - public.is_admin() function: security definer, stable, auth.jwt() ke email ko admin_users me check kare. search_path safe rakho.
+  - Admin SELECT policies add karo (existing owner policies ke saath OR hongi): libraries, blocks, shifts, students, payments, waiting_list, subscriptions — sirf is_admin() ke liye.
+  - Admin UPDATE policy sirf subscriptions par is_admin() ke liye, taaki Guru dashboard se plan activate/extend kar sake. Owner ke liye subscriptions ab bhi select-only rahe.
+  - Policy naam saaf rakho (admin_select_*, admin_update_subscriptions), drop policy if exists ke saath idempotent banao.
+- /admin route (src/app/admin/page.tsx thin, component src/components/admin/AdminDashboard.tsx): login nahi hai toh /login bhejo; login hai lekin admin nahi (data query se pata chalega / is_admin RPC) toh saaf "Ye page sirf admin ke liye hai" + logout. Admin ho toh:
+  - Upar summary cards: kul libraries, trial par kitni, paid active kitni, expired kitni, is mahine students se collected kul (payments table se), kul students.
+  - Libraries table/list: library naam, area/city, owner naam + phone, signup date, plan + status (trial/active/expired), trial/period end date, din bache, students count, seats (blocks se total), is mahine collected + kul collected (payments se library-wise). Search/filter: naam/area se search, status filter chips (Sab/Trial/Paid/Expired).
+  - Har library par action buttons: "Basic activate (1 mahina)", "Pro activate (1 mahina)", "Trial +7 din". Activate logic: plan set karo, current_period_end = greatest(now, trial_ends_at, current_period_end) + 1 month (trial ke bache din add hon). Confirm dialog ke baad update, success/error message, list refresh. Ye sirf admin RLS se hoga.
+  - Mobile par bhi usable rakho (cards ya horizontal scroll table), Hinglish UI, existing design language follow karo.
+  - Data loading src/lib/admin.ts me rakho (queries + aggregation helpers), types src/lib/types.ts me. N+1 queries mat karo; libraries, subscriptions, students (library_id, status), payments (library_id, amount, paid_at/date jo column hai), blocks ek-ek query me laakar client par aggregate karo. Payments table ke asli column naam migration 0001 se check karke use karo.
+- docs/ADMIN.md update karo: /admin dashboard kaise kholein (pehle usi email se signup/login jo admin_users me hai), dashboard se activate kaise karein, naya admin email add karne ki SQL, purani SQL guide backup ke roop me rakho.
+
+Rules: nayi dependency nahi; chhote focused changes; types sirf types.ts; Hinglish UI; har button kaam kare.
+Khatam par: npx tsc --noEmit && npm run build pass. docs/PROGRESS.md dated entry + docs/ROADMAP.md update. Deploy/push/migration-apply mat karo, Muse karega.

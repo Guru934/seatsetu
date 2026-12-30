@@ -1,0 +1,422 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { Modal } from "@/components/Modal";
+import { addMonths, resolveMonthlyDueDate, todayISO } from "@/lib/date";
+import {
+  formatStudentSeatLabel,
+  getFreeSeatsByBlock,
+  getSeatDisplayLabel,
+  getShiftDefaultFee,
+  getShiftLabel,
+  getShiftTimeRange,
+  hasShiftConflict,
+  isSeatDisabled,
+  makeSeatId,
+  parseSeatId,
+} from "@/lib/seat-utils";
+import {
+  EXAM_TARGETS,
+  ExamTarget,
+  LibrarySettings,
+  Shift,
+  Student,
+} from "@/lib/types";
+
+interface StudentFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  settings: LibrarySettings;
+  students: Student[];
+  editingStudent?: Student | null;
+  initialValues?: {
+    name?: string;
+    phone?: string;
+    blockId?: string;
+    seatNumber?: number;
+    shift?: Shift;
+    monthlyFee?: number;
+    examTarget?: ExamTarget;
+    notes?: string;
+  } | null;
+  onSave: (studentData: Omit<Student, "id">, existingId?: string) => void;
+}
+
+export function StudentFormModal({
+  open,
+  onClose,
+  settings,
+  students,
+  editingStudent,
+  initialValues,
+  onSave,
+}: StudentFormModalProps) {
+  const defaultShiftId: Shift = settings.shifts[0]?.id ?? "morning";
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [shift, setShift] = useState<Shift>(defaultShiftId);
+  const [selectedSeatId, setSelectedSeatId] = useState<string>("");
+  const [monthlyFee, setMonthlyFee] = useState<string>("600");
+  const [joinDate, setJoinDate] = useState<string>(todayISO());
+  const [feeDueDate, setFeeDueDate] = useState<string>(addMonths(todayISO(), 1));
+  const [examTarget, setExamTarget] = useState<ExamTarget>("BPSC");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    if (editingStudent) {
+      setName(editingStudent.name);
+      setPhone(editingStudent.phone);
+      setShift(editingStudent.shift);
+      setSelectedSeatId(editingStudent.seatId);
+      setMonthlyFee(String(editingStudent.monthlyFee));
+      setJoinDate(editingStudent.joinDate);
+      setFeeDueDate(editingStudent.feeDueDate);
+      setExamTarget(editingStudent.examTarget);
+      setNotes(editingStudent.notes ?? "");
+    } else {
+      const candidateShift = initialValues?.shift;
+      const defShift =
+        candidateShift && settings.shifts.some((s) => s.id === candidateShift)
+          ? candidateShift
+          : settings.shifts[0]?.id ?? "morning";
+
+      const grouped = getFreeSeatsByBlock(settings, students, defShift);
+      const firstFree = grouped.flatMap((g) => g.seats)[0];
+      const defSeatId =
+        initialValues?.blockId && initialValues?.seatNumber !== undefined
+          ? makeSeatId(initialValues.blockId, initialValues.seatNumber)
+          : firstFree?.seatId ?? "";
+      const defFee =
+        initialValues?.monthlyFee ?? getShiftDefaultFee(settings, defShift);
+      const today = todayISO();
+
+      setName(initialValues?.name ?? "");
+      setPhone(initialValues?.phone ?? "");
+      setShift(defShift);
+      setSelectedSeatId(defSeatId);
+      setMonthlyFee(String(defFee));
+      setJoinDate(today);
+      setFeeDueDate(addMonths(today, 1));
+      setExamTarget(initialValues?.examTarget ?? "BPSC");
+      setNotes(initialValues?.notes ?? "");
+    }
+  }, [open, editingStudent, initialValues, students, settings]);
+
+  const freeByBlock = useMemo(
+    () =>
+      getFreeSeatsByBlock(settings, students, shift, editingStudent?.id),
+    [settings, students, shift, editingStudent?.id]
+  );
+
+  const totalFreeForShift = useMemo(
+    () => freeByBlock.reduce((sum, g) => sum + g.seats.length, 0),
+    [freeByBlock]
+  );
+
+  const parsedSeat = parseSeatId(selectedSeatId);
+  const selectedBlock = parsedSeat
+    ? settings.blocks.find((b) => b.id === parsedSeat.blockId) ?? null
+    : null;
+  const seatIsDisabled =
+    selectedBlock && parsedSeat
+      ? isSeatDisabled(selectedBlock, parsedSeat.seatNumber)
+      : false;
+  const conflict =
+    parsedSeat && !seatIsDisabled
+      ? hasShiftConflict(
+          students,
+          parsedSeat.blockId,
+          parsedSeat.seatNumber,
+          shift,
+          editingStudent?.id
+        )
+      : undefined;
+
+  function handleShiftChange(newShift: Shift) {
+    setShift(newShift);
+    if (!editingStudent && !initialValues?.monthlyFee) {
+      setMonthlyFee(String(getShiftDefaultFee(settings, newShift)));
+    }
+    const nextGrouped = getFreeSeatsByBlock(
+      settings,
+      students,
+      newShift,
+      editingStudent?.id
+    );
+    const allFreeIds = nextGrouped.flatMap((g) => g.seats.map((s) => s.seatId));
+    if (!allFreeIds.includes(selectedSeatId)) {
+      setSelectedSeatId(allFreeIds[0] ?? "");
+    }
+  }
+
+  function handleJoinDateChange(val: string) {
+    setJoinDate(val);
+    if (!editingStudent && val) {
+      setFeeDueDate(addMonths(val, 1));
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmedName = name.trim();
+    const cleanPhone = phone.replace(/\D/g, "");
+    const fee = Number(monthlyFee);
+
+    if (!trimmedName) {
+      setError("Student ka naam daalna zaroori hai.");
+      return;
+    }
+    if (cleanPhone.length < 10) {
+      setError("Valid 10-digit mobile number daalein.");
+      return;
+    }
+    if (!parsedSeat || !selectedBlock) {
+      setError("Is shift ke liye koi free seat select karein.");
+      return;
+    }
+    if (seatIsDisabled) {
+      setError("Ye seat blocked/disabled hai. Doosri seat chunein.");
+      return;
+    }
+    if (conflict) {
+      setError(
+        `Seat ${getSeatDisplayLabel(selectedBlock, parsedSeat.seatNumber)} is shift me already ${conflict.name} (${getShiftLabel(settings, conflict.shift)}) ko assigned hai.`
+      );
+      return;
+    }
+    if (!Number.isFinite(fee) || fee <= 0) {
+      setError("Monthly fee valid amount hona chahiye.");
+      return;
+    }
+
+    onSave(
+      {
+        name: trimmedName,
+        phone: cleanPhone.slice(-10),
+        blockId: parsedSeat.blockId,
+        seatNumber: parsedSeat.seatNumber,
+        seatId: makeSeatId(parsedSeat.blockId, parsedSeat.seatNumber),
+        shift,
+        monthlyFee: Math.round(fee),
+        joinDate,
+        feeDueDate: resolveMonthlyDueDate(joinDate, feeDueDate),
+        examTarget,
+        notes: notes.trim() || undefined,
+      },
+      editingStudent?.id
+    );
+    onClose();
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editingStudent ? "Student Edit Karein" : "Naya Student Add Karein"}
+      subtitle={
+        editingStudent
+          ? `Seat ${formatStudentSeatLabel(settings, editingStudent.blockId, editingStudent.seatNumber)} • ${getShiftLabel(settings, editingStudent.shift)}`
+          : "Block, free seat, shift aur monthly fee details bharein"
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Full Name *
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Aman Kumar"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              WhatsApp Phone *
+            </label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="10-digit number"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Shift *
+            </label>
+            <select
+              value={shift}
+              onChange={(e) => handleShiftChange(e.target.value as Shift)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            >
+              {settings.shifts.map((sh) => (
+                <option key={sh.id} value={sh.id}>
+                  {sh.name} ({getShiftTimeRange(settings, sh.id)})
+                </option>
+              ))}
+              {editingStudent &&
+                !settings.shifts.some((s) => s.id === editingStudent.shift) && (
+                  <option value={editingStudent.shift}>
+                    {getShiftLabel(settings, editingStudent.shift)}
+                  </option>
+                )}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Free Seat ({getShiftLabel(settings, shift)}) *
+            </label>
+            <select
+              value={selectedSeatId}
+              onChange={(e) => setSelectedSeatId(e.target.value)}
+              disabled={totalFreeForShift === 0}
+              className={`w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none transition focus:ring-2 ${
+                conflict || seatIsDisabled
+                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
+                  : "border-slate-300 focus:border-teal-600 focus:ring-teal-100"
+              }`}
+            >
+              {totalFreeForShift === 0 ? (
+                <option value="">Is shift me koi free seat nahi hai</option>
+              ) : (
+                freeByBlock.map(({ block, seats }) =>
+                  seats.length === 0 ? null : (
+                    <optgroup
+                      key={block.id}
+                      label={`${block.name} (${seats.length} free)`}
+                    >
+                      {seats.map((seat) => (
+                        <option key={seat.seatId} value={seat.seatId}>
+                          Seat {seat.displayLabel}
+                          {editingStudent?.seatId === seat.seatId
+                            ? " (Current)"
+                            : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                )
+              )}
+            </select>
+            {conflict ? (
+              <p className="mt-1 text-xs text-rose-600">
+                Conflict: {conflict.name} ({getShiftLabel(settings, conflict.shift)}) already yahan hain.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-slate-500">
+                {totalFreeForShift} free seats available across{" "}
+                {settings.blocks.length}{" "}
+                {settings.blocks.length === 1 ? "block" : "blocks"}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Monthly Fee (₹) *
+            </label>
+            <input
+              type="number"
+              min={100}
+              step={50}
+              value={monthlyFee}
+              onChange={(e) => setMonthlyFee(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Exam Target *
+            </label>
+            <select
+              value={examTarget}
+              onChange={(e) => setExamTarget(e.target.value as ExamTarget)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            >
+              {EXAM_TARGETS.map((ex) => (
+                <option key={ex} value={ex}>
+                  {ex}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Join Date *
+            </label>
+            <input
+              type="date"
+              value={joinDate}
+              onChange={(e) => handleJoinDateChange(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Next Fee Due Date *
+            </label>
+            <input
+              type="date"
+              value={feeDueDate}
+              onChange={(e) => setFeeDueDate(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-700">
+            Notes (Optional)
+          </label>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Corner seat, Morning batch friend"
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+          />
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={Boolean(conflict) || seatIsDisabled || !parsedSeat}
+            className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {editingStudent ? "Save Changes" : "Assign Seat & Save"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

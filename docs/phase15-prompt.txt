@@ -1,0 +1,18 @@
+You are the implementer. Your supervisor is Muse. FIRST read AGENTS.md, docs/ROADMAP.md and docs/PROGRESS.md in this folder and follow them exactly, especially AGENTS.md section 1 (Scope of Changes) and the file-structure rules.
+
+PHASE 1.5 TASK — Configurable seats & library settings.
+Problem: Phase 1 hardcoded 40 seats. Every library is different. The owner must be able to change everything himself. Implement the seat-configuration design from docs/ROADMAP.md ("Seat configuration design"):
+
+1. Data model (src/lib/types.ts): add LibrarySettings { libraryName, area, ownerPhone, upiId, blocks: Block[], shifts: ShiftConfig[] }, Block { id, name, seatPrefix, seatStart, seatCount, seatsPerRow, disabledSeats }, ShiftConfig { id, name, startTime, endTime, defaultFee }. Seat identity = blockId + seatNumber; display label = prefix + number. Migrate Student seat reference to this identity. Keep shift overlap rules working.
+2. Seed: default settings = 1 block "Hall A", prefix "", start 1, 40 seats, 8 per row; shifts Morning 6-12 ₹600, Evening 12-18... use realistic Patna timings/fees (Morning ₹600, Evening ₹600, Full Day ₹1000). Existing seed students must still map correctly.
+3. Settings screen in demo app (new tab "Settings"): edit library name/area/owner phone/UPI ID; add/edit/delete blocks (name, prefix, start, count, seats per row); disable/enable individual seats; edit shifts (name, timing, default fee). All persisted in localStorage with the rest of state. Bump storage key version and handle old saved state gracefully (reset to seed if shape mismatches).
+4. Seat Map: render block-wise sections with block name headings, grid columns = seatsPerRow, disabled seats shown greyed with a blocked style and not assignable. Dashboard totals computed from settings, never hardcoded.
+5. Safety: shrinking a block or deleting a block/shift that has students must warn and block the change (list affected students) — never silently orphan a student. Adding seats is always allowed.
+6. Student form: seat picker grouped by block, only free seats for chosen shift, fee prefilled from shift defaultFee (editable).
+7. Landing page: add one line/feature mentioning owner can configure seats/shifts as per his library. Small change only.
+
+RULES:
+- Work ONLY inside this folder. No git push, no deploy, no secrets, no new dependencies.
+- Small focused changes per AGENTS.md, but quality over diff size.
+- End: run `npx tsc --noEmit && npm run build`, fix all errors. Append dated entry to docs/PROGRESS.md (what changed, files touched, build result, next step) and update docs/PHASE-NOTES.md.
+- Final message: short summary + build result.

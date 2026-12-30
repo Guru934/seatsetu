@@ -1,0 +1,164 @@
+export type Shift = "morning" | "evening" | "full_day";
+
+export type ExamTarget =
+  | "BPSC"
+  | "UPSC"
+  | "SSC"
+  | "Banking"
+  | "NEET"
+  | "JEE"
+  | "Other";
+
+export type SeatStatus = "free" | "occupied" | "expiring" | "expired" | "disabled";
+
+export type PaymentMethod = "UPI" | "Cash";
+
+export interface Block {
+  id: string;
+  name: string;
+  seatPrefix: string;
+  seatStart: number;
+  seatCount: number;
+  seatsPerRow: number;
+  disabledSeats: number[];
+}
+
+export interface ShiftConfig {
+  id: Shift;
+  name: string;
+  startTime: string; // HH:MM (24h)
+  endTime: string; // HH:MM (24h)
+  defaultFee: number;
+}
+
+export interface LibrarySettings {
+  libraryName: string;
+  area: string;
+  city?: string;
+  ownerName?: string;
+  ownerPhone: string;
+  upiId: string;
+  whatsappTemplate?: string;
+  blocks: Block[];
+  shifts: ShiftConfig[];
+}
+
+export interface SeatRef {
+  blockId: string;
+  seatNumber: number;
+  seatId: string; // composite identity: `${blockId}:${seatNumber}`
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  phone: string;
+  blockId: string;
+  seatNumber: number;
+  seatId: string;
+  shift: Shift;
+  monthlyFee: number;
+  joinDate: string; // YYYY-MM-DD
+  feeDueDate: string; // YYYY-MM-DD
+  leftDate?: string; // YYYY-MM-DD (set when student leaves / becomes inactive)
+  examTarget: ExamTarget;
+  notes?: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  studentId: string;
+  studentName: string;
+  blockId: string;
+  seatNumber: number;
+  seatId: string;
+  shift: Shift;
+  amount: number;
+  paidDate: string; // YYYY-MM-DD
+  monthLabel: string; // e.g. "Dec 2026"
+  method: PaymentMethod;
+}
+
+export interface WaitingEntry {
+  id: string;
+  name: string;
+  phone: string;
+  preferredShift: Shift;
+  examTarget: ExamTarget;
+  requestedDate: string; // YYYY-MM-DD
+  budgetFee: number;
+  notes?: string;
+}
+
+export interface AppState {
+  settings: LibrarySettings;
+  students: Student[];
+  leftStudents?: Student[];
+  payments: PaymentRecord[];
+  waitingList: WaitingEntry[];
+}
+
+export type SubscriptionPlan = "trial" | "basic" | "pro";
+
+export type SubscriptionStatus = "trial" | "active" | "expired";
+
+export interface SubscriptionInfo {
+  libraryId: string;
+  plan: SubscriptionPlan;
+  trialEndsAt: string; // ISO timestamptz
+  currentPeriodEnd: string | null; // ISO timestamptz | null
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminLibraryRow {
+  id: string;
+  name: string;
+  area: string;
+  city: string;
+  ownerName: string;
+  ownerPhone: string;
+  createdAt: string;
+  plan: SubscriptionPlan;
+  status: SubscriptionStatus;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  daysRemaining: number;
+  formattedExpiry: string | null;
+  activeStudentsCount: number;
+  totalSeats: number;
+  collectedThisMonth: number;
+  collectedTotal: number;
+}
+
+export interface AdminDashboardSummary {
+  totalLibraries: number;
+  trialCount: number;
+  activeCount: number;
+  expiredCount: number;
+  collectedThisMonth: number;
+  totalActiveStudents: number;
+}
+
+export interface AdminDashboardData {
+  summary: AdminDashboardSummary;
+  libraries: AdminLibraryRow[];
+}
+
+export const SHIFT_LABELS: Record<Shift, string> = {
+  morning: "Morning",
+  evening: "Evening",
+  full_day: "Full Day",
+};
+
+export const ALL_SHIFT_IDS: Shift[] = ["morning", "evening", "full_day"];
+
+export const EXAM_TARGETS: ExamTarget[] = [
+  "BPSC",
+  "UPSC",
+  "SSC",
+  "Banking",
+  "NEET",
+  "JEE",
+  "Other",
+];

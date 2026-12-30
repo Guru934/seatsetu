@@ -1,0 +1,12 @@
+SeatSetu Phase 3 implement karo. Pehle AGENTS.md, docs/BRIEF.md, docs/ROADMAP.md, docs/PROGRESS.md padho aur unke rules follow karo. Kaam sirf ~/Projects/seatsetu ke andar.
+
+Context: Supabase project live hai (Mumbai), migration 0001 applied, .env.local me keys hain (keys kabhi print/log mat karna). /app real app hai, /demo localStorage demo hai. Dono me features ek jaise rakho jahan applicable ho.
+
+Phase 3 scope:
+1. WhatsApp reminder template customizable: Settings me template text edit ho, placeholders {name} {amount} {library} {upi} {dueDate}. Default Hinglish template. Fees page ka wa.me link isi template se bane. Demo me localStorage settings me save, /app me libraries table me naya column chahiye toh migration 0002 banao (supabase/migrations/0002_*.sql) lekin apply mat karo, Muse apply karega.
+2. UPI payment: Settings me owner UPI ID pehle se hai; reminder message me UPI ID + upi://pay link (amount ke saath) shamil ho. Fees page par har due student ke liye UPI QR/link button bhi do (qr library add mat karo, link hi kaafi hai; QR chahiye toh bina nayi dependency ke SVG khud banao ya chhod do aur note karo).
+3. Monthly report: Reports tab/section — is mahine collected, pending, naye students, chhode hue students, shift-wise occupancy. CSV export button (students + payments) browser download se.
+4. Student expiry handling: fees due date nikal jaye toh student "overdue" highlight, dashboard par overdue count + list. Admission date se monthly cycle auto due date calculate ho jahan missing ho.
+
+Rules: nayi dependency mat add karo bina wajah; chhote focused changes; file structure AGENTS.md ke hisaab se; types sirf src/lib/types.ts me; Hinglish UI.
+Khatam par: npx tsc --noEmit && npm run build chalao, dono pass hone chahiye. docs/PROGRESS.md me dated entry add karo (kya banaya, files, build result, migration 0002 hai toh uska note). Phir ruk jao, deploy/push mat karo.

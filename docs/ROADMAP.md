@@ -1,0 +1,83 @@
+# SeatSetu — Roadmap
+
+Product: seat management SaaS for Patna study libraries. Price ₹499–999/month.
+Supervisor: Muse. Implementer: agy (fresh session per phase).
+Rules: `AGENTS.md`. Live status: `docs/PROGRESS.md`.
+
+## Phase 1 — Front-end MVP demo ✅ (2026-12-30)
+- [x] Next.js + TypeScript + Tailwind scaffold
+- [x] Landing page (Hinglish sales page, pricing, demo CTA)
+- [x] Demo: dashboard, seat map (shift-wise), students, fees + WhatsApp
+      reminder links, waiting list, seed data, localStorage persistence
+- [x] Build passes (`tsc --noEmit && npm run build`)
+
+## Phase 1.5 — Configurable seats & library settings (next)
+Har library alag hoti hai — owner khud sab change kar sake:
+- [ ] Settings screen: library name, area, owner phone, UPI ID
+- [ ] Seat configuration: total seats badhana/ghatana, blocks/zones
+      (e.g. Hall A / Hall B, AC / Non-AC), rows ke hisaab se seat map layout
+- [ ] Seat numbering: prefix + start number (e.g. A-1..A-40, ya 101..160)
+- [ ] Kisi seat ko disable/block karna (tooti seat, staff seat)
+- [ ] Shifts configurable: naam, timing, default fee per shift
+      (Morning ₹600 / Evening ₹600 / Full Day ₹1,000 jaisa slab)
+- [ ] Seat delete/shrink par safety: jis seat par student hai, use hatane
+      se pehle warning + student ko dusri seat par move karne ka option
+- [ ] Settings localStorage me persist, demo reset par seed settings wapas
+
+### Seat configuration design (data model)
+```
+LibrarySettings {
+  libraryName, area, ownerPhone, upiId
+  blocks: Block[]            // 1..n halls/zones
+  shifts: ShiftConfig[]      // id, name, startTime, endTime, defaultFee
+}
+Block {
+  id, name                   // "Hall A", "AC Hall"
+  seatPrefix                 // "A-", "" etc.
+  seatStart                  // 1, 101, ...
+  seatCount                  // kitni seats is block me
+  seatsPerRow                // map layout ke liye
+  disabledSeats: number[]    // blocked seat numbers
+}
+Seat identity = blockId + seatNumber (display = prefix + number)
+Student.seatId references that identity, never a bare index.
+```
+- Seat map block-wise sections me dikhega, har block ki apni grid.
+- Total seats = sab blocks ke seatCount ka jod; dashboard isi se calculate karega.
+- Phase 2 me yahi model Supabase tables banega:
+  `libraries`, `blocks`, `seats` (generated), `shifts`, `students`,
+  `payments`, `waiting_list` — isliye abhi se model sahi rakho.
+
+## Phase 2 — Backend + owner accounts
+- [ ] Supabase: auth (phone OTP ya email), Postgres tables upar wale model par
+- [ ] Row-Level Security: har owner sirf apni library dekhe
+- [ ] Onboarding wizard: signup → library setup → seats configure → pehla student
+- [ ] localStorage demo mode landing page par bana rahe (sales demo ke liye)
+
+## Phase 3 — Owner ke roz ke kaam
+- [ ] WhatsApp reminder templates owner-customizable + UPI ID message me
+- [ ] UPI payment link / QR, payment par auto mark-paid (gateway baad me)
+- [ ] Monthly report: collection, pending, occupancy; CSV export
+- [ ] Student view (link se apni seat + fee due dekhe)
+- [ ] Attendance (optional, owner demand par)
+
+## Phase 4 — Launch
+- [x] Vercel deploy (2026-12-30, https://seatsetu.vercel.app live)
+- [ ] Custom domain — EK domain sab libraries ke liye, per-library domain nahi; landing final polish
+- [x] Google login UI + setup guide (2026-12-30; Google Cloud OAuth + Supabase provider enable karna Guru ko pending, dekho `docs/GOOGLE-LOGIN-SETUP.md`)
+- [x] Forgot password & recovery flow (2026-12-30, `LoginView.tsx`)
+- [x] Pricing page + 14-din free trial + manual UPI paywall + admin SQL guide (2026-12-30; migration `0003_subscriptions.sql` applied)
+- [x] Direct plan picker ("Plan lein" in trial banner & Settings) + `/admin` dashboard (2026-12-30; migration `0004_admin.sql` apply hona pending)
+- [ ] Patna me pehle 5 libraries ko demo + onboarding (Musallahpur Hat / Boring Road)
+- [ ] Feedback loop: owner ki dikkat → PROGRESS.md → next phase
+
+## Decisions log
+- 2026-12-30: Naam **SeatSetu by Gps Labs** (Muse ne rakha, Guru badal sakte hain).
+- 2026-12-30: Stack Next.js + TS + Tailwind; Phase 1 localStorage demo,
+  Phase 2 Supabase. Reason: pehle bechne layak demo, backend baad me.
+- 2026-12-30: Shifts day-one se model me hain (morning/evening/full_day),
+  kyunki Patna libraries shift-wise seat bechti hain.
+- 2026-12-30: Guru ka rule — chhote focused changes default, lekin
+  engineering quality diff size se upar (AGENTS.md §1, highest priority).
+- 2026-12-30: Seats har library ke hisaab se owner-configurable hongi
+  (Phase 1.5), hardcoded 40-seat demo sirf seed hai.

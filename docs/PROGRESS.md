@@ -1,0 +1,159 @@
+# SeatSetu — Progress Log
+
+Har task ke baad yahan dated entry jodo. Latest entry sabse upar.
+Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
+
+---
+
+## 2026-12-30 — GitHub private repo + pending launch items (Muse)
+- Guru ke kehne par poora project GitHub private repo Guru934/seatsetu me
+  push kiya (initial commit, Phase 1-5). .env.local, .vercel, node_modules,
+  .next, logs gitignore me hain; secret scan clean tha.
+- Bacha hua: Google OAuth setup (Guru ko Google Cloud + Supabase dashboard
+  me ek baar karna hai, guide docs/GOOGLE-LOGIN-SETUP.md), payment UPI ID
+  (Guru Gps Labs naam ka UPI banane ka soch raha hai; milte hi
+  src/lib/billing.ts PAYMENT_UPI_ID me lagega), live signup test.
+- Domain paying customers ke baad lena hai (Guru decision).
+
+---
+
+## 2026-12-30 — Phase 5 complete: direct plan picker + /admin dashboard (agy)
+- **A. Direct Plan Button & Shared PlanPicker**:
+  - Created `src/components/app/PlanPicker.tsx` exporting reusable `PlanPicker` and `PlanPickerModal` (Basic ₹499/mo, Pro ₹999/mo, selectable cards, short features). Shows `upi://pay` button with chosen plan amount when `PAYMENT_UPI_ID` is set, otherwise `"Payment ke liye Gps Labs se sampark karein."` with note that remaining trial days carry over to paid period. No fake UPI/contact.
+  - Updated `src/components/app/PaywallView.tsx` to reuse `<PlanPicker />` (zero duplication).
+  - Updated `src/components/app/TrialBanner.tsx` with `"Plan lein"` button (responsive at ~380px width).
+  - Updated `src/components/demo/SettingsView.tsx` & `src/components/demo/DemoApp.tsx` to show **Plan & Subscription** section (plan badge, status, days left, expiry, `"Plan lein / Upgrade karein"` / `"Renew / Upgrade karein"` button) in live mode only (`/demo` untouched).
+  - Updated `src/components/app/AppShell.tsx` to wire `PlanPickerModal` and moved `subscriptionSummary` `useMemo` above early returns (fixes Rules of Hooks ordering).
+- **B. Admin Dashboard (`/admin`)**:
+  - Created `supabase/migrations/0004_admin.sql` (**NOT applied** — Muse will apply): `public.admin_users` (RLS on, no client policies, seeded `gurugovind6516@gmail.com`), `public.is_admin()` (`security definer`, `stable`, safe `search_path`), idempotent `admin_select_*` policies on all 7 tables, and `admin_update_subscriptions` ONLY on `public.subscriptions` (owners remain SELECT-only).
+  - Added `AdminLibraryRow`, `AdminDashboardSummary`, `AdminDashboardData` to `src/lib/types.ts`.
+  - Created `src/lib/admin.ts`: `checkIsAdmin`, `loadAdminDashboard` (5 parallel queries — libraries, subscriptions, students, payments using `paid_on`, blocks — aggregated client-side, no N+1), `activateLibraryPlan` (`greatest(now, trial_ends_at, current_period_end) + 1 month`), and `extendLibraryTrial` (`+7 days`).
+  - Created `src/components/admin/AdminDashboard.tsx` & thin route `src/app/admin/page.tsx`: auth redirect to `/login`, non-admin guard (`"Ye page sirf admin ke liye hai"` + logout), 6 summary cards, search + status filter chips (`Sab/Trial/Paid/Expired`), responsive desktop table + mobile cards, and action buttons (`Basic +1m`, `Pro +1m`, `Trial +7d`) with confirm modal & feedback banner.
+  - Updated `docs/ADMIN.md` with `/admin` usage, dashboard activation flow, SQL to add/remove admin emails, and kept the old SQL guide as backup.
+- Dependencies: none added.
+- Files touched: `supabase/migrations/0004_admin.sql` (new), `src/lib/types.ts`, `src/lib/admin.ts` (new), `src/components/app/PlanPicker.tsx` (new), `src/components/app/PaywallView.tsx`, `src/components/app/TrialBanner.tsx`, `src/components/app/AppShell.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/admin/AdminDashboard.tsx` (new), `src/app/admin/page.tsx` (new), `docs/ADMIN.md`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes: `/`, `/admin`, `/app`, `/demo`, `/login`.
+- Pending external steps: Muse applies `supabase/migrations/0004_admin.sql` in Supabase and deploys/pushes.
+
+---
+
+## 2026-12-30 — Phase 4.5 complete: trial, paywall, Google login UI, forgot password, landing polish (agy)
+- 14-day free trial & subscription system (manual UPI model, no gateway):
+  - Created `supabase/migrations/0003_subscriptions.sql` (**NOT applied** — Muse will apply in Supabase): `public.subscriptions` table (`library_id` PK/FK, `plan` check `trial/basic/pro`, `trial_ends_at`, `current_period_end`, `created_at`/`updated_at`), `updated_at` trigger, `SECURITY DEFINER` trigger creating a 14-day trial on new library insert, and backfill for existing libraries. RLS enabled with **SELECT-only** owner policy (no INSERT/UPDATE/DELETE policies so owners cannot extend their own plan).
+  - Added `SubscriptionPlan`, `SubscriptionStatus`, `SubscriptionInfo` to `src/lib/types.ts`.
+  - Added `src/lib/subscription.ts` (`getSubscriptionSummary` deriving status, days remaining, expiry date, `isExpiringSoon`).
+  - Added `src/lib/billing.ts` with empty `PAYMENT_UPI_ID = ""` (no fake UPI ID), plan pricing constants, and `getSubscriptionUpiUrl`.
+  - Updated `src/lib/db.ts` to load subscription safely (handles missing table gracefully before `0003` is applied).
+  - Added `src/components/app/TrialBanner.tsx` (shows "Free trial: X din bache hain", switches to prominent amber banner at ≤3 days) and `src/components/app/PaywallView.tsx` (Basic ₹499/mo, Pro ₹999/mo, data-safe note, logout button, conditional UPI link or "Payment ke liye Gps Labs se sampark karein"). Wired into `src/components/app/AppShell.tsx` only — `/demo` is untouched.
+  - Added `docs/ADMIN.md` (Hinglish guide + SQL snippets for viewing status, activating Basic/Pro 1 month, extending trial, RLS note).
+- Google login: added "Google se login karein" button + divider in `src/components/auth/LoginView.tsx` calling `signInWithOAuth` (`provider: "google"`, `redirectTo: origin + "/app"`). Shows friendly Hinglish error if provider isn't enabled yet. Created `docs/GOOGLE-LOGIN-SETUP.md` (step-by-step Hinglish setup guide; **Guru needs to complete Google Cloud OAuth + enable Google provider in Supabase Dashboard**).
+- Forgot password & recovery: added "Password bhool gaye?" flow in `LoginView.tsx` (`resetPasswordForEmail` with `redirectTo: origin + "/login"`) and recovery mode (`PASSWORD_RECOVERY` event / URL hash `type=recovery`) with new password form (`updateUser({ password })` → `/app`).
+- Landing polish: updated pricing card CTAs in `src/app/page.tsx` to link to `/login` with clear "14 din free trial, card nahi chahiye" copy, keeping `/demo` as secondary link.
+- Dependencies: none added. Domain work: skipped as requested.
+- Files touched: `supabase/migrations/0003_subscriptions.sql` (new), `src/lib/types.ts`, `src/lib/billing.ts` (new), `src/lib/subscription.ts` (new), `src/lib/db.ts`, `src/components/app/TrialBanner.tsx` (new), `src/components/app/PaywallView.tsx` (new), `src/components/app/AppShell.tsx`, `src/components/auth/LoginView.tsx`, `src/app/page.tsx`, `docs/ADMIN.md` (new), `docs/GOOGLE-LOGIN-SETUP.md` (new), `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- Pending external steps: Muse applies `0003_subscriptions.sql` in Supabase; Guru configures Google OAuth provider (`docs/GOOGLE-LOGIN-SETUP.md`) and later adds real `PAYMENT_UPI_ID` in `src/lib/billing.ts`. No deploy/push/migration-apply done.
+
+---
+
+## 2026-12-30 — Phase 4 started: Vercel production deploy live (Muse)
+- Guru ne Phase 4 start karne ko kaha. Domain wala doubt clear kiya: SaaS me
+  EK hi domain hota hai sab libraries ke liye (jaise seatsetu.in), har
+  library ke liye alag domain NAHI kharidna padta — har owner usi site par
+  apne email se login karke sirf apni library dekhta hai (RLS isolation).
+  Baad me chaahe to har library ko free subdomain (libraryname.seatsetu.in)
+  ya paid custom domain add-on de sakte hain.
+- Vercel production deploy LIVE: https://seatsetu.vercel.app
+  (deployment seatsetu-86chxtvgh-gpslabs.vercel.app, build pass, landing
+  verify ki). NEXT_PUBLIC_SUPABASE_URL + ANON_KEY production env me set kiye
+  (.env.local se, values print nahi ki).
+- Supabase auth config update: site_url https://seatsetu.vercel.app,
+  redirect allow list me seatsetu.vercel.app/** + localhost:3000/**
+  (supabase/config.toml banaya, config push se apply; email confirmation
+  pehle jaisa ON raha). Isse signup confirmation email ka link ab live
+  site par aayega, localhost par nahi.
+- Login abhi email + password hai, Google login abhi NAHI hai. Google
+  login ke liye Google Cloud OAuth client + Supabase me enable karna
+  hoga (Guru ke Google account se ek baar setup), phir LoginView me
+  "Google se login" button add hoga.
+- Phase 4 bacha hua: custom domain kharidna (ek, Guru approval + payment),
+  Google login, 14-din trial + subscription payment collection
+  (Razorpay/UPI decision), pehli 5 libraries ko demo/onboarding, feedback.
+- Next: Guru live site par signup -> onboarding -> /app test kare.
+
+---
+
+## 2026-12-30 — Phase 3 complete: WhatsApp templates, UPI pay, reports, overdue handling (agy)
+- WhatsApp reminder template customizable: added `WhatsAppTemplateCard.tsx` inside Settings with Hinglish default template, clickable placeholders (`{name}`, `{amount}`, `{library}`, `{upi}`, `{dueDate}`), Reset Default button, and live preview. `getWhatsAppReminderUrl` / `renderWhatsAppMessage` in `src/lib/seat-utils.ts` now drive all `wa.me` links across Fees, Dashboard, and Students.
+- UPI payment: added `getUpiPayUrl` (`upi://pay?pa=...&pn=...&am=...&cu=INR&tn=...`) in `src/lib/seat-utils.ts`; reminder messages automatically include UPI ID + `upi://pay` link when `upiId` is set. Added a direct **UPI Pay** link button on each student card in `FeesView.tsx`. No QR library added (link only, per scope).
+- Monthly report & CSV export: added `src/lib/reports.ts` and `src/components/demo/ReportsView.tsx` (new Reports tab in `DemoApp.tsx` sidebar & mobile nav) showing month picker, collected (with UPI/Cash split), pending & overdue, naye students, chhode hue students, shift-wise occupancy bars, and browser-download CSV exports for Students and Payments. Tracked left/inactive students via `leftDate` + `leftStudents` in both demo (`localStorage`) and live (`db.ts` soft-delete via `status = 'inactive'`).
+- Student expiry & auto due date: added `resolveMonthlyDueDate` in `src/lib/date.ts` to auto-calculate monthly cycle due date from admission date when missing (applied on load in `store.ts` & `db.ts`, and on save in `StudentFormModal.tsx`). Added highlighted Overdue alert banner + list on `DashboardView.tsx`, and Overdue highlight + filter chip on `StudentsView.tsx`.
+- Migration created (NOT applied): `supabase/migrations/0002_phase3.sql` adds `libraries.whatsapp_template` (text) and `students.left_date` (date). Muse should apply this migration in Supabase before testing template persistence & left-student tracking in `/app`.
+- Dependencies: none added.
+- Files touched: `supabase/migrations/0002_phase3.sql` (new), `src/lib/types.ts`, `src/lib/date.ts`, `src/lib/seat-utils.ts`, `src/lib/reports.ts` (new), `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/db.ts`, `src/components/Icons.tsx`, `src/components/demo/WhatsAppTemplateCard.tsx` (new), `src/components/demo/ReportsView.tsx` (new), `src/components/demo/SettingsView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/DemoApp.tsx`, `docs/PROGRESS.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- Next: Muse applies `0002_phase3.sql` in Supabase and verifies `/app` + `/demo`.
+
+## 2026-12-30 — Supabase live + Phase 3 dispatched (Muse)
+- Guru ne supabase login kiya; Muse ne terminal se seatsetu project banaya
+  (Mumbai region, ref ubwqdibessdjycjfmmif), migration 0001 apply kiya,
+  URL + anon key .env.local me daale. RLS verify: anon ko data nahi dikhta.
+- Dev server restart, /login /app /demo teeno 200.
+- Phase 3 agy ko dispatch (fresh session, gemini-helium-medium):
+  WhatsApp template customizable, UPI link message me, monthly report + CSV,
+  overdue highlight. Prompt: docs/phase3-prompt.txt, log: docs/phase3.log.
+- Usage dispatch par: 5-hour 88%, weekly 67% remaining.
+
+
+## 2026-12-30 — Vercel project created (Muse, terminal se)
+- Guru ke kehne par terminal se try kiya: Vercel CLI pehle se logged in tha
+  (guru934, team gpslabs, tableleaf-qr project maujood).
+- SeatSetu ka alag Vercel project ban gaya: gpslabs/seatsetu, folder link ho gaya.
+  Deploy abhi nahi kiya (Phase 4 me hoga, Guru approval par).
+- Supabase CLI/token PC par nahi hai; Guru ko ek baar login karna hoga,
+  uske baad Muse terminal se project + SQL setup karega.
+
+
+## 2026-12-30 — Phase 2 complete: Supabase backend + owner auth (agy)
+- Installed `@supabase/supabase-js` (only added dependency; no `@supabase/ssr` needed).
+- SQL & Docs: created `supabase/migrations/0001_init.sql` (6 tables: `libraries`, `blocks`, `shifts`, `students`, `payments`, `waiting_list`, indexes on FKs, partial unique index preventing active seat+shift double-booking, full RLS policies for owner isolation) and Hinglish-friendly `supabase/README.md` + `.env.local.example` (`.env*.local` already gitignored).
+- Data layer: added `src/lib/supabase.ts` (`isSupabaseConfigured`, `getSupabaseClient` returning `null` in demo mode) and `src/lib/db.ts` (`loadLibraryState`, `createLibraryFromOnboarding`, `saveSettings`, `upsertStudent`, `deleteStudent`, `recordPayment`, `addWaitingEntry`, `removeWaitingEntry` mapping DB rows ↔ `AppState`).
+- Auth & Onboarding UI: added `/login` (`src/app/login/page.tsx`, `src/components/auth/LoginView.tsx`), `/app` (`src/app/app/page.tsx`, `src/components/app/AppShell.tsx`), and `src/components/app/OnboardingWizard.tsx`. Updated `src/components/demo/DemoApp.tsx` with optional `mode="supabase"`, async persistence handlers, and Logout button (`IconLogOut` in `src/components/Icons.tsx`).
+- Demo mode (`/demo`) remains completely unchanged and public; `/app` guards on auth in Supabase mode and guides setup when env vars are missing.
+- Files touched: `.env.local.example` (new), `supabase/migrations/0001_init.sql` (new), `supabase/README.md` (new), `src/lib/supabase.ts` (new), `src/lib/db.ts` (new), `src/components/auth/LoginView.tsx` (new), `src/components/app/OnboardingWizard.tsx` (new), `src/components/app/AppShell.tsx` (new), `src/app/login/page.tsx` (new), `src/app/app/page.tsx` (new), `src/components/demo/DemoApp.tsx`, `src/components/Icons.tsx`, `package.json`, `package-lock.json`, `docs/PROGRESS.md`, `docs/PHASE-NOTES.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors, no env vars set).
+- Next: Guru creates Supabase project `seatsetu`, runs `0001_init.sql`, pastes URL + anon key into `.env.local`, and tests `/login` → onboarding → `/app`.
+
+## 2026-12-30 — Phase 1.5 complete: configurable seats & library settings (agy)
+- Data model (`src/lib/types.ts`): added `LibrarySettings`, `Block`, `ShiftConfig`, `SeatRef`; migrated `Student` & `PaymentRecord` seat identity to `blockId + seatNumber` (`seatId = "${blockId}:${seatNumber}"`); added `"disabled"` to `SeatStatus`.
+- Seed & Store (`src/lib/seed.ts`, `src/lib/store.ts`): default settings = 1 block `Hall A` (prefix `""`, start `1`, 40 seats, 8/row), shifts Morning 06:00–12:00 ₹600 / Evening 12:00–18:00 ₹600 / Full Day 06:00–22:00 ₹1000, UPI ID `nalandalibrary@upi`. Storage key bumped to `seatsetu_demo_state_v2` with strict shape validation that resets old/invalid state to seed.
+- Pure helpers (`src/lib/seat-utils.ts`): block seat generation, display labels (`prefix + number`), dynamic totals/enabled/free counts, grouped free-seat picker helper, shift timing/fee helpers, UPI-aware WhatsApp reminders, and safety-check helpers for block resize/delete, shift delete, and seat disable.
+- New Settings tab (`SettingsView.tsx`, `BlockEditorCard.tsx`, `IconSettings` + `IconBan` in `Icons.tsx`): edit library profile & UPI ID; add/edit/delete blocks (name, prefix, start, count, seats/row); toggle individual seats disabled/enabled; edit/delete/restore shifts & default fees. Safety warnings block shrinking/deleting blocks or shifts (or disabling seats) that have students, listing affected students.
+- Updated `SeatMapView.tsx` (block-wise sections, `gridTemplateColumns` = `seatsPerRow`, greyed striped blocked seats), `DashboardView.tsx` (dynamic totals & shift cards), `StudentFormModal.tsx` (`<optgroup>` seat picker grouped by block showing only free seats for selected shift, fee prefilled from shift `defaultFee`), `StudentsView.tsx`, `FeesView.tsx`, `WaitingListView.tsx`, `DemoApp.tsx`, and one feature line in `src/app/page.tsx`.
+- Files touched: `src/lib/types.ts`, `src/lib/seat-utils.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/components/Icons.tsx`, `src/components/demo/BlockEditorCard.tsx` (new), `src/components/demo/SettingsView.tsx` (new), `src/components/demo/SeatMapView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/WaitingListView.tsx`, `src/components/demo/DemoApp.tsx`, `src/app/page.tsx`, `docs/PROGRESS.md`, `docs/PHASE-NOTES.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- Next: Phase 2 — Supabase backend, owner auth, RLS, and onboarding wizard.
+
+## 2026-12-30 — Docs system + Phase 1.5 taiyaari (Muse)
+- Guru ke kehne par `AGENTS.md` (repo root), `docs/ROADMAP.md`,
+  `docs/PROGRESS.md` banaye. AGENTS.md me Guru ka Scope-of-Changes rule
+  highest priority par rakha, file-structure rules aur workflow likha.
+- Seat configurability ka design ROADMAP me likha: blocks/zones, seat
+  numbering prefix, disabled seats, configurable shifts/fees. Phase 1.5
+  isi par hoga — owner khud apni library ke hisaab se seats change karega.
+- Next: Phase 1.5 agy ko dispatch (fresh session).
+
+## 2026-12-30 — Phase 1 complete (agy, Muse supervised)
+- Folder `~/Projects/seatsetu` banaya, `docs/BRIEF.md` likha, git init.
+- agy session 1 (gemini-helium-medium, medium effort): Next.js 16 + TS +
+  Tailwind v4 scaffold, landing page, /demo app — dashboard, shift-wise
+  seat map (40 seats), students CRUD, fees + wa.me WhatsApp reminders,
+  waiting list, realistic Patna seed (Nalanda Self-Study Library,
+  Musallahpur Hat, 28 students), localStorage persistence, reset demo.
+- Build: `npx tsc --noEmit && npm run build` PASS (agy report + log
+  `docs/phase1.log`, notes `docs/PHASE-NOTES.md`).
+- agy usage: dispatch par 5-hour 100% / weekly 70% bacha tha;
+  Phase 1 ke baad 5-hour 96% / weekly 69%. Sirf ~4% 5-hour limit laga.
+- Known limitation: seat count abhi seed me fixed 40 hai →
+  Phase 1.5 me configurable hoga (Guru ki requirement).
+- Supervisor check cron har 20 minute: `seatsetu-agy-supervisor`.

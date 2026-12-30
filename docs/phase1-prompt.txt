@@ -1,0 +1,21 @@
+You are the implementer. Your supervisor is Muse. Read docs/BRIEF.md in this folder first and follow it exactly.
+
+PHASE 1 TASK — build the complete front-end MVP of SeatSetu in this folder (~/Projects/seatsetu):
+
+1. Scaffold Next.js (App Router) + TypeScript + Tailwind CSS in this folder. Use npm. Node 26 is available.
+2. Landing page at / : Hinglish-friendly sales page for Patna study library owners. Hero, problems (register/WhatsApp jhanjhat), features, pricing (₹499/month Basic, ₹999/month Pro), demo CTA linking to /demo, footer "SeatSetu by Gps Labs". Make it look professional and modern, mobile-first.
+3. Demo app at /demo with sidebar/bottom-nav sections:
+   - Dashboard: total seats, occupied, free, fees due this week, this month collection. Cards + simple lists.
+   - Seat Map: visual grid, shift selector (Morning/Evening/Full Day), seat status colors (free/occupied/expiring in 3 days/expired), click seat to see student or assign.
+   - Students: table/list with search, add student form (name, phone, seat, shift, monthly fee, join date, exam target), edit/delete.
+   - Fees: due/overdue list sorted by due date, mark paid (extends due date by 1 month, adds payment history), WhatsApp reminder button opening wa.me link with prefilled Hinglish message.
+   - Waiting List: add/remove waiting students; when a seat is free, highlight suggested next student.
+4. Data: seed with a realistic Patna library (40 seats, ~28 students, Indian names, BPSC/SSC/Banking/NEET aspirants, fees 600-1200). Persist all changes in localStorage. Add a reset-demo button.
+5. Quality bar: no placeholder pages, every button works, empty states handled, responsive on phone width, build passes.
+
+RULES:
+- Work ONLY inside this folder. Do not touch anything outside it.
+- Do not git push or deploy. Do not use any API keys or secrets.
+- Keep dependencies minimal (next, react, tailwind only; no UI kits).
+- At the end: run `npm run build`, fix all errors, then write docs/PHASE-NOTES.md with: what was built, how to run (commands + port), known limitations, suggested Phase 2 steps.
+- Final message: short summary of files created and build result.

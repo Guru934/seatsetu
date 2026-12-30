@@ -1,0 +1,426 @@
+import { daysUntil, formatDateShort, formatINR } from "./date";
+import {
+  Block,
+  LibrarySettings,
+  SeatStatus,
+  Shift,
+  SHIFT_LABELS,
+  ShiftConfig,
+  Student,
+  WaitingEntry,
+} from "./types";
+
+export function makeSeatId(blockId: string, seatNumber: number): string {
+  return `${blockId}:${seatNumber}`;
+}
+
+export function parseSeatId(seatId: string): { blockId: string; seatNumber: number } | null {
+  const idx = seatId.lastIndexOf(":");
+  if (idx <= 0) return null;
+  const blockId = seatId.slice(0, idx);
+  const seatNumber = Number(seatId.slice(idx + 1));
+  if (!blockId || !Number.isInteger(seatNumber)) return null;
+  return { blockId, seatNumber };
+}
+
+export function shiftsConflict(a: Shift, b: Shift): boolean {
+  if (a === "full_day" || b === "full_day") return true;
+  return a === b;
+}
+
+export function getFeeStatus(
+  dueDate: string
+): Exclude<SeatStatus, "free" | "disabled"> {
+  const diff = daysUntil(dueDate);
+  if (diff < 0) return "expired";
+  if (diff <= 3) return "expiring";
+  return "occupied";
+}
+
+export function getBlockSeatNumbers(block: Block): number[] {
+  const count = Math.max(0, Math.floor(block.seatCount));
+  return Array.from({ length: count }, (_, idx) => block.seatStart + idx);
+}
+
+export function getSeatDisplayLabel(block: Block, seatNumber: number): string {
+  return `${block.seatPrefix}${seatNumber}`;
+}
+
+export function formatStudentSeatLabel(
+  settings: LibrarySettings,
+  blockId: string,
+  seatNumber: number,
+  includeBlockWhenMultiple = true
+): string {
+  const block = settings.blocks.find((b) => b.id === blockId);
+  if (!block) return `#${seatNumber}`;
+  const label = getSeatDisplayLabel(block, seatNumber);
+  if (includeBlockWhenMultiple && settings.blocks.length > 1) {
+    return `${block.name} · ${label}`;
+  }
+  return label;
+}
+
+export function getTotalSeats(settings: LibrarySettings): number {
+  return settings.blocks.reduce((sum, b) => sum + Math.max(0, b.seatCount), 0);
+}
+
+export function getDisabledSeatsCount(settings: LibrarySettings): number {
+  return settings.blocks.reduce((sum, b) => {
+    const validNums = new Set(getBlockSeatNumbers(b));
+    return sum + b.disabledSeats.filter((n) => validNums.has(n)).length;
+  }, 0);
+}
+
+export function getEnabledSeatsCount(settings: LibrarySettings): number {
+  return Math.max(0, getTotalSeats(settings) - getDisabledSeatsCount(settings));
+}
+
+export function isSeatDisabled(block: Block, seatNumber: number): boolean {
+  return block.disabledSeats.includes(seatNumber);
+}
+
+export function formatTime12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h)) return hhmm;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  if (!m) return `${h12} ${suffix}`;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+export function getShiftConfig(
+  settings: LibrarySettings,
+  shiftId: Shift
+): ShiftConfig | undefined {
+  return settings.shifts.find((s) => s.id === shiftId);
+}
+
+export function getShiftLabel(settings: LibrarySettings, shiftId: Shift): string {
+  return getShiftConfig(settings, shiftId)?.name ?? SHIFT_LABELS[shiftId];
+}
+
+export function getShiftTimeRange(
+  settings: LibrarySettings,
+  shiftId: Shift
+): string {
+  const cfg = getShiftConfig(settings, shiftId);
+  if (!cfg) return "";
+  return `${formatTime12h(cfg.startTime)} – ${formatTime12h(cfg.endTime)}`;
+}
+
+export function getShiftDefaultFee(
+  settings: LibrarySettings,
+  shiftId: Shift
+): number {
+  const cfg = getShiftConfig(settings, shiftId);
+  if (cfg) return cfg.defaultFee;
+  return shiftId === "full_day" ? 1000 : 600;
+}
+
+export interface SeatSlotInfo {
+  blockId: string;
+  blockName: string;
+  seatId: string;
+  seatNumber: number;
+  displayLabel: string;
+  status: SeatStatus;
+  isDisabled: boolean;
+  occupant: Student | null;
+  allOccupants: Student[];
+  isAvailableForShift: boolean;
+}
+
+export function getSeatSlotInfo(
+  block: Block,
+  seatNumber: number,
+  selectedShift: Shift,
+  students: Student[]
+): SeatSlotInfo {
+  const seatId = makeSeatId(block.id, seatNumber);
+  const displayLabel = getSeatDisplayLabel(block, seatNumber);
+  const disabled = isSeatDisabled(block, seatNumber);
+  const allOccupants = students.filter(
+    (s) => s.blockId === block.id && s.seatNumber === seatNumber
+  );
+
+  if (disabled) {
+    return {
+      blockId: block.id,
+      blockName: block.name,
+      seatId,
+      seatNumber,
+      displayLabel,
+      status: "disabled",
+      isDisabled: true,
+      occupant: null,
+      allOccupants,
+      isAvailableForShift: false,
+    };
+  }
+
+  const exact = allOccupants.find((s) => s.shift === selectedShift);
+  const fullDay = allOccupants.find((s) => s.shift === "full_day");
+  const conflict = allOccupants.find((s) => shiftsConflict(s.shift, selectedShift));
+
+  if (selectedShift === "full_day") {
+    if (allOccupants.length === 0) {
+      return {
+        blockId: block.id,
+        blockName: block.name,
+        seatId,
+        seatNumber,
+        displayLabel,
+        status: "free",
+        isDisabled: false,
+        occupant: null,
+        allOccupants,
+        isAvailableForShift: true,
+      };
+    }
+    const statusPriority: Record<Exclude<SeatStatus, "free" | "disabled">, number> = {
+      expired: 3,
+      expiring: 2,
+      occupied: 1,
+    };
+    const primary = [...allOccupants].sort(
+      (a, b) =>
+        statusPriority[getFeeStatus(b.feeDueDate)] -
+        statusPriority[getFeeStatus(a.feeDueDate)]
+    )[0];
+    return {
+      blockId: block.id,
+      blockName: block.name,
+      seatId,
+      seatNumber,
+      displayLabel,
+      status: getFeeStatus(primary.feeDueDate),
+      isDisabled: false,
+      occupant: exact ?? fullDay ?? primary,
+      allOccupants,
+      isAvailableForShift: false,
+    };
+  }
+
+  const occupant = exact ?? fullDay ?? conflict ?? null;
+  if (!occupant) {
+    return {
+      blockId: block.id,
+      blockName: block.name,
+      seatId,
+      seatNumber,
+      displayLabel,
+      status: "free",
+      isDisabled: false,
+      occupant: null,
+      allOccupants,
+      isAvailableForShift: true,
+    };
+  }
+
+  return {
+    blockId: block.id,
+    blockName: block.name,
+    seatId,
+    seatNumber,
+    displayLabel,
+    status: getFeeStatus(occupant.feeDueDate),
+    isDisabled: false,
+    occupant,
+    allOccupants,
+    isAvailableForShift: false,
+  };
+}
+
+export function hasShiftConflict(
+  students: Student[],
+  blockId: string,
+  seatNumber: number,
+  shift: Shift,
+  excludeStudentId?: string
+): Student | undefined {
+  return students.find(
+    (s) =>
+      s.id !== excludeStudentId &&
+      s.blockId === blockId &&
+      s.seatNumber === seatNumber &&
+      shiftsConflict(s.shift, shift)
+  );
+}
+
+export function getSuggestedWaitingForShift(
+  waitingList: WaitingEntry[],
+  shift: Shift
+): WaitingEntry | null {
+  if (waitingList.length === 0) return null;
+  const exactMatch = waitingList.find((w) => w.preferredShift === shift);
+  if (exactMatch) return exactMatch;
+  if (shift === "full_day") return waitingList[0];
+  return null;
+}
+
+export function cleanPhoneForWhatsApp(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  return digits;
+}
+
+export const DEFAULT_WHATSAPP_TEMPLATE =
+  "Namaste {name} ji, {library} se reminder hai. Aapki monthly fee {amount} date {dueDate} ko due hai. Kripya samay par payment kar dein taaki seat reserved rahe. UPI: {upi} — Dhanyawaad!";
+
+export const WHATSAPP_PLACEHOLDERS = [
+  "{name}",
+  "{amount}",
+  "{library}",
+  "{upi}",
+  "{dueDate}",
+] as const;
+
+export function getUpiPayUrl(
+  settings: LibrarySettings,
+  student: Pick<Student, "name" | "monthlyFee">
+): string | null {
+  const upiId = settings.upiId.trim();
+  if (!upiId) return null;
+  const params = new URLSearchParams({
+    pa: upiId,
+    pn: settings.libraryName.trim() || "SeatSetu Library",
+    am: String(Math.round(student.monthlyFee)),
+    cu: "INR",
+    tn: `Library fee - ${student.name}`,
+  });
+  return `upi://pay?${params.toString()}`;
+}
+
+export function renderWhatsAppMessage(
+  student: Student,
+  settings: LibrarySettings,
+  templateOverride?: string
+): string {
+  const template = (
+    templateOverride ??
+    settings.whatsappTemplate ??
+    ""
+  ).trim() || DEFAULT_WHATSAPP_TEMPLATE;
+
+  const upiId = settings.upiId.trim();
+  const amountText = formatINR(student.monthlyFee);
+  const dueText = formatDateShort(student.feeDueDate);
+
+  let message = template
+    .replaceAll("{name}", student.name)
+    .replaceAll("{amount}", amountText)
+    .replaceAll("{library}", settings.libraryName)
+    .replaceAll("{upi}", upiId || "Owner se UPI ID lein")
+    .replaceAll("{dueDate}", dueText);
+
+  const upiPayUrl = getUpiPayUrl(settings, student);
+  if (upiId && upiPayUrl && !message.includes("upi://pay")) {
+    message = `${message}\n\nPay via UPI: ${upiId}\n${upiPayUrl}`;
+  }
+
+  return message;
+}
+
+export function getWhatsAppReminderUrl(
+  student: Student,
+  settings: LibrarySettings
+): string {
+  const phone = cleanPhoneForWhatsApp(student.phone);
+  const message = renderWhatsAppMessage(student, settings);
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+export interface FreeSeatOption {
+  blockId: string;
+  blockName: string;
+  seatNumber: number;
+  seatId: string;
+  displayLabel: string;
+}
+
+export interface FreeSeatsByBlock {
+  block: Block;
+  seats: FreeSeatOption[];
+}
+
+export function getFreeSeatsByBlock(
+  settings: LibrarySettings,
+  students: Student[],
+  shift: Shift,
+  excludeStudentId?: string
+): FreeSeatsByBlock[] {
+  const filteredStudents = excludeStudentId
+    ? students.filter((s) => s.id !== excludeStudentId)
+    : students;
+
+  return settings.blocks.map((block) => {
+    const seats: FreeSeatOption[] = [];
+    for (const seatNumber of getBlockSeatNumbers(block)) {
+      const slot = getSeatSlotInfo(block, seatNumber, shift, filteredStudents);
+      if (slot.isAvailableForShift) {
+        seats.push({
+          blockId: block.id,
+          blockName: block.name,
+          seatNumber,
+          seatId: slot.seatId,
+          displayLabel: slot.displayLabel,
+        });
+      }
+    }
+    return { block, seats };
+  });
+}
+
+export function getAllFreeSeatRefsForShift(
+  settings: LibrarySettings,
+  students: Student[],
+  shift: Shift
+): FreeSeatOption[] {
+  return getFreeSeatsByBlock(settings, students, shift).flatMap((g) => g.seats);
+}
+
+export function getFreeSeatsCount(
+  settings: LibrarySettings,
+  students: Student[],
+  shift: Shift
+): number {
+  return getAllFreeSeatRefsForShift(settings, students, shift).length;
+}
+
+// --- Safety helpers for Settings changes ---
+
+export function getStudentsInBlock(students: Student[], blockId: string): Student[] {
+  return students.filter((s) => s.blockId === blockId);
+}
+
+export function getStudentsAffectedByBlockResize(
+  students: Student[],
+  blockId: string,
+  newSeatStart: number,
+  newSeatCount: number
+): Student[] {
+  const maxSeat = newSeatStart + newSeatCount - 1;
+  return students.filter(
+    (s) =>
+      s.blockId === blockId &&
+      (s.seatNumber < newSeatStart || s.seatNumber > maxSeat)
+  );
+}
+
+export function getStudentsInShift(students: Student[], shiftId: Shift): Student[] {
+  return students.filter((s) => s.shift === shiftId);
+}
+
+export function getStudentsOnSeat(
+  students: Student[],
+  blockId: string,
+  seatNumber: number
+): Student[] {
+  return students.filter(
+    (s) => s.blockId === blockId && s.seatNumber === seatNumber
+  );
+}
