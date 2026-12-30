@@ -5,6 +5,19 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Live signup test PASS (Muse)
+- Test account (Muse mailbox) se live Supabase par signup kiya: confirmation
+  email aaya, redirect seatsetu.vercel.app par tha. Email confirm karke
+  login, test library create, subscription trigger se 14-din trial auto
+  (trial end 2027-01-13), RLS me owner ko sirf apni 1 library dikhi,
+  is_admin() test user ke liye false. Test library + user baad me delete
+  karke data saaf kar diya (libraries 0).
+- Google login: code + guide ready, Guru ko Google Cloud OAuth + Supabase
+  provider enable karna bacha hai. Payment UPI ID Guru dega (Gps Labs naam
+  ka handle soch raha hai).
+
+---
+
 ## 2026-12-30 — GitHub private repo + pending launch items (Muse)
 - Guru ke kehne par poora project GitHub private repo Guru934/seatsetu me
   push kiya (initial commit, Phase 1-5). .env.local, .vercel, node_modules,
