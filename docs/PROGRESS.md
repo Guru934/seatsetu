@@ -5,6 +5,22 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Google login LIVE (Guru setup + Muse verify)
+- Guru ne Google Cloud OAuth client banaya (Web application, redirect URI
+  Supabase callback) aur Supabase Dashboard me Google provider enable karke
+  Client ID/Secret save kiya. Skip nonce checks OFF, allow users without
+  email OFF rakha.
+- Muse ne verify kiya: auth settings me google=true, authorize endpoint
+  accounts.google.com par sahi client_id + redirect_uri ke saath 302 deta
+  hai. Google login ab live hai.
+- Guru se galti se Supabase OAuth Server (auth app) ON ho gaya tha; Muse ne
+  config.toml me auth.oauth_server.enabled=false karke config push se use
+  band kar diya (humare kaam ka nahi tha).
+- Bacha: payment UPI ID (Gps Labs handle), pehli library demo. Domain
+  paying customers ke baad.
+
+---
+
 ## 2026-12-30 — Live signup test PASS (Muse)
 - Test account (Muse mailbox) se live Supabase par signup kiya: confirmation
   email aaya, redirect seatsetu.vercel.app par tha. Email confirm karke
