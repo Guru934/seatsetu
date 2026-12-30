@@ -164,35 +164,41 @@ export function EnquiryView({
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-nowrap items-center gap-1.5">
                     <a
                       href={getPhoneCallUrl(entry.phone)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2]"
+                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#D6CFC2] bg-white px-2.5 text-xs font-semibold text-[#1C1917] hover:bg-[#FAF7F2]"
                     >
-                      <IconPhone className="h-3.5 w-3.5" />
+                      <IconPhone className="h-3.5 w-3.5 shrink-0" />
                       Call
                     </a>
                     <a
                       href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] hover:bg-emerald-100"
+                      className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-emerald-200 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] hover:bg-emerald-100"
                     >
-                      <IconWhatsApp className="h-3.5 w-3.5" />
-                      WhatsApp
+                      <IconWhatsApp className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">WA</span>
+                      <span className="hidden sm:inline">WhatsApp</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => onStartAdmission(entry)}
-                      className="min-h-[40px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+                      className="min-h-[40px] flex-1 whitespace-nowrap rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none sm:px-3.5"
                     >
-                      {isHi ? "Admission karein" : "Admit student"}
+                      <span className="sm:hidden">
+                        {isHi ? "Admission" : "Admit"}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {isHi ? "Admission karein" : "Admit student"}
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onRemoveEnquiry(entry.id)}
                       aria-label={isHi ? "Enquiry hatayein" : "Delete enquiry"}
-                      className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700 hover:bg-[#FDF0F2]"
+                      className="inline-flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700 hover:bg-[#FDF0F2]"
                     >
                       <IconTrash className="h-4 w-4" />
                     </button>

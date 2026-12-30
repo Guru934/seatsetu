@@ -5,6 +5,36 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 23 complete: mobile layout audit (380x844) + fixes (agy)
+- **Method**: Headless Chromium (`159.0`) via CDP at **380×844** (2x scale, mobile touch) against local production server (`next start`). Screenshots saved in gitignored `docs/mobile-audit/` (added to `.gitignore`).
+- **Fixes Applied (desktop layout untouched)**:
+  1. **Demo Mobile Header (`src/components/demo/DemoApp.tsx`)**: Library name truncated to `"Nal..."` because `View as` dropdown crowded the top row. Moved `View as` selector into a clean compact bar directly below the header on `< sm` only (`sm:` desktop stays in header). Full library name + area now readable.
+  2. **Students Mobile Cards (`src/components/demo/StudentsView.tsx`)**: `Edit` & `Delete` orphaned on a 2nd row below `Call / Chat / Portal / ⋯`. Made action row single-line (`flex-nowrap`, `whitespace-nowrap`) and moved `Edit` & `Delete` into the card's `⋯` overflow menu on mobile (desktop table unchanged). Saved **1,621px** vertical scroll across 32 cards (`8975px → 7354px`).
+  3. **Fees Cards (`src/components/demo/FeesView.tsx`)**: `"WhatsApp remind"` wrapped to 2 lines next to `Mark paid`. Used compact `"Remind"` label on `< sm` with `whitespace-nowrap` (full label on `sm:+`). Every card now aligns `Remind / ✓ Mark paid / ⋯` on 1 crisp row.
+  4. **Enquiry Cards (`src/components/demo/EnquiryView.tsx`)**: Red Trash button orphaned on a 2nd row. Made action bar single-line (`Call / WA / Admit / Trash`) with full labels kept on `sm:+`.
+  5. **Reports Action Bar (`src/components/demo/ReportsView.tsx`)**: `Payments CSV` orphaned on a 2nd row. Changed `< sm` to full-width month picker + `grid-cols-2` (`Students CSV` | `Payments CSV`).
+  6. **Dashboard Overdue Banner (`src/components/demo/DashboardView.tsx`)**: Aligned `Open fees →` cleanly top-right (`items-start justify-between`, `shrink-0 whitespace-nowrap`).
+  7. **PWA Install Banner (`src/components/PwaProvider.tsx`)**: Converted multi-line mobile overlay card into a compact single-row bar on `< sm` so it no longer covers half the screen.
+- **Per-Screen Audit Results (380×844, after fixes — ALL `hScroll=0px`, `clippedBtns=0`, `offscreenBtns=0`)**:
+  - `/` (Landing): PASS (`hScroll=0px`, `height=6283px`)
+  - `/login`: PASS (`hScroll=0px`, `height=844px`)
+  - `/demo?tab=dashboard`: PASS (`hScroll=0px`, `height=3344px`) — full header + aligned `Open fees →`
+  - `/demo?tab=seats`: PASS (`hScroll=0px`, `height=1387px`) — intentional internal horizontal row scroll
+  - `/demo?tab=students`: PASS (`hScroll=0px`, `height=7354px`) — 1-row card actions, no orphan icons
+  - `/demo?tab=fees`: PASS (`hScroll=0px`, `height=4412px`) — 1-row aligned card actions
+  - `/demo?tab=waiting` (Enquiry): PASS (`hScroll=0px`, `height=1119px`) — 1-row actions, no orphan trash
+  - `/demo?tab=attendance`: PASS (`hScroll=0px`, `height=2684px`)
+  - `/demo?tab=reports`: PASS (`hScroll=0px`, `height=4434px`) — 2-up CSV buttons
+  - `/demo?tab=settings`: PASS (`hScroll=0px`, `height=7173px`)
+  - `/demo?tab=requests`: PASS (`hScroll=0px`, `height=1042px`)
+  - More Bottom Sheet: PASS — all rows, badge, EN/Hinglish toggle, Home & Reset fit cleanly inside 844px
+- **Dependencies**: none added. No deploy/push performed.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors). Visually inspected before & after screenshots in `docs/mobile-audit/`.
+- **Files touched**: `.gitignore`, `src/components/demo/DemoApp.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/EnquiryView.tsx`, `src/components/demo/ReportsView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/PwaProvider.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 22 complete: receipt print preview dialog + hide Seat Map due filter for non-fees staff (agy)
 - **Receipt Print Preview (`src/components/ReceiptModal.tsx`)**:
   - Replaced direct native print call on the Receipt modal's **Print** button with an in-app **Receipt Print Preview** view (single-modal mode switch — zero nested modal z-index/Escape/scroll-lock conflicts).

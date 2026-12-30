@@ -60,7 +60,7 @@ export function ReportsView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <input
             type="month"
             aria-label={t.reports.monthAria}
@@ -68,22 +68,22 @@ export function ReportsView({
             onChange={(e) => {
               if (e.target.value) setMonthPrefix(e.target.value);
             }}
-            className="min-h-[40px] rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            className="col-span-2 min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 sm:w-auto"
           />
           <button
             type="button"
             onClick={() => exportStudentsCsv(state)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
           >
-            <IconDownload className="h-3.5 w-3.5" />
+            <IconDownload className="h-3.5 w-3.5 shrink-0" />
             {t.reports.studentsCsv}
           </button>
           <button
             type="button"
             onClick={() => exportPaymentsCsv(state, monthPrefix)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
           >
-            <IconDownload className="h-3.5 w-3.5" />
+            <IconDownload className="h-3.5 w-3.5 shrink-0" />
             {t.reports.paymentsCsv}
           </button>
         </div>

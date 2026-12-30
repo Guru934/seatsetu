@@ -394,12 +394,12 @@ export function DashboardView({
       {/* Overdue Alert Banner (strictly fees permission) */}
       {canFees && overdueStudents.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex items-start justify-between gap-2.5 sm:items-center">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
                 <IconAlert className="h-4.5 w-4.5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-[#881337]">
                   {t.dashboard.overdueBannerTitle(
                     overdueStudents.length,
@@ -414,7 +414,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate("fees")}
-              className="text-xs font-semibold text-[#881337] hover:underline"
+              className="shrink-0 whitespace-nowrap pt-0.5 text-xs font-semibold text-[#881337] hover:underline sm:pt-0"
             >
               {t.dashboard.openFees} →
             </button>

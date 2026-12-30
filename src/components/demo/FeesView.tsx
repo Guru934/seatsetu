@@ -689,15 +689,18 @@ export function FeesView({
                       <button
                         type="button"
                         onClick={() => setWaPreviewStudent(student)}
-                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-emerald-300 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"
                       >
-                        <IconWhatsApp className="h-3.5 w-3.5" />
-                        <span>{t.fees.waRemind}</span>
+                        <IconWhatsApp className="h-3.5 w-3.5 shrink-0" />
+                        <span className="sm:hidden">
+                          {lang === "hinglish" ? "Remind" : "Remind"}
+                        </span>
+                        <span className="hidden sm:inline">{t.fees.waRemind}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => openPayModal(student)}
-                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
                       >
                         <IconCheck className="h-3.5 w-3.5" />
                         <span>{t.fees.markPaid}</span>

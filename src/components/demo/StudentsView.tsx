@@ -576,22 +576,22 @@ export function StudentsView({
                     })()}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E2D9] pt-3">
+                  <div className="mt-3 flex flex-nowrap items-center gap-1.5 border-t border-[#E7E2D9] pt-3">
                     <a
                       href={getPhoneCallUrl(student.phone)}
-                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-2.5 text-xs font-semibold text-white transition hover:bg-teal-800"
                     >
-                      <IconPhone className="h-3.5 w-3.5" />
-                      <span>{lang === "hinglish" ? "Call" : "Call"}</span>
+                      <IconPhone className="h-3.5 w-3.5 shrink-0" />
+                      <span>Call</span>
                     </a>
                     <a
                       href={getWhatsAppChatUrl(student.phone)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-200 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
                     >
-                      <IconWhatsApp className="h-4 w-4" />
-                      <span>{lang === "hinglish" ? "Chat" : "Chat"}</span>
+                      <IconWhatsApp className="h-4 w-4 shrink-0" />
+                      <span>Chat</span>
                     </a>
                     {student.portalToken && (
                       <a
@@ -603,16 +603,14 @@ export function StudentsView({
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46]"
+                        className="inline-flex h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-200 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46]"
                         aria-label="Send portal link on WhatsApp"
                       >
-                        <IconWhatsApp className="h-4 w-4" />
-                        <span>
-                          {lang === "hinglish" ? "Portal WA" : "Portal"}
-                        </span>
+                        <IconWhatsApp className="h-4 w-4 shrink-0" />
+                        <span>{lang === "hinglish" ? "Portal" : "Portal"}</span>
                       </a>
                     )}
-                    <div className="relative">
+                    <div className="relative shrink-0">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -623,7 +621,7 @@ export function StudentsView({
                               : `mob-${student.id}`
                           );
                         }}
-                        className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E]"
+                        className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E]"
                         aria-label="More options"
                       >
                         <IconMore className="h-4 w-4" />
@@ -645,9 +643,7 @@ export function StudentsView({
                             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#92400E] hover:bg-[#FEF6E4]"
                           >
                             <IconWhatsApp className="h-3.5 w-3.5" />
-                            {lang === "hinglish"
-                              ? "Fee reminder WA"
-                              : "Fee reminder WA"}
+                            Fee reminder WA
                           </a>
                           {student.portalToken && (
                             <button
@@ -679,29 +675,36 @@ export function StudentsView({
                                 : "Reset portal link"}
                             </button>
                           )}
+                          {canAdmission && (
+                            <>
+                              <div className="my-1 border-t border-[#E7E2D9]" />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenPortalMenuId(null);
+                                  onEditStudent(student);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF7F2]"
+                              >
+                                <IconEdit className="h-3.5 w-3.5 text-[#57534E]" />
+                                {t.students.editAria}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenPortalMenuId(null);
+                                  onDeleteStudent(student);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-700 hover:bg-[#FDF0F2]"
+                              >
+                                <IconTrash className="h-3.5 w-3.5" />
+                                {t.students.deleteAria}
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
-                    {canAdmission && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onEditStudent(student)}
-                          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#44403C]"
-                          aria-label={t.students.editAria}
-                        >
-                          <IconEdit className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteStudent(student)}
-                          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700"
-                          aria-label={t.students.deleteAria}
-                        >
-                          <IconTrash className="h-4 w-4" />
-                        </button>
-                      </>
-                    )}
                   </div>
                 </div>
               );

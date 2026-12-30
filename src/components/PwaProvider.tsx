@@ -190,18 +190,18 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Subtle dismissible install banner */}
+      {/* Subtle dismissible install banner (compact single bar on mobile) */}
       {showInstallBanner && (!updateReady || updateDismissed) && (
-        <div className="fixed bottom-20 left-1/2 z-40 w-[calc(100%-24px)] max-w-md -translate-x-1/2 rounded-2xl border border-[#CCE3DF] bg-white p-3.5 shadow-lg md:bottom-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
-              <IconSmartphone className="h-4.5 w-4.5" />
+        <div className="fixed bottom-20 left-1/2 z-40 w-[calc(100%-24px)] max-w-md -translate-x-1/2 rounded-2xl border border-[#CCE3DF] bg-white px-3 py-2.5 shadow-lg sm:p-3.5 md:bottom-5">
+          <div className="flex items-center gap-2.5 sm:items-start sm:gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white sm:h-9 sm:w-9">
+              <IconSmartphone className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-[#1C1917]">
+              <p className="truncate text-xs font-semibold text-[#1C1917]">
                 {t.pwa.bannerTitle}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#57534E]">
+              <p className="mt-0.5 hidden text-[11px] text-[#57534E] sm:block">
                 {promptEvent ? t.pwa.bannerSub : t.pwa.iosBannerSub}
               </p>
               {iosGuideOpen && (
@@ -210,7 +210,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
                   <span>{t.pwa.iosSteps}</span>
                 </p>
               )}
-              <div className="mt-2.5 flex items-center gap-2">
+              <div className="mt-2.5 hidden items-center gap-2 sm:flex">
                 {promptEvent ? (
                   <button
                     type="button"
@@ -237,11 +237,30 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
             </div>
+            <div className="flex shrink-0 items-center gap-1 sm:hidden">
+              {promptEvent ? (
+                <button
+                  type="button"
+                  onClick={() => void triggerInstall()}
+                  className="min-h-[32px] whitespace-nowrap rounded-lg bg-teal-700 px-2.5 text-[11px] font-semibold text-white"
+                >
+                  {t.pwa.installBtn}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIosGuideOpen((v) => !v)}
+                  className="min-h-[32px] whitespace-nowrap rounded-lg bg-teal-700 px-2.5 text-[11px] font-semibold text-white"
+                >
+                  {t.pwa.iosHowBtn}
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={dismissBanner}
               aria-label={t.common.closeModal}
-              className="rounded-lg p-1 text-[#78716C] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
+              className="shrink-0 rounded-lg p-1 text-[#78716C] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
             >
               <IconX className="h-4 w-4" />
             </button>
