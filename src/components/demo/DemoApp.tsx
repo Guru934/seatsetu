@@ -1720,7 +1720,6 @@ export function DemoApp({
               onNavigate={(nextTab) => {
                 if (isTabAllowed(nextTab)) setTab(nextTab);
               }}
-              onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
               onAssignWaitingMatch={handleAssignWaitingToSeat}
               onOpenAddStudent={() => {
                 if (!canAdmission) return;
@@ -1748,10 +1747,7 @@ export function DemoApp({
                 if (!canAdmission) return;
                 handleDeleteStudent(st);
               }}
-              onMarkPaid={(st) => {
-                if (!canFees) return;
-                handleMarkPaid(st, "UPI");
-              }}
+              onOpenFees={canFees ? () => setTab("fees") : undefined}
               onOpenSettings={() => {
                 if (isOwner) setTab("settings");
               }}
@@ -1763,7 +1759,6 @@ export function DemoApp({
             <StudentsView
               state={state}
               canAdmission={canAdmission}
-              canFees={canFees}
               onAddStudent={() => {
                 if (!canAdmission) return;
                 setEditingStudent(null);
@@ -1781,10 +1776,6 @@ export function DemoApp({
               onDeleteStudent={(st) => {
                 if (!canAdmission) return;
                 handleDeleteStudent(st);
-              }}
-              onMarkPaid={(st) => {
-                if (!canFees) return;
-                handleMarkPaid(st, "UPI");
               }}
               onResetPortalToken={isOwner ? handleResetPortalToken : undefined}
               onCopyToast={showToast}

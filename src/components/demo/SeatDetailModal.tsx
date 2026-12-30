@@ -37,7 +37,7 @@ interface SeatDetailModalProps {
   ) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onMarkPaid: (student: Student) => void;
+  onOpenFees?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -50,7 +50,7 @@ export function SeatDetailModal({
   onAssignWaitingToSeat,
   onEditStudent,
   onDeleteStudent,
-  onMarkPaid,
+  onOpenFees,
   onOpenSettings,
 }: SeatDetailModalProps) {
   const { t, lang } = useLanguage();
@@ -114,16 +114,18 @@ export function SeatDetailModal({
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => {
-              onMarkPaid(student);
-              onClose();
-            }}
-            className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
-          >
-            {t.seatMap.markPaidBtn}
-          </button>
+          {onOpenFees && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenFees();
+              }}
+              className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              {lang === "hinglish" ? "Fees me kholein" : "Open in Fees"}
+            </button>
+          )}
           <a
             href={getWhatsAppReminderUrl(student, settings, lang)}
             target="_blank"

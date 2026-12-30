@@ -5,6 +5,27 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 19 complete: single payment flow (Fees only) & Students card cleanup (agy)
+- **Goal**: Removed duplicate silent-UPI `Mark paid` buttons outside `FeesView` so **Fees** (with its Cash/UPI/date/note sheet) is the single source of truth for recording payments.
+- **Changes**:
+  - **`src/lib/seat-utils.ts`**: Added pure helpers `getWhatsAppChatUrl(phone)` (direct `wa.me/<phone>` chat with no prefilled reminder text) and `getPhoneCallUrl(phone)` (`tel:+91...`).
+  - **`src/components/demo/StudentsView.tsx`**:
+    - Removed `onMarkPaid` and unused `canFees` props.
+    - Mobile cards: added due/balance status chip (`Due <date> · ₹<balance>` / `Baki <date> · ₹<balance>` when overdue, due within 7 days, or partial/discount; `Paid up to <date>` / `<date> tak paid` otherwise). Replaced **Mark paid** button with direct **Call** and **Chat** (plain WhatsApp chat, no reminder text). Kept **Portal WA** button intact.
+    - Desktop table: replaced main reminder icon button with **Call** + direct **Chat** icon buttons, kept **Portal** button intact.
+    - Moved **Fee reminder WA** into the `⋯` overflow menu on both mobile cards and desktop rows (always available even when no `portalToken`).
+  - **`src/components/demo/DashboardView.tsx`**: Replaced duplicate `Mark paid` buttons in both the overdue banner and fees-due-this-week list with **Fees me pay / Open Fees** buttons navigating to the Fees page (`onNavigate("fees")`). Removed `onMarkPaid` prop.
+  - **`src/components/demo/SeatDetailModal.tsx` & `src/components/demo/SeatMapView.tsx`**: Replaced `Mark paid (+1 mo)` with **Fees me kholein / Open in Fees** (shown only when `onOpenFees` is passed, i.e., user has `fees` permission). Replaced `onMarkPaid` prop with `onOpenFees`.
+  - **`src/components/demo/DemoApp.tsx`**: Removed `onMarkPaid={(st) => handleMarkPaid(st, "UPI")}` from `DashboardView`, `SeatMapView`, and `StudentsView`. Passed `onOpenFees={canFees ? () => setTab("fees") : undefined}` to `SeatMapView`. Kept `FeesView` untouched as the single payment recording place.
+- **Verification**:
+  - `grep -rn "onMarkPaid" src/` confirms only `FeesView.tsx` and `DemoApp.tsx` (wiring `FeesView`).
+  - `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Dependencies**: none added. EN/Hinglish both supported. No deploy/push performed.
+- **Files touched**: `src/lib/seat-utils.ts`, `src/components/demo/StudentsView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/SeatDetailModal.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/DemoApp.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse verifies mobile (~380px) Students cards, Dashboard, Seat Detail modal, and Fees Cash/UPI sheet, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 18 complete: demo-ready fixes & unified occupancy (agy)
 - **1. Unified Shift-Wise Occupancy (`src/lib/seat-occupancy.ts`, `reports.ts`, `DashboardView.tsx`, `ReportsView.tsx`)**:
   - Added single source of truth `computeLibraryOccupancySummary(settings, students)` used by **Dashboard** and **Reports** — mathematically identical to **Seat Map** filter counts (`computeSeatFilterCounts`).

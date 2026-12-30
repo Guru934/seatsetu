@@ -53,7 +53,7 @@ interface SeatMapViewProps {
   ) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onMarkPaid: (student: Student) => void;
+  onOpenFees?: () => void;
   onOpenSettings: () => void;
   onUpdateSettings: (next: LibrarySettings, toastMessage?: string) => void;
 }
@@ -64,7 +64,7 @@ export function SeatMapView({
   onAssignWaitingToSeat,
   onEditStudent,
   onDeleteStudent,
-  onMarkPaid,
+  onOpenFees,
   onOpenSettings,
   onUpdateSettings,
 }: SeatMapViewProps) {
@@ -749,7 +749,7 @@ export function SeatMapView({
         onAssignWaitingToSeat={onAssignWaitingToSeat}
         onEditStudent={onEditStudent}
         onDeleteStudent={onDeleteStudent}
-        onMarkPaid={onMarkPaid}
+        onOpenFees={onOpenFees}
         onOpenSettings={onOpenSettings}
       />
     </div>

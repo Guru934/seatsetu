@@ -6,6 +6,7 @@ import {
   IconCopy,
   IconEdit,
   IconMore,
+  IconPhone,
   IconPlus,
   IconRefresh,
   IconSearch,
@@ -26,7 +27,9 @@ import {
 import { getStudentBalanceSummary } from "@/lib/payments";
 import {
   formatStudentSeatLabel,
+  getPhoneCallUrl,
   getShiftLabel,
+  getWhatsAppChatUrl,
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import { AppState, Shift, Student } from "@/lib/types";
@@ -34,11 +37,9 @@ import { AppState, Shift, Student } from "@/lib/types";
 interface StudentsViewProps {
   state: AppState;
   canAdmission?: boolean;
-  canFees?: boolean;
   onAddStudent: () => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onMarkPaid: (student: Student) => void;
   onResetPortalToken?: (student: Student) => void;
   onCopyToast?: (msg: string) => void;
   onOpenImport?: () => void;
@@ -48,11 +49,9 @@ interface StudentsViewProps {
 export function StudentsView({
   state,
   canAdmission = true,
-  canFees = true,
   onAddStudent,
   onEditStudent,
   onDeleteStudent,
-  onMarkPaid,
   onResetPortalToken,
   onCopyToast,
   onOpenImport,
@@ -345,97 +344,125 @@ export function StudentsView({
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
-                            {student.portalToken && (
-                              <>
-                                <a
-                                  href={buildPortalLinkWhatsAppUrl(
-                                    student,
-                                    getPortalUrl(student.portalToken),
-                                    settings,
-                                    lang
-                                  )}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={
-                                    lang === "hinglish"
-                                      ? "Portal link WhatsApp bhejein"
-                                      : "Send portal link on WhatsApp"
-                                  }
-                                  aria-label="Send portal link on WhatsApp"
-                                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-[#EFFAF5] px-2 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100"
-                                >
-                                  <IconWhatsApp className="h-3.5 w-3.5" />
-                                  <span>Portal</span>
-                                </a>
-                                <div className="relative">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setOpenPortalMenuId((curr) =>
-                                        curr === `desk-${student.id}`
-                                          ? null
-                                          : `desk-${student.id}`
-                                      );
-                                    }}
-                                    title={
-                                      lang === "hinglish"
-                                        ? "Portal options"
-                                        : "Portal options"
-                                    }
-                                    aria-label="Portal options"
-                                    className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#57534E] transition hover:bg-[#FAF7F2]"
-                                  >
-                                    <IconMore className="h-4 w-4" />
-                                  </button>
-                                  {openPortalMenuId === `desk-${student.id}` && (
-                                    <div
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-[#E7E2D9] bg-white p-1.5 shadow-lg"
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          handleCopyPortal(student);
-                                          setOpenPortalMenuId(null);
-                                        }}
-                                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF7F2]"
-                                      >
-                                        <IconCopy className="h-3.5 w-3.5 text-teal-700" />
-                                        {lang === "hinglish"
-                                          ? "Portal link copy"
-                                          : "Copy portal link"}
-                                      </button>
-                                      {onResetPortalToken && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            onResetPortalToken(student);
-                                            setOpenPortalMenuId(null);
-                                          }}
-                                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#44403C] hover:bg-[#FAF7F2]"
-                                        >
-                                          <IconRefresh className="h-3.5 w-3.5 text-[#57534E]" />
-                                          {lang === "hinglish"
-                                            ? "Portal link reset"
-                                            : "Reset portal link"}
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              </>
-                            )}
                             <a
-                              href={getWhatsAppReminderUrl(student, settings, lang)}
+                              href={getPhoneCallUrl(student.phone)}
+                              title={lang === "hinglish" ? "Call karein" : "Call"}
+                              aria-label={`Call ${student.name}`}
+                              className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                            >
+                              <IconPhone className="h-4 w-4" />
+                            </a>
+                            <a
+                              href={getWhatsAppChatUrl(student.phone)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={t.students.waAria}
-                              aria-label={t.students.waAria}
-                              className="rounded-lg border border-amber-200 bg-[#FEF6E4] p-2 text-[#92400E] transition hover:bg-amber-100"
+                              title={
+                                lang === "hinglish"
+                                  ? "WhatsApp chat"
+                                  : "WhatsApp chat"
+                              }
+                              aria-label={`WhatsApp chat with ${student.name}`}
+                              className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-2 text-[#065F46] transition hover:bg-emerald-100"
                             >
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
+                            {student.portalToken && (
+                              <a
+                                href={buildPortalLinkWhatsAppUrl(
+                                  student,
+                                  getPortalUrl(student.portalToken),
+                                  settings,
+                                  lang
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={
+                                  lang === "hinglish"
+                                    ? "Portal link WhatsApp bhejein"
+                                    : "Send portal link on WhatsApp"
+                                }
+                                aria-label="Send portal link on WhatsApp"
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-[#EFFAF5] px-2 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                              >
+                                <IconWhatsApp className="h-3.5 w-3.5" />
+                                <span>Portal</span>
+                              </a>
+                            )}
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenPortalMenuId((curr) =>
+                                    curr === `desk-${student.id}`
+                                      ? null
+                                      : `desk-${student.id}`
+                                  );
+                                }}
+                                title={
+                                  lang === "hinglish"
+                                    ? "More options"
+                                    : "More options"
+                                }
+                                aria-label="More options"
+                                className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#57534E] transition hover:bg-[#FAF7F2]"
+                              >
+                                <IconMore className="h-4 w-4" />
+                              </button>
+                              {openPortalMenuId === `desk-${student.id}` && (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="absolute right-0 z-20 mt-1 w-44 rounded-xl border border-[#E7E2D9] bg-white p-1.5 shadow-lg"
+                                >
+                                  <a
+                                    href={getWhatsAppReminderUrl(
+                                      student,
+                                      settings,
+                                      lang
+                                    )}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => setOpenPortalMenuId(null)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#92400E] hover:bg-[#FEF6E4]"
+                                  >
+                                    <IconWhatsApp className="h-3.5 w-3.5" />
+                                    {lang === "hinglish"
+                                      ? "Fee reminder WA"
+                                      : "Fee reminder WA"}
+                                  </a>
+                                  {student.portalToken && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        handleCopyPortal(student);
+                                        setOpenPortalMenuId(null);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF7F2]"
+                                    >
+                                      <IconCopy className="h-3.5 w-3.5 text-teal-700" />
+                                      {lang === "hinglish"
+                                        ? "Portal link copy"
+                                        : "Copy portal link"}
+                                    </button>
+                                  )}
+                                  {student.portalToken && onResetPortalToken && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onResetPortalToken(student);
+                                        setOpenPortalMenuId(null);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#44403C] hover:bg-[#FAF7F2]"
+                                    >
+                                      <IconRefresh className="h-3.5 w-3.5 text-[#57534E]" />
+                                      {lang === "hinglish"
+                                        ? "Portal link reset"
+                                        : "Reset portal link"}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                             {canAdmission && (
                               <>
                                 <button
@@ -523,114 +550,138 @@ export function StudentsView({
                     </span>
                     {(() => {
                       const bal = getStudentBalanceSummary(student);
-                      if (!bal.hasPartialOrDiscount) return null;
+                      const dueDateShort = formatDateShort(student.feeDueDate);
+                      if (diff < 0 || diff <= 7 || bal.hasPartialOrDiscount) {
+                        return (
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-semibold ${
+                              diff < 0
+                                ? "bg-rose-100 text-[#881337]"
+                                : "bg-[#FEF6E4] text-[#92400E]"
+                            }`}
+                          >
+                            {lang === "hinglish"
+                              ? `Baki ${dueDateShort} · ${formatINR(bal.balanceDue)}`
+                              : `Due ${dueDateShort} · ${formatINR(bal.balanceDue)}`}
+                          </span>
+                        );
+                      }
                       return (
-                        <span className="rounded-md bg-[#FEF6E4] px-2 py-0.5 font-semibold text-[#92400E]">
-                          {t.fees.balanceDue}: {formatINR(bal.balanceDue)}
+                        <span className="rounded-md bg-[#EFFAF5] px-2 py-0.5 font-semibold text-[#065F46]">
+                          {lang === "hinglish"
+                            ? `${dueDateShort} tak paid`
+                            : `Paid up to ${dueDateShort}`}
                         </span>
                       );
                     })()}
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E2D9] pt-3">
-                    {canFees && (
+                    <a
+                      href={getPhoneCallUrl(student.phone)}
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+                    >
+                      <IconPhone className="h-3.5 w-3.5" />
+                      <span>{lang === "hinglish" ? "Call" : "Call"}</span>
+                    </a>
+                    <a
+                      href={getWhatsAppChatUrl(student.phone)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                    >
+                      <IconWhatsApp className="h-4 w-4" />
+                      <span>{lang === "hinglish" ? "Chat" : "Chat"}</span>
+                    </a>
+                    {student.portalToken && (
+                      <a
+                        href={buildPortalLinkWhatsAppUrl(
+                          student,
+                          getPortalUrl(student.portalToken),
+                          settings,
+                          lang
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46]"
+                        aria-label="Send portal link on WhatsApp"
+                      >
+                        <IconWhatsApp className="h-4 w-4" />
+                        <span>
+                          {lang === "hinglish" ? "Portal WA" : "Portal"}
+                        </span>
+                      </a>
+                    )}
+                    <div className="relative">
                       <button
                         type="button"
-                        onClick={() => onMarkPaid(student)}
-                        className="min-h-[42px] flex-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenPortalMenuId((curr) =>
+                            curr === `mob-${student.id}`
+                              ? null
+                              : `mob-${student.id}`
+                          );
+                        }}
+                        className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E]"
+                        aria-label="More options"
                       >
-                        {t.students.markPaid}
+                        <IconMore className="h-4 w-4" />
                       </button>
-                    )}
-                    {student.portalToken && (
-                      <>
-                        <a
-                          href={buildPortalLinkWhatsAppUrl(
-                            student,
-                            getPortalUrl(student.portalToken),
-                            settings,
-                            lang
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46]"
-                          aria-label="Send portal link on WhatsApp"
+                      {openPortalMenuId === `mob-${student.id}` && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 bottom-12 z-20 w-44 rounded-xl border border-[#E7E2D9] bg-white p-1.5 shadow-lg"
                         >
-                          <IconWhatsApp className="h-4 w-4" />
-                          <span>
-                            {lang === "hinglish" ? "Portal WA" : "Portal"}
-                          </span>
-                        </a>
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenPortalMenuId((curr) =>
-                                curr === `mob-${student.id}`
-                                  ? null
-                                  : `mob-${student.id}`
-                              );
-                            }}
-                            className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E]"
-                            aria-label="More options"
+                          <a
+                            href={getWhatsAppReminderUrl(
+                              student,
+                              settings,
+                              lang
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setOpenPortalMenuId(null)}
+                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#92400E] hover:bg-[#FEF6E4]"
                           >
-                            <IconMore className="h-4 w-4" />
-                          </button>
-                          {openPortalMenuId === `mob-${student.id}` && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 bottom-12 z-20 w-44 rounded-xl border border-[#E7E2D9] bg-white p-1.5 shadow-lg"
+                            <IconWhatsApp className="h-3.5 w-3.5" />
+                            {lang === "hinglish"
+                              ? "Fee reminder WA"
+                              : "Fee reminder WA"}
+                          </a>
+                          {student.portalToken && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleCopyPortal(student);
+                                setOpenPortalMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF7F2]"
                             >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  handleCopyPortal(student);
-                                  setOpenPortalMenuId(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#1C1917] hover:bg-[#FAF7F2]"
-                              >
-                                <IconCopy className="h-3.5 w-3.5 text-teal-700" />
-                                {lang === "hinglish"
-                                  ? "Portal link copy"
-                                  : "Copy portal link"}
-                              </button>
-                              <a
-                                href={getWhatsAppReminderUrl(
-                                  student,
-                                  settings,
-                                  lang
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => setOpenPortalMenuId(null)}
-                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#92400E] hover:bg-[#FEF6E4]"
-                              >
-                                <IconWhatsApp className="h-3.5 w-3.5" />
-                                {lang === "hinglish"
-                                  ? "Fee reminder WA"
-                                  : "Fee reminder WA"}
-                              </a>
-                              {onResetPortalToken && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onResetPortalToken(student);
-                                    setOpenPortalMenuId(null);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#44403C] hover:bg-[#FAF7F2]"
-                                >
-                                  <IconRefresh className="h-3.5 w-3.5 text-[#57534E]" />
-                                  {lang === "hinglish"
-                                    ? "Portal link reset"
-                                    : "Reset portal link"}
-                                </button>
-                              )}
-                            </div>
+                              <IconCopy className="h-3.5 w-3.5 text-teal-700" />
+                              {lang === "hinglish"
+                                ? "Portal link copy"
+                                : "Copy portal link"}
+                            </button>
+                          )}
+                          {student.portalToken && onResetPortalToken && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onResetPortalToken(student);
+                                setOpenPortalMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#44403C] hover:bg-[#FAF7F2]"
+                            >
+                              <IconRefresh className="h-3.5 w-3.5 text-[#57534E]" />
+                              {lang === "hinglish"
+                                ? "Portal link reset"
+                                : "Reset portal link"}
+                            </button>
                           )}
                         </div>
-                      </>
-                    )}
+                      )}
+                    </div>
                     {canAdmission && (
                       <>
                         <button

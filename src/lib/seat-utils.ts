@@ -395,6 +395,17 @@ export function getWhatsAppReminderUrl(
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
+/** Direct WhatsApp chat link without any prefilled reminder text. */
+export function getWhatsAppChatUrl(phone: string): string {
+  return `https://wa.me/${cleanPhoneForWhatsApp(phone)}`;
+}
+
+/** Direct phone dialer link. */
+export function getPhoneCallUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  return `tel:+${digits.length === 10 ? `91${digits}` : digits}`;
+}
+
 export interface FreeSeatOption {
   blockId: string;
   blockName: string;

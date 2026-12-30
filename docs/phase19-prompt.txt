@@ -1,0 +1,12 @@
+SeatSetu Phase 19 chhota UI fix: Students card se duplicate Mark paid hatao. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+GURU KA POINT: Mark paid do jagah hai — Fees me (Cash/UPI sheet ke saath, sahi) aur Students card me (bina method pooche, default lag jata hai). Same cheez do jagah owner ko confuse karegi. Fees hi payment ki jagah hai. Students card me Mark paid ki jagah koi kaam ki detail/action rakho.
+
+CHANGES:
+1. Students card se "Mark paid" button hatao. Uski jagah student ki kaam ki jaankari/action: due date ya balance chip (jaise "Due 5 Jan · ₹600" ya "Paid up to 5 Feb"), aur main button "Call" ya "WhatsApp chat" (seedha chat, reminder wala ready text nahi — woh Fees me hi rahe). Portal button waise hi rahe.
+2. Students card ke ⋯ menu me Fee reminder WA rehne do (kabhi-kabhi kaam aata hai) lekin main button mat banao.
+3. Fees page hi ekmatra payment jagah: wahan Mark paid sheet Cash/UPI ke saath waise hi.
+4. Kahin aur bhi duplicate payment action ho (dashboard quick action type) toh wahi rule: payment sirf Fees se, baaki jagah Fees page par le jao.
+
+Rules: nayi dependency nahi; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push mat karo, Muse karega.

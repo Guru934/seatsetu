@@ -57,7 +57,6 @@ interface DashboardViewProps {
       | "reports"
       | "settings"
   ) => void;
-  onMarkPaid: (student: Student) => void;
   onOpenAddStudent: () => void;
   onAssignWaitingMatch?: (
     entry: WaitingEntry,
@@ -73,7 +72,6 @@ export function DashboardView({
   canFees = true,
   canReports = true,
   onNavigate,
-  onMarkPaid,
   onOpenAddStudent,
   onAssignWaitingMatch,
 }: DashboardViewProps) {
@@ -508,10 +506,10 @@ export function DashboardView({
                     </a>
                     <button
                       type="button"
-                      onClick={() => onMarkPaid(student)}
+                      onClick={() => onNavigate("fees")}
                       className="min-h-[38px] rounded-xl bg-rose-700 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-800"
                     >
-                      {t.dashboard.markPaid}
+                      {lang === "hinglish" ? "Fees me pay" : "Open Fees"}
                     </button>
                   </div>
                 </div>
@@ -607,10 +605,10 @@ export function DashboardView({
                         </a>
                         <button
                           type="button"
-                          onClick={() => onMarkPaid(student)}
+                          onClick={() => onNavigate("fees")}
                           className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
                         >
-                          {t.dashboard.markPaid}
+                          {lang === "hinglish" ? "Fees me pay" : "Open Fees"}
                         </button>
                       </div>
                     )}
