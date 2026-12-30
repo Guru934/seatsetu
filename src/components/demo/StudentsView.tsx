@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconEdit,
   IconPlus,
@@ -36,6 +37,7 @@ export function StudentsView({
   onDeleteStudent,
   onMarkPaid,
 }: StudentsViewProps) {
+  const { t, lang } = useLanguage();
   const { settings, students } = state;
   const [query, setQuery] = useState("");
   const [shiftFilter, setShiftFilter] = useState<"all" | Shift>("all");
@@ -78,33 +80,33 @@ export function StudentsView({
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Students Directory
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-[28px]">
+            {t.students.title}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Total {students.length} enrolled students • Search, add, edit ya remove karein
+          <p className="mt-0.5 text-sm text-[#57534E]">
+            {t.students.subtitle(students.length)}
           </p>
         </div>
         <button
           type="button"
           onClick={onAddStudent}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
         >
           <IconPlus className="h-4 w-4" />
-          Add Student
+          {t.students.addStudent}
         </button>
       </div>
 
       {/* Search + Shift Filter */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E]" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, phone, seat or exam (BPSC, SSC...)"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-100"
+            placeholder={t.students.searchPlaceholder}
+            className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] pl-9 pr-3 text-sm outline-none transition focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-700/15"
           />
         </div>
 
@@ -112,13 +114,13 @@ export function StudentsView({
           <button
             type="button"
             onClick={() => setShiftFilter("all")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition ${
               shiftFilter === "all"
                 ? "bg-teal-700 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                : "border border-[#E7E2D9] bg-[#FAF7F2] text-[#44403C] hover:bg-[#F4EFE6]"
             }`}
           >
-            All Shifts
+            {t.students.allShifts}
           </button>
           {settings.shifts.map((sh) => {
             const active = shiftFilter === sh.id;
@@ -127,10 +129,10 @@ export function StudentsView({
                 key={sh.id}
                 type="button"
                 onClick={() => setShiftFilter(sh.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition ${
                   active
                     ? "bg-teal-700 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    : "border border-[#E7E2D9] bg-[#FAF7F2] text-[#44403C] hover:bg-[#F4EFE6]"
                 }`}
               >
                 {sh.name}
@@ -140,67 +142,68 @@ export function StudentsView({
           <button
             type="button"
             onClick={() => setOnlyOverdue((v) => !v)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`min-h-[36px] rounded-lg px-3 text-xs font-semibold transition ${
               onlyOverdue
                 ? "bg-rose-700 text-white"
                 : overdueCount > 0
-                ? "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                ? "border border-rose-200 bg-[#FDF0F2] text-[#881337] hover:bg-rose-100"
+                : "border border-[#E7E2D9] bg-[#FAF7F2] text-[#44403C] hover:bg-[#F4EFE6]"
             }`}
           >
-            Overdue ({overdueCount})
+            {t.students.overdueFilter(overdueCount)}
           </button>
         </div>
       </div>
 
       {/* Empty State */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-base font-bold text-slate-900">
-            Koi student nahi mila
+        <div className="rounded-2xl border border-dashed border-[#D6CFC2] bg-white px-6 py-12 text-center">
+          <p className="text-base font-semibold text-[#1C1917]">
+            {t.students.emptyTitle}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Search filter clear karein ya naya student add karein.
+          <p className="mt-1 text-sm text-[#57534E]">
+            {t.students.emptySub}
           </p>
-          <div className="mt-4 flex items-center justify-center gap-2">
-            {(query || shiftFilter !== "all") && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {(query || shiftFilter !== "all" || onlyOverdue) && (
               <button
                 type="button"
                 onClick={() => {
                   setQuery("");
                   setShiftFilter("all");
+                  setOnlyOverdue(false);
                 }}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="min-h-[40px] rounded-xl border border-[#D6CFC2] bg-white px-4 text-sm font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
               >
-                Clear Filter
+                {t.students.clearFilter}
               </button>
             )}
             <button
               type="button"
               onClick={onAddStudent}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+              className="min-h-[40px] rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
             >
-              Add Student
+              {t.students.addStudent}
             </button>
           </div>
         </div>
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E7E2D9] bg-white md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-[#E7E2D9] bg-[#FAF7F2] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                   <tr>
-                    <th className="px-4 py-3">Student</th>
-                    <th className="px-4 py-3">Seat & Shift</th>
-                    <th className="px-4 py-3">Exam</th>
-                    <th className="px-4 py-3">Monthly Fee</th>
-                    <th className="px-4 py-3">Due Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">{t.students.colStudent}</th>
+                    <th className="px-4 py-3">{t.students.colSeatShift}</th>
+                    <th className="px-4 py-3">{t.students.colExam}</th>
+                    <th className="px-4 py-3">{t.students.colFee}</th>
+                    <th className="px-4 py-3">{t.students.colDue}</th>
+                    <th className="px-4 py-3 text-right">{t.students.colActions}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E7E2D9]">
                   {filtered.map((student) => {
                     const diff = daysUntil(student.feeDueDate);
                     const seatLabel = formatStudentSeatLabel(
@@ -213,48 +216,48 @@ export function StudentsView({
                         key={student.id}
                         className={`transition ${
                           diff < 0
-                            ? "bg-rose-50/50 hover:bg-rose-50"
-                            : "hover:bg-slate-50/70"
+                            ? "bg-[#FDF0F2]/60 hover:bg-[#FDF0F2]"
+                            : "hover:bg-[#FAF7F2]/70"
                         }`}
                       >
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">
+                          <p className="font-semibold text-[#1C1917]">
                             {student.name}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            +91 {student.phone} • Joined{" "}
+                          <p className="text-xs text-[#57534E]">
+                            +91 {student.phone} · {t.students.joinedPrefix}{" "}
                             {formatDateShort(student.joinDate)}
                           </p>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className="inline-flex items-center rounded-lg border border-[#E7E2D9] bg-[#FAF7F2] px-2 py-0.5 text-xs font-semibold text-[#1C1917]">
                             {seatLabel}
                           </span>
-                          <span className="ml-2 text-xs font-medium text-slate-600">
+                          <span className="ml-2 text-xs font-medium text-[#57534E]">
                             {getShiftLabel(settings, student.shift)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                          <span className="rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 py-0.5 text-xs font-semibold text-[#115E59]">
                             {student.examTarget}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#1C1917]">
                           {formatINR(student.monthlyFee)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               diff < 0
-                                ? "bg-rose-100 text-rose-700"
+                                ? "bg-[#FDF0F2] text-[#881337]"
                                 : diff <= 3
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-emerald-50 text-emerald-700"
+                                ? "bg-[#FEF6E4] text-[#92400E]"
+                                : "bg-[#EFFAF5] text-[#065F46]"
                             }`}
                           >
-                            {formatDueBadge(student.feeDueDate)}
+                            {formatDueBadge(student.feeDueDate, lang)}
                           </span>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
+                          <p className="mt-0.5 text-[11px] text-[#57534E]">
                             {formatDateShort(student.feeDueDate)}
                           </p>
                         </td>
@@ -264,24 +267,27 @@ export function StudentsView({
                               href={getWhatsAppReminderUrl(student, settings)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title="Send WhatsApp Reminder"
-                              className="rounded-lg border border-emerald-200 bg-emerald-50 p-1.5 text-emerald-700 transition hover:bg-emerald-100"
+                              title={t.students.waAria}
+                              aria-label={t.students.waAria}
+                              className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-2 text-[#065F46] transition hover:bg-emerald-100"
                             >
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
                             <button
                               type="button"
                               onClick={() => onEditStudent(student)}
-                              title="Edit student"
-                              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                              title={t.students.editAria}
+                              aria-label={t.students.editAria}
+                              className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
                             >
                               <IconEdit className="h-4 w-4" />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteStudent(student)}
-                              title="Remove student"
-                              className="rounded-lg border border-rose-200 bg-white p-1.5 text-rose-600 transition hover:bg-rose-50"
+                              title={t.students.deleteAria}
+                              aria-label={t.students.deleteAria}
+                              className="rounded-lg border border-rose-200 bg-white p-2 text-rose-700 transition hover:bg-[#FDF0F2]"
                             >
                               <IconTrash className="h-4 w-4" />
                             </button>
@@ -307,74 +313,77 @@ export function StudentsView({
               return (
                 <div
                   key={student.id}
-                  className={`rounded-2xl border p-4 shadow-sm ${
+                  className={`rounded-2xl border p-4 ${
                     diff < 0
-                      ? "border-rose-300 bg-rose-50/40"
-                      : "border-slate-200 bg-white"
+                      ? "border-rose-300 bg-[#FDF0F2]/60"
+                      : "border-[#E7E2D9] bg-white"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-slate-900">{student.name}</p>
-                      <p className="text-xs text-slate-500">
-                        +91 {student.phone} • {student.examTarget}
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[#1C1917]">
+                        {student.name}
+                      </p>
+                      <p className="text-xs text-[#57534E]">
+                        +91 {student.phone} · {student.examTarget}
                       </p>
                     </div>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         diff < 0
-                          ? "bg-rose-100 text-rose-700"
+                          ? "bg-rose-100 text-[#881337]"
                           : diff <= 3
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-emerald-50 text-emerald-700"
+                          ? "bg-[#FEF6E4] text-[#92400E]"
+                          : "bg-[#EFFAF5] text-[#065F46]"
                       }`}
                     >
-                      {formatDueBadge(student.feeDueDate)}
+                      {formatDueBadge(student.feeDueDate, lang)}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-800">
-                      Seat {seatLabel}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[#44403C]">
+                    <span className="rounded-md border border-[#E7E2D9] bg-[#FAF7F2] px-2 py-0.5 font-semibold text-[#1C1917]">
+                      {t.common.seat} {seatLabel}
                     </span>
-                    <span className="rounded-md bg-teal-50 px-2 py-0.5 font-medium text-teal-800">
+                    <span className="rounded-md border border-[#CCE3DF] bg-[#EEF6F4] px-2 py-0.5 font-medium text-[#115E59]">
                       {getShiftLabel(settings, student.shift)}
                     </span>
-                    <span className="font-bold text-slate-900">
-                      {formatINR(student.monthlyFee)}/mo
+                    <span className="font-semibold text-[#1C1917]">
+                      {formatINR(student.monthlyFee)}
+                      {t.common.perMonth}
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
+                  <div className="mt-3 flex items-center gap-2 border-t border-[#E7E2D9] pt-3">
                     <button
                       type="button"
                       onClick={() => onMarkPaid(student)}
-                      className="flex-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white"
+                      className="min-h-[42px] flex-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white"
                     >
-                      Mark Paid
+                      {t.students.markPaid}
                     </button>
                     <a
                       href={getWhatsAppReminderUrl(student, settings)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-700"
-                      aria-label="WhatsApp reminder"
+                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-emerald-200 bg-[#EFFAF5] text-[#065F46]"
+                      aria-label={t.students.waAria}
                     >
                       <IconWhatsApp className="h-4 w-4" />
                     </a>
                     <button
                       type="button"
                       onClick={() => onEditStudent(student)}
-                      className="rounded-lg border border-slate-200 p-2 text-slate-600"
-                      aria-label="Edit student"
+                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#44403C]"
+                      aria-label={t.students.editAria}
                     >
                       <IconEdit className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteStudent(student)}
-                      className="rounded-lg border border-rose-200 p-2 text-rose-600"
-                      aria-label="Delete student"
+                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700"
+                      aria-label={t.students.deleteAria}
                     >
                       <IconTrash className="h-4 w-4" />
                     </button>

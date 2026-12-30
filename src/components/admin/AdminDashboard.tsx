@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Modal } from "@/components/Modal";
 import {
   IconAlert,
@@ -42,30 +44,9 @@ function formatShortDate(iso: string | null): string {
   });
 }
 
-function getStatusBadge(row: AdminLibraryRow) {
-  if (row.status === "active") {
-    return (
-      <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-        {row.plan === "pro" ? "Pro • Active" : "Basic • Active"}
-      </span>
-    );
-  }
-  if (row.status === "trial") {
-    return (
-      <span className="inline-flex rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
-        Trial
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
-      {row.plan === "trial" ? "Trial Expired" : `${row.plan} Expired`}
-    </span>
-  );
-}
-
 export function AdminDashboard() {
   const router = useRouter();
+  const { t } = useLanguage();
   const configured = isSupabaseConfigured();
 
   const [loading, setLoading] = useState(configured);
@@ -101,15 +82,11 @@ export function AdminDashboard() {
       const dashboard = await loadAdminDashboard(supabase);
       setData(dashboard);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Admin data load nahi ho paya."
-      );
+      setError(err instanceof Error ? err.message : t.admin.loadError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.admin.loadError]);
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -175,6 +152,30 @@ export function AdminDashboard() {
     });
   }, [data, search, statusFilter]);
 
+  function getStatusBadge(row: AdminLibraryRow) {
+    if (row.status === "active") {
+      return (
+        <span className="inline-flex rounded-full border border-emerald-200 bg-[#EFFAF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
+          {row.plan === "pro" ? t.admin.badgeProActive : t.admin.badgeBasicActive}
+        </span>
+      );
+    }
+    if (row.status === "trial") {
+      return (
+        <span className="inline-flex rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#134E4A]">
+          {t.admin.badgeTrial}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex rounded-full border border-rose-200 bg-[#FDF0F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#881337]">
+        {row.plan === "trial"
+          ? t.admin.badgeTrialExpired
+          : t.admin.badgePlanExpired(row.plan === "pro" ? "Pro" : "Basic")}
+      </span>
+    );
+  }
+
   async function handleConfirmAction() {
     if (!pendingAction) return;
     const supabase = getSupabaseClient();
@@ -188,13 +189,17 @@ export function AdminDashboard() {
         const nextIso = await activateLibraryPlan(supabase, library, type);
         setFeedback({
           type: "success",
-          text: `${library.name} par ${type === "pro" ? "Pro" : "Basic"} plan activate ho gaya (${formatShortDate(nextIso)} tak).`,
+          text: t.admin.toastActivated(
+            library.name,
+            type === "pro" ? "Pro" : "Basic",
+            formatShortDate(nextIso)
+          ),
         });
       } else {
         const nextIso = await extendLibraryTrial(supabase, library, 7);
         setFeedback({
           type: "success",
-          text: `${library.name} ka trial +7 din badh gaya (${formatShortDate(nextIso)} tak).`,
+          text: t.admin.toastExtended(library.name, formatShortDate(nextIso)),
         });
       }
       setPendingAction(null);
@@ -202,10 +207,7 @@ export function AdminDashboard() {
     } catch (err) {
       setFeedback({
         type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Update nahi ho paya. Kripya dobara try karein.",
+        text: err instanceof Error ? err.message : t.admin.toastError,
       });
       setPendingAction(null);
     } finally {
@@ -215,17 +217,18 @@ export function AdminDashboard() {
 
   if (!configured) {
     return (
-      <div className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
-        <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-          <div className="mb-4 flex justify-center">
+      <div className="min-h-screen bg-[#FAF7F2] px-4 py-12 text-[#1C1917]">
+        <div className="mx-auto max-w-md rounded-2xl border border-[#E7E2D9] bg-white p-6 text-center shadow-xs">
+          <div className="mb-4 flex items-center justify-between gap-2">
             <Logo />
+            <LanguageToggle compact />
           </div>
-          <IconAlert className="mx-auto h-8 w-8 text-amber-600" />
-          <h1 className="mt-3 text-lg font-bold">
-            Supabase abhi configured nahi hai
+          <IconAlert className="mx-auto h-8 w-8 text-[#B45309]" />
+          <h1 className="mt-3 text-lg font-semibold">
+            {t.admin.supabaseMissingTitle}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Admin dashboard ke liye Supabase URL aur anon key configure karein.
+          <p className="mt-2 text-sm text-[#57534E]">
+            {t.admin.supabaseMissingDesc}
           </p>
         </div>
       </div>
@@ -234,11 +237,11 @@ export function AdminDashboard() {
 
   if (loading && isAdmin === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-200 border-t-teal-700" />
-          <p className="mt-3 text-sm font-medium text-slate-600">
-            Admin dashboard load ho raha hai...
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
+          <p className="mt-3 text-sm font-medium text-[#57534E]">
+            {t.admin.loading}
           </p>
         </div>
       </div>
@@ -247,41 +250,37 @@ export function AdminDashboard() {
 
   if (isAdmin === false) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-          <div className="mb-5 flex justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4">
+        <div className="w-full max-w-md rounded-2xl border border-[#E7E2D9] bg-white p-6 text-center shadow-xs sm:p-8">
+          <div className="mb-5 flex items-center justify-between gap-2">
             <Logo />
+            <LanguageToggle compact />
           </div>
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-rose-700">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDF0F2] text-rose-700">
             <IconAlert className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Ye page sirf admin ke liye hai
+          <h1 className="font-display text-xl font-semibold text-[#1C1917]">
+            {t.admin.notAdminTitle}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            {userEmail ? (
-              <>
-                Aap abhi <strong className="text-slate-900">{userEmail}</strong>{" "}
-                se logged in hain, jo admin list me nahi hai.
-              </>
-            ) : (
-              "Is account ko admin access nahi hai."
-            )}
+          <p className="mt-2 text-sm text-[#57534E]">
+            {userEmail
+              ? t.admin.notAdminDescWithEmail(userEmail)
+              : t.admin.notAdminDesc}
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
             <Link
               href="/app"
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] px-4 text-sm font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
             >
-              Apna App Kholein
+              {t.admin.openApp}
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               <IconLogOut className="h-4 w-4" />
-              Logout
+              {t.common.logout}
             </button>
           </div>
         </div>
@@ -307,54 +306,56 @@ export function AdminDashboard() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917]">
+      <header className="sticky top-0 z-20 border-b border-[#E7E2D9] bg-[#FAF7F2]/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" className="shrink-0">
               <Logo compact />
             </Link>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-extrabold text-slate-900 sm:text-base">
-                  SeatSetu Admin
+                <h1 className="truncate font-display text-base font-semibold text-[#1C1917] sm:text-lg">
+                  {t.admin.title}
                 </h1>
-                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                <span className="shrink-0 rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-2 py-0.5 text-[10px] font-semibold text-teal-800">
                   Gps Labs
                 </span>
               </div>
               {userEmail && (
-                <p className="text-[11px] text-slate-500">{userEmail}</p>
+                <p className="truncate text-[11px] text-[#57534E]">
+                  {userEmail}
+                </p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageToggle compact />
             <button
               type="button"
               onClick={fetchData}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] disabled:opacity-60"
             >
               <IconRefresh
                 className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              Refresh
+              <span className="hidden sm:inline">{t.admin.refresh}</span>
             </button>
             <Link
               href="/app"
-              className="hidden rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
+              className="hidden min-h-[36px] items-center rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] sm:inline-flex"
             >
               /app
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:border-rose-200 hover:bg-[#FDF0F2] hover:text-rose-700"
             >
               <IconLogOut className="h-3.5 w-3.5" />
-              Logout
+              <span className="hidden sm:inline">{t.common.logout}</span>
             </button>
           </div>
         </div>
@@ -362,10 +363,10 @@ export function AdminDashboard() {
 
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 sm:py-6">
         {error && (
-          <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-            <IconAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4 text-sm text-[#881337]">
+            <IconAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
             <div>
-              <p className="font-bold">Data load error</p>
+              <p className="font-semibold">{t.admin.loadError}</p>
               <p className="text-xs">{error}</p>
             </div>
           </div>
@@ -376,111 +377,109 @@ export function AdminDashboard() {
             role="status"
             className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold sm:text-sm ${
               feedback.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-rose-200 bg-rose-50 text-rose-800"
+                ? "border-emerald-200 bg-[#EFFAF5] text-[#065F46]"
+                : "border-rose-200 bg-[#FDF0F2] text-[#881337]"
             }`}
           >
             <div className="flex items-center gap-2">
               {feedback.type === "success" ? (
-                <IconCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                <IconCheck className="h-4 w-4 shrink-0 text-emerald-700" />
               ) : (
-                <IconAlert className="h-4 w-4 shrink-0 text-rose-600" />
+                <IconAlert className="h-4 w-4 shrink-0 text-rose-700" />
               )}
               <span>{feedback.text}</span>
             </div>
             <button
               type="button"
               onClick={() => setFeedback(null)}
-              className="text-xs underline opacity-75 hover:opacity-100"
+              className="shrink-0 text-xs underline opacity-80 hover:opacity-100"
             >
-              Dismiss
+              {t.common.dismiss}
             </button>
           </div>
         )}
 
-        {/* Summary Cards */}
         {summary && (
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-slate-500">
-                Kul Libraries
+            <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+              <p className="text-[11px] font-semibold text-[#57534E]">
+                {t.admin.statTotalLibraries}
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-slate-900">
+              <p className="font-display mt-1 text-2xl font-semibold text-[#1C1917]">
                 {summary.totalLibraries}
               </p>
             </div>
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-teal-800">
-                Trial par
+            <div className="rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] p-4">
+              <p className="text-[11px] font-semibold text-[#134E4A]">
+                {t.admin.statTrial}
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-teal-900">
+              <p className="font-display mt-1 text-2xl font-semibold text-[#115E59]">
                 {summary.trialCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-emerald-800">
-                Paid Active
+            <div className="rounded-2xl border border-emerald-200 bg-[#EFFAF5] p-4">
+              <p className="text-[11px] font-semibold text-[#065F46]">
+                {t.admin.statPaid}
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-900">
+              <p className="font-display mt-1 text-2xl font-semibold text-[#065F46]">
                 {summary.activeCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-rose-800">
-                Expired
+            <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4">
+              <p className="text-[11px] font-semibold text-[#881337]">
+                {t.admin.statExpired}
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-rose-900">
+              <p className="font-display mt-1 text-2xl font-semibold text-[#881337]">
                 {summary.expiredCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-slate-500">
-                Is Mahine Collected
+            <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+              <p className="text-[11px] font-semibold text-[#57534E]">
+                {t.admin.statCollectedMonth}
               </p>
-              <p className="mt-1 text-xl font-extrabold text-teal-700 sm:text-2xl">
+              <p className="font-display mt-1 text-xl font-semibold text-teal-800 sm:text-2xl">
                 {formatINR(summary.collectedThisMonth)}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-slate-500">
-                Kul Students
+            <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+              <p className="text-[11px] font-semibold text-[#57534E]">
+                {t.admin.statTotalStudents}
               </p>
-              <p className="mt-1 text-2xl font-extrabold text-slate-900">
+              <p className="font-display mt-1 text-2xl font-semibold text-[#1C1917]">
                 {summary.totalActiveStudents}
               </p>
             </div>
           </section>
         )}
 
-        {/* Search & Filter */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-sm">
-            <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Library naam, area, city ya owner phone..."
-              className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              placeholder={t.admin.searchPlaceholder}
+              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] pl-9 pr-3 text-sm outline-none transition focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(
               [
-                { id: "all", label: "Sab" },
-                { id: "trial", label: "Trial" },
-                { id: "active", label: "Paid" },
-                { id: "expired", label: "Expired" },
+                { id: "all", label: t.admin.filterAll },
+                { id: "trial", label: t.admin.filterTrial },
+                { id: "active", label: t.admin.filterPaid },
+                { id: "expired", label: t.admin.filterExpired },
               ] as const
             ).map((chip) => (
               <button
                 key={chip.id}
                 type="button"
                 onClick={() => setStatusFilter(chip.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] rounded-full px-3.5 text-xs font-semibold transition ${
                   statusFilter === chip.id
-                    ? "bg-teal-700 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-teal-700 text-white"
+                    : "border border-[#E7E2D9] bg-[#FAF7F2] text-[#44403C] hover:bg-[#F4EFE6]"
                 }`}
               >
                 {chip.label}
@@ -489,85 +488,89 @@ export function AdminDashboard() {
           </div>
         </section>
 
-        {/* Empty State */}
         {data && filteredLibraries.length === 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Koi library match nahi hui.
+          <div className="rounded-2xl border border-[#E7E2D9] bg-white p-8 text-center text-sm text-[#57534E]">
+            {t.admin.empty}
           </div>
         )}
 
-        {/* Desktop Table */}
         {filteredLibraries.length > 0 && (
-          <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+          <div className="hidden overflow-hidden rounded-2xl border border-[#E7E2D9] bg-white md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-[#E7E2D9] bg-[#FAF7F2] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                   <tr>
-                    <th className="px-4 py-3">Library</th>
-                    <th className="px-4 py-3">Owner</th>
-                    <th className="px-4 py-3">Signup</th>
-                    <th className="px-4 py-3">Plan & Status</th>
-                    <th className="px-4 py-3">Expiry / Din</th>
-                    <th className="px-4 py-3 text-right">Students / Seats</th>
-                    <th className="px-4 py-3 text-right">Collected</th>
-                    <th className="px-4 py-3">Actions</th>
+                    <th className="px-4 py-3">{t.admin.colLibrary}</th>
+                    <th className="px-4 py-3">{t.admin.colOwner}</th>
+                    <th className="px-4 py-3">{t.admin.colSignup}</th>
+                    <th className="px-4 py-3">{t.admin.colPlan}</th>
+                    <th className="px-4 py-3">{t.admin.colExpiry}</th>
+                    <th className="px-4 py-3 text-right">
+                      {t.admin.colStudentsSeats}
+                    </th>
+                    <th className="px-4 py-3 text-right">
+                      {t.admin.colCollected}
+                    </th>
+                    <th className="px-4 py-3">{t.admin.colActions}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E7E2D9]">
                   {filteredLibraries.map((lib) => (
-                    <tr key={lib.id} className="hover:bg-slate-50/70">
+                    <tr key={lib.id} className="transition hover:bg-[#FAF7F2]/70">
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-bold text-slate-900">{lib.name}</p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="font-semibold text-[#1C1917]">
+                          {lib.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#57534E]">
                           {lib.area}, {lib.city}
                         </p>
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <p className="font-medium text-slate-800">
+                        <p className="font-medium text-[#1C1917]">
                           {lib.ownerName || "—"}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-[11px] text-[#57534E]">
                           {lib.ownerPhone || "—"}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 align-top text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-3.5 align-top text-[#44403C]">
                         {formatShortDate(lib.createdAt)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 align-top">
                         {getStatusBadge(lib)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 align-top">
-                        <p className="font-medium text-slate-800">
+                        <p className="font-medium text-[#1C1917]">
                           {lib.formattedExpiry ?? "—"}
                         </p>
                         <p
                           className={`mt-0.5 text-[11px] font-semibold ${
                             lib.status === "expired"
-                              ? "text-rose-600"
+                              ? "text-[#881337]"
                               : lib.daysRemaining <= 3
-                                ? "text-amber-600"
-                                : "text-slate-500"
+                              ? "text-[#92400E]"
+                              : "text-[#57534E]"
                           }`}
                         >
                           {lib.status === "expired"
-                            ? "0 din bache"
-                            : `${lib.daysRemaining} din bache`}
+                            ? t.admin.zeroDaysLeft
+                            : t.common.daysLeft(lib.daysRemaining)}
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right align-top">
-                        <p className="font-bold text-slate-900">
+                        <p className="font-semibold text-[#1C1917]">
                           {lib.activeStudentsCount}
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          {lib.totalSeats} seats
+                        <p className="text-[11px] text-[#57534E]">
+                          {lib.totalSeats} {t.common.seats}
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right align-top">
-                        <p className="font-bold text-teal-700">
+                        <p className="font-semibold text-teal-800">
                           {formatINR(lib.collectedThisMonth)}
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          Kul {formatINR(lib.collectedTotal)}
+                        <p className="text-[11px] text-[#57534E]">
+                          {t.admin.totalShort} {formatINR(lib.collectedTotal)}
                         </p>
                       </td>
                       <td className="px-4 py-3.5 align-top">
@@ -577,7 +580,7 @@ export function AdminDashboard() {
                             onClick={() =>
                               setPendingAction({ type: "basic", library: lib })
                             }
-                            className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition hover:bg-teal-100"
+                            className="min-h-[32px] rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
                           >
                             Basic +1m
                           </button>
@@ -586,7 +589,7 @@ export function AdminDashboard() {
                             onClick={() =>
                               setPendingAction({ type: "pro", library: lib })
                             }
-                            className="rounded-lg bg-teal-700 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-teal-800"
+                            className="min-h-[32px] rounded-lg bg-teal-700 px-2.5 text-[11px] font-semibold text-white transition hover:bg-teal-800"
                           >
                             Pro +1m
                           </button>
@@ -595,7 +598,7 @@ export function AdminDashboard() {
                             onClick={() =>
                               setPendingAction({ type: "trial7", library: lib })
                             }
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                            className="min-h-[32px] rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-[11px] font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
                           >
                             Trial +7d
                           </button>
@@ -609,71 +612,72 @@ export function AdminDashboard() {
           </div>
         )}
 
-        {/* Mobile Cards */}
         {filteredLibraries.length > 0 && (
           <div className="space-y-3 md:hidden">
             {filteredLibraries.map((lib) => (
               <div
                 key={lib.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="rounded-2xl border border-[#E7E2D9] bg-white p-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold text-[#1C1917]">
                       {lib.name}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#57534E]">
                       {lib.area}, {lib.city}
                     </p>
                   </div>
                   {getStatusBadge(lib)}
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-3 text-xs">
+                <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3 text-xs">
                   <div>
-                    <p className="text-[10px] font-semibold uppercase text-slate-400">
-                      Owner
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E]">
+                      {t.admin.colOwner}
                     </p>
-                    <p className="font-medium text-slate-800">
+                    <p className="mt-0.5 font-medium text-[#1C1917]">
                       {lib.ownerName || "—"}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[#57534E]">
                       {lib.ownerPhone || "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-semibold uppercase text-slate-400">
-                      Expiry
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E]">
+                      {t.admin.colExpiry}
                     </p>
-                    <p className="font-medium text-slate-800">
+                    <p className="mt-0.5 font-medium text-[#1C1917]">
                       {lib.formattedExpiry ?? "—"}
                     </p>
-                    <p className="text-[11px] font-semibold text-slate-500">
+                    <p className="text-[11px] font-semibold text-[#57534E]">
                       {lib.status === "expired"
-                        ? "0 din bache"
-                        : `${lib.daysRemaining} din bache`}
+                        ? t.admin.zeroDaysLeft
+                        : t.common.daysLeft(lib.daysRemaining)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-semibold uppercase text-slate-400">
-                      Students / Seats
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E]">
+                      {t.admin.colStudentsSeats}
                     </p>
-                    <p className="font-bold text-slate-900">
-                      {lib.activeStudentsCount} / {lib.totalSeats} seats
+                    <p className="mt-0.5 font-semibold text-[#1C1917]">
+                      {lib.activeStudentsCount} / {lib.totalSeats}{" "}
+                      {t.common.seats}
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      Signup: {formatShortDate(lib.createdAt)}
+                    <p className="text-[11px] text-[#57534E]">
+                      {t.admin.signupPrefix} {formatShortDate(lib.createdAt)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-semibold uppercase text-slate-400">
-                      Collected
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-[#57534E]">
+                      {t.admin.colCollected}
                     </p>
-                    <p className="font-bold text-teal-700">
-                      {formatINR(lib.collectedThisMonth)} (is mahine)
+                    <p className="mt-0.5 font-semibold text-teal-800">
+                      {formatINR(lib.collectedThisMonth)} (
+                      {t.admin.thisMonthShort})
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      Kul: {formatINR(lib.collectedTotal)}
+                    <p className="text-[11px] text-[#57534E]">
+                      {t.admin.totalShort}: {formatINR(lib.collectedTotal)}
                     </p>
                   </div>
                 </div>
@@ -684,7 +688,7 @@ export function AdminDashboard() {
                     onClick={() =>
                       setPendingAction({ type: "basic", library: lib })
                     }
-                    className="rounded-xl border border-teal-200 bg-teal-50 px-2 py-2 text-[11px] font-bold text-teal-800"
+                    className="min-h-[40px] rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59]"
                   >
                     Basic +1m
                   </button>
@@ -693,7 +697,7 @@ export function AdminDashboard() {
                     onClick={() =>
                       setPendingAction({ type: "pro", library: lib })
                     }
-                    className="rounded-xl bg-teal-700 px-2 py-2 text-[11px] font-bold text-white"
+                    className="min-h-[40px] rounded-xl bg-teal-700 px-2 text-[11px] font-semibold text-white"
                   >
                     Pro +1m
                   </button>
@@ -702,7 +706,7 @@ export function AdminDashboard() {
                     onClick={() =>
                       setPendingAction({ type: "trial7", library: lib })
                     }
-                    className="rounded-xl border border-slate-300 bg-white px-2 py-2 text-[11px] font-semibold text-slate-700"
+                    className="min-h-[40px] rounded-xl border border-[#D6CFC2] bg-white px-2 text-[11px] font-semibold text-[#44403C]"
                   >
                     Trial +7d
                   </button>
@@ -713,50 +717,36 @@ export function AdminDashboard() {
         )}
       </main>
 
-      {/* Confirm Action Modal */}
       <Modal
         open={Boolean(pendingAction)}
         onClose={() => {
           if (!actionBusy) setPendingAction(null);
         }}
-        title="Action confirm karein"
+        title={t.admin.confirmTitle}
         subtitle={pendingAction?.library.name}
         maxWidthClass="max-w-md"
       >
         {pendingAction && (
           <div className="space-y-4">
-            <p className="text-sm text-slate-700">
-              {pendingAction.type === "basic" && (
-                <>
-                  <strong>{pendingAction.library.name}</strong> par{" "}
-                  <strong>Basic plan (1 mahina)</strong> activate karna hai?
-                </>
-              )}
-              {pendingAction.type === "pro" && (
-                <>
-                  <strong>{pendingAction.library.name}</strong> par{" "}
-                  <strong>Pro plan (1 mahina)</strong> activate karna hai?
-                </>
-              )}
-              {pendingAction.type === "trial7" && (
-                <>
-                  <strong>{pendingAction.library.name}</strong> ka free trial{" "}
-                  <strong>+7 din</strong> extend karna hai?
-                </>
-              )}
+            <p className="text-sm text-[#44403C]">
+              {pendingAction.type === "basic" &&
+                t.admin.confirmBasic(pendingAction.library.name)}
+              {pendingAction.type === "pro" &&
+                t.admin.confirmPro(pendingAction.library.name)}
+              {pendingAction.type === "trial7" &&
+                t.admin.confirmTrial7(pendingAction.library.name)}
             </p>
 
-            <div className="rounded-xl border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900">
+            <div className="rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3 text-xs text-[#134E4A]">
               <p>
-                Nayi expiry date: <strong>{confirmPreviewDate}</strong>
+                {t.admin.newExpiry}{" "}
+                <strong className="font-semibold">{confirmPreviewDate}</strong>
               </p>
               {pendingAction.type !== "trial7" &&
                 pendingAction.library.status === "trial" &&
                 pendingAction.library.daysRemaining > 0 && (
                   <p className="mt-1">
-                    Trial ke bache{" "}
-                    <strong>{pendingAction.library.daysRemaining} din</strong>{" "}
-                    paid period me add kar diye gaye hain.
+                    {t.admin.trialCarryNote(pendingAction.library.daysRemaining)}
                   </p>
                 )}
             </div>
@@ -766,17 +756,17 @@ export function AdminDashboard() {
                 type="button"
                 disabled={actionBusy}
                 onClick={() => setPendingAction(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                className="min-h-[40px] rounded-xl border border-[#D6CFC2] px-4 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2] disabled:opacity-60"
               >
-                Cancel
+                {t.common.cancel}
               </button>
               <button
                 type="button"
                 disabled={actionBusy}
                 onClick={handleConfirmAction}
-                className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-60"
+                className="min-h-[40px] rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
               >
-                {actionBusy ? "Updating..." : "Confirm & Update"}
+                {actionBusy ? t.admin.updating : t.admin.confirmUpdate}
               </button>
             </div>
           </div>

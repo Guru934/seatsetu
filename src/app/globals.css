@@ -1,31 +1,56 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, Cambria, "Times New Roman", serif;
+}
+
 :root {
-  --bg: #f8fafc;
+  --bg: #faf7f2;
   --surface: #ffffff;
-  --ink: #0f172a;
-  --muted: #475569;
-  --line: #e2e8f0;
+  --surface-muted: #f4efe6;
+  --ink: #1c1917;
+  --ink-soft: #44403c;
+  --muted: #57534e;
+  --line: #e7e2d9;
+  --line-strong: #d6cfc2;
   --brand: #0f766e;
   --brand-dark: #115e59;
-  --brand-soft: #f0fdfa;
-  --accent: #d97706;
-  --accent-soft: #fffbeb;
+  --brand-soft: #eef6f4;
+  --accent: #b45309;
+  --accent-soft: #fef6e4;
 }
 
 html {
   scroll-behavior: smooth;
+  background-color: var(--bg);
 }
 
 body {
   background-color: var(--bg);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
-/* Nice subtle scrollbar for tables and modals */
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+/* Warm subtle focus ring for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+/* Safe-area helper for mobile bottom nav and sheets */
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+/* Subtle warm scrollbar for tables, seat grids and modals */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -34,9 +59,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d6cfc2;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a8a29e;
 }

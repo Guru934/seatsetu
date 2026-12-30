@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconAlert,
   IconArrowRight,
@@ -52,18 +53,17 @@ export function DashboardView({
   onMarkPaid,
   onOpenAddStudent,
 }: DashboardViewProps) {
+  const { t, lang } = useLanguage();
   const { settings, students, payments, waitingList } = state;
 
   const totalSeats = getTotalSeats(settings);
   const disabledSeats = getDisabledSeatsCount(settings);
   const enabledSeats = getEnabledSeatsCount(settings);
 
-  // Unique physical seats that have at least one occupant in any shift
   const occupiedSeatSet = new Set(students.map((s) => s.seatId));
   const occupiedSeats = occupiedSeatSet.size;
   const freeSeats = Math.max(0, enabledSeats - occupiedSeats);
 
-  // Fees due within 7 days (including overdue)
   const overdueStudents = students
     .filter((s) => daysUntil(s.feeDueDate) < 0)
     .sort((a, b) => daysUntil(a.feeDueDate) - daysUntil(b.feeDueDate));
@@ -74,7 +74,6 @@ export function DashboardView({
   const dueThisWeekAmount = dueThisWeek.reduce((sum, s) => sum + s.monthlyFee, 0);
   const overdueCount = overdueStudents.length;
 
-  // This month collection
   const monthPrefix = currentMonthPrefix();
   const thisMonthPayments = payments.filter((p) =>
     p.paidDate.startsWith(monthPrefix)
@@ -95,118 +94,120 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
-      {/* Welcome header */}
+      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Namaste, {greetingName} ji
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-[28px]">
+            {t.dashboard.greeting(greetingName)}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {settings.libraryName} • {settings.area}
+          <p className="mt-0.5 text-sm text-[#57534E]">
+            {settings.libraryName} · {settings.area}
             {settings.city ? `, ${settings.city}` : ""}
           </p>
         </div>
         <button
           type="button"
           onClick={onOpenAddStudent}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
         >
           <IconPlus className="h-4 w-4" />
-          Add Student
+          {t.dashboard.addStudent}
         </button>
       </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Total Seats</span>
-            <IconGrid className="h-4 w-4 text-slate-400" />
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+          <div className="flex items-center justify-between text-[#57534E]">
+            <span className="text-xs font-semibold">{t.dashboard.totalSeats}</span>
+            <IconGrid className="h-4 w-4 text-[#78716C]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#1C1917]">
             {totalSeats}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#57534E]">
             {settings.blocks.length}{" "}
-            {settings.blocks.length === 1 ? "block" : "blocks"}
-            {disabledSeats > 0 ? ` • ${disabledSeats} blocked` : ""}
+            {settings.blocks.length === 1 ? t.common.block : t.common.blocks}
+            {disabledSeats > 0 ? ` · ${disabledSeats} ${t.common.blocked}` : ""}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Occupied</span>
-            <IconUsers className="h-4 w-4 text-teal-600" />
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+          <div className="flex items-center justify-between text-[#57534E]">
+            <span className="text-xs font-semibold">{t.dashboard.occupied}</span>
+            <IconUsers className="h-4 w-4 text-teal-700" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-teal-700">
+          <p className="font-display mt-2 text-2xl font-semibold text-teal-800">
             {occupiedSeats}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {occupancyPct}% active seats
+          <p className="mt-1 text-xs text-[#57534E]">
+            {t.dashboard.activeSeatsPct(occupancyPct)}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Free Seats</span>
-            <IconCheck className="h-4 w-4 text-emerald-600" />
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
+          <div className="flex items-center justify-between text-[#57534E]">
+            <span className="text-xs font-semibold">{t.dashboard.freeSeats}</span>
+            <IconCheck className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-700">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#065F46]">
             {freeSeats}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Poori tarah khaali</p>
+          <p className="mt-1 text-xs text-[#57534E]">
+            {t.dashboard.completelyEmpty}
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="text-xs font-semibold">Due This Week</span>
-            <IconAlert className="h-4 w-4 text-amber-600" />
+        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
+          <div className="flex items-center justify-between text-[#92400E]">
+            <span className="text-xs font-semibold">{t.dashboard.dueThisWeek}</span>
+            <IconAlert className="h-4 w-4 text-[#B45309]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-amber-900">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#78350F]">
             {dueThisWeek.length}
           </p>
-          <p className="mt-1 text-xs text-amber-800">
+          <p className="mt-1 text-xs text-[#92400E]">
             {formatINR(dueThisWeekAmount)}
-            {overdueCount > 0 ? ` • ${overdueCount} overdue` : ""}
+            {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
           </p>
         </div>
 
-        <div className="col-span-2 rounded-2xl border border-teal-200 bg-teal-700 p-4 text-white shadow-sm lg:col-span-1">
+        <div className="col-span-2 rounded-2xl border border-teal-800 bg-[#115E59] p-4 text-white lg:col-span-1">
           <div className="flex items-center justify-between text-teal-100">
-            <span className="text-xs font-semibold">This Month</span>
+            <span className="text-xs font-semibold">{t.dashboard.thisMonth}</span>
             <IconRupee className="h-4 w-4 text-teal-100" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold">
+          <p className="font-display mt-2 text-2xl font-semibold">
             {formatINR(thisMonthCollection)}
           </p>
           <p className="mt-1 text-xs text-teal-100">
-            {thisMonthPayments.length} payments received
+            {t.dashboard.paymentsReceived(thisMonthPayments.length)}
           </p>
         </div>
       </div>
 
-      {/* Shift availability strip */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      {/* Shift availability */}
+      <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900">
-            Shift-wise Seat Availability
+          <h2 className="text-sm font-semibold text-[#1C1917]">
+            {t.dashboard.shiftAvailability}
           </h2>
           <button
             type="button"
             onClick={() => onNavigate("seats")}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline"
           >
-            Open Seat Map
+            {t.dashboard.openSeatMap}
             <IconArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
         <div
-          className={`mt-3 grid gap-2.5 sm:gap-4 ${
+          className={`mt-3 grid gap-2.5 sm:gap-3.5 ${
             settings.shifts.length === 1
               ? "grid-cols-1"
               : settings.shifts.length === 2
               ? "grid-cols-2"
-              : "grid-cols-3"
+              : "grid-cols-1 sm:grid-cols-3"
           }`}
         >
           {settings.shifts.map((shift) => {
@@ -216,14 +217,18 @@ export function DashboardView({
                 key={shift.id}
                 type="button"
                 onClick={() => onNavigate("seats")}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-teal-300 hover:bg-teal-50/40"
+                className="flex items-center justify-between rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-4 py-3 text-left transition hover:border-[#99C5C0] hover:bg-[#EEF6F4] sm:flex-col sm:items-start"
               >
-                <p className="text-xs font-bold text-slate-900">{shift.name}</p>
-                <p className="text-[11px] text-slate-500">
-                  {getShiftTimeRange(settings, shift.id)}
-                </p>
-                <p className="mt-1.5 text-sm font-extrabold text-emerald-700">
-                  {freeCount} free
+                <div>
+                  <p className="text-sm font-semibold text-[#1C1917]">
+                    {shift.name}
+                  </p>
+                  <p className="text-xs text-[#57534E]">
+                    {getShiftTimeRange(settings, shift.id)}
+                  </p>
+                </div>
+                <p className="text-sm font-semibold text-[#065F46] sm:mt-2">
+                  {freeCount} {t.common.free}
                 </p>
               </button>
             );
@@ -231,35 +236,36 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Overdue Alert Banner + List */}
+      {/* Overdue Alert Banner */}
       {overdueStudents.length > 0 && (
-        <div className="rounded-2xl border border-rose-300 bg-rose-50/80 p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
-                <IconAlert className="h-4 w-4" />
+        <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                <IconAlert className="h-4.5 w-4.5" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-rose-900">
-                  {overdueStudents.length}{" "}
-                  {overdueStudents.length === 1 ? "Student" : "Students"} Overdue •{" "}
-                  {formatINR(overdueAmount)}
+                <h2 className="text-sm font-semibold text-[#881337]">
+                  {t.dashboard.overdueBannerTitle(
+                    overdueStudents.length,
+                    formatINR(overdueAmount)
+                  )}
                 </h2>
-                <p className="text-xs text-rose-700">
-                  Due date nikal chuki hai — turant WhatsApp reminder bhejein ya mark paid karein
+                <p className="text-xs text-[#9F1239]">
+                  {t.dashboard.overdueBannerSub}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("fees")}
-              className="text-xs font-semibold text-rose-800 hover:underline"
+              className="text-xs font-semibold text-[#881337] hover:underline"
             >
-              Open Fees →
+              {t.dashboard.openFees} →
             </button>
           </div>
 
-          <div className="mt-3 divide-y divide-rose-200/70">
+          <div className="mt-4 divide-y divide-rose-200/70">
             {overdueStudents.slice(0, 5).map((student) => {
               const seatLabel = formatStudentSeatLabel(
                 settings,
@@ -269,21 +275,21 @@ export function DashboardView({
               return (
                 <div
                   key={student.id}
-                  className="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-rose-950">
+                      <p className="text-sm font-semibold text-[#4C0519]">
                         {student.name}
                       </p>
-                      <span className="rounded-full bg-rose-200/80 px-2 py-0.5 text-[11px] font-semibold text-rose-900">
-                        {formatDueBadge(student.feeDueDate)}
+                      <span className="rounded-full bg-rose-200/70 px-2 py-0.5 text-[11px] font-semibold text-[#881337]">
+                        {formatDueBadge(student.feeDueDate, lang)}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-rose-800">
-                      Seat {seatLabel} •{" "}
-                      {getShiftLabel(settings, student.shift)} •{" "}
-                      {formatINR(student.monthlyFee)} (Due{" "}
+                    <p className="mt-0.5 text-xs text-[#881337]">
+                      {t.common.seat} {seatLabel} ·{" "}
+                      {getShiftLabel(settings, student.shift)} ·{" "}
+                      {formatINR(student.monthlyFee)} (
                       {formatDateShort(student.feeDueDate)})
                     </p>
                   </div>
@@ -292,17 +298,17 @@ export function DashboardView({
                       href={getWhatsAppReminderUrl(student, settings)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-semibold text-[#065F46] transition hover:bg-[#EFFAF5]"
                     >
                       <IconWhatsApp className="h-3.5 w-3.5" />
-                      Remind
+                      {t.dashboard.remind}
                     </a>
                     <button
                       type="button"
                       onClick={() => onMarkPaid(student)}
-                      className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-800"
+                      className="min-h-[38px] rounded-xl bg-rose-700 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-800"
                     >
-                      Mark Paid
+                      {t.dashboard.markPaid}
                     </button>
                   </div>
                 </div>
@@ -314,37 +320,36 @@ export function DashboardView({
 
       {/* Two-column lists */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Urgent Fees */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-7">
-          <div className="flex items-center justify-between">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5 lg:col-span-7">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Fees Due & Overdue
+              <h2 className="text-base font-semibold text-[#1C1917]">
+                {t.dashboard.feesDueTitle}
               </h2>
-              <p className="text-xs text-slate-500">
-                Agle 7 din me due hone wale students
+              <p className="text-xs text-[#57534E]">
+                {t.dashboard.feesDueSub}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("fees")}
-              className="text-xs font-semibold text-teal-700 hover:underline"
+              className="text-xs font-semibold text-teal-800 hover:underline"
             >
-              View All
+              {t.dashboard.viewAll}
             </button>
           </div>
 
           {dueThisWeek.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/60 px-4 py-8 text-center">
-              <p className="text-sm font-semibold text-emerald-800">
-                Sab clear hai!
+            <div className="mt-4 rounded-xl border border-dashed border-emerald-300 bg-[#EFFAF5] px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-[#065F46]">
+                {t.dashboard.allClearTitle}
               </p>
-              <p className="mt-1 text-xs text-emerald-700">
-                Agle 7 din me kisi student ki fee due nahi hai.
+              <p className="mt-1 text-xs text-[#047857]">
+                {t.dashboard.allClearSub}
               </p>
             </div>
           ) : (
-            <div className="mt-4 divide-y divide-slate-100">
+            <div className="mt-4 divide-y divide-[#E7E2D9]">
               {dueThisWeek.slice(0, 5).map((student) => {
                 const diff = daysUntil(student.feeDueDate);
                 const isOverdue = diff < 0;
@@ -356,50 +361,50 @@ export function DashboardView({
                 return (
                   <div
                     key={student.id}
-                    className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2.5 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">
+                        <p className="text-sm font-semibold text-[#1C1917]">
                           {student.name}
                         </p>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             isOverdue
-                              ? "bg-rose-100 text-rose-700"
+                              ? "bg-[#FDF0F2] text-[#881337]"
                               : diff <= 3
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
+                              ? "bg-[#FEF6E4] text-[#92400E]"
+                              : "bg-[#F4EFE6] text-[#44403C]"
                           }`}
                         >
-                          {formatDueBadge(student.feeDueDate)}
+                          {formatDueBadge(student.feeDueDate, lang)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        Seat {seatLabel} •{" "}
-                        {getShiftLabel(settings, student.shift)} •{" "}
-                        {student.examTarget} •{" "}
-                        <span className="font-semibold text-slate-700">
+                      <p className="mt-0.5 text-xs text-[#57534E]">
+                        {t.common.seat} {seatLabel} ·{" "}
+                        {getShiftLabel(settings, student.shift)} ·{" "}
+                        {student.examTarget} ·{" "}
+                        <span className="font-semibold text-[#1C1917]">
                           {formatINR(student.monthlyFee)}
                         </span>
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <a
                         href={getWhatsAppReminderUrl(student, settings)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
                       >
                         <IconWhatsApp className="h-3.5 w-3.5" />
-                        Remind
+                        {t.dashboard.remind}
                       </a>
                       <button
                         type="button"
                         onClick={() => onMarkPaid(student)}
-                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+                        className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
                       >
-                        Mark Paid
+                        {t.dashboard.markPaid}
                       </button>
                     </div>
                   </div>
@@ -409,47 +414,46 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Right column: Recent Payments + Waiting List summary */}
         <div className="space-y-5 lg:col-span-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900">
-                Recent Payments
+          <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#1C1917]">
+                {t.dashboard.recentPayments}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate("fees")}
-                className="text-xs font-semibold text-teal-700 hover:underline"
+                className="text-xs font-semibold text-teal-800 hover:underline"
               >
-                History
+                {t.dashboard.history}
               </button>
             </div>
             {recentPayments.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                Abhi koi payment record nahi hai.
+              <p className="mt-4 text-sm text-[#57534E]">
+                {t.dashboard.noPayments}
               </p>
             ) : (
-              <div className="mt-3 divide-y divide-slate-100">
+              <div className="mt-3 divide-y divide-[#E7E2D9]">
                 {recentPayments.map((pay) => (
                   <div
                     key={pay.id}
                     className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#1C1917]">
                         {pay.studentName}
                       </p>
-                      <p className="text-xs text-slate-500">
-                        Seat{" "}
+                      <p className="text-xs text-[#57534E]">
+                        {t.common.seat}{" "}
                         {formatStudentSeatLabel(
                           settings,
                           pay.blockId,
                           pay.seatNumber
                         )}{" "}
-                        • {formatDateShort(pay.paidDate)} • {pay.method}
+                        · {formatDateShort(pay.paidDate)} · {pay.method}
                       </p>
                     </div>
-                    <span className="text-sm font-bold text-emerald-700">
+                    <span className="shrink-0 text-sm font-semibold text-[#065F46]">
                       +{formatINR(pay.amount)}
                     </span>
                   </div>
@@ -458,45 +462,45 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="flex items-center justify-between">
+          <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Waiting List
+                <h2 className="text-base font-semibold text-[#1C1917]">
+                  {t.dashboard.waitingListTitle}
                 </h2>
-                <p className="text-xs text-slate-500">
-                  {waitingList.length} students seat ka wait kar rahe hain
+                <p className="text-xs text-[#57534E]">
+                  {t.dashboard.waitingCountSub(waitingList.length)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate("waiting")}
-                className="text-xs font-semibold text-teal-700 hover:underline"
+                className="text-xs font-semibold text-teal-800 hover:underline"
               >
-                Manage
+                {t.dashboard.manage}
               </button>
             </div>
             {waitingList.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">
-                Waiting list khaali hai.
+              <p className="mt-3 text-sm text-[#57534E]">
+                {t.dashboard.waitingEmpty}
               </p>
             ) : (
               <div className="mt-3 space-y-2">
                 {waitingList.slice(0, 3).map((w) => (
                   <div
                     key={w.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2.5"
                   >
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1C1917]">
                         {w.name}
                       </p>
-                      <p className="text-xs text-slate-500">
-                        {getShiftLabel(settings, w.preferredShift)} •{" "}
+                      <p className="text-xs text-[#57534E]">
+                        {getShiftLabel(settings, w.preferredShift)} ·{" "}
                         {w.examTarget}
                       </p>
                     </div>
-                    <span className="text-xs font-semibold text-teal-700">
+                    <span className="shrink-0 text-xs font-semibold text-teal-800">
                       {formatINR(w.budgetFee)}
                     </span>
                   </div>

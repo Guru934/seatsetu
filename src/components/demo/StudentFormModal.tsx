@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
+import { useLanguage } from "@/components/LanguageProvider";
 import { addMonths, resolveMonthlyDueDate, todayISO } from "@/lib/date";
 import {
   formatStudentSeatLabel,
   getFreeSeatsByBlock,
-  getSeatDisplayLabel,
   getShiftDefaultFee,
   getShiftLabel,
   getShiftTimeRange,
@@ -51,6 +51,7 @@ export function StudentFormModal({
   initialValues,
   onSave,
 }: StudentFormModalProps) {
+  const { t } = useLanguage();
   const defaultShiftId: Shift = settings.shifts[0]?.id ?? "morning";
 
   const [name, setName] = useState("");
@@ -167,29 +168,32 @@ export function StudentFormModal({
     const fee = Number(monthlyFee);
 
     if (!trimmedName) {
-      setError("Student ka naam daalna zaroori hai.");
+      setError(t.students.errName);
       return;
     }
     if (cleanPhone.length < 10) {
-      setError("Valid 10-digit mobile number daalein.");
+      setError(t.students.errPhone);
       return;
     }
     if (!parsedSeat || !selectedBlock) {
-      setError("Is shift ke liye koi free seat select karein.");
+      setError(t.students.errSeat);
       return;
     }
     if (seatIsDisabled) {
-      setError("Ye seat blocked/disabled hai. Doosri seat chunein.");
+      setError(t.students.errSeatBlocked);
       return;
     }
     if (conflict) {
       setError(
-        `Seat ${getSeatDisplayLabel(selectedBlock, parsedSeat.seatNumber)} is shift me already ${conflict.name} (${getShiftLabel(settings, conflict.shift)}) ko assigned hai.`
+        t.students.conflictMsg(
+          conflict.name,
+          getShiftLabel(settings, conflict.shift)
+        )
       );
       return;
     }
     if (!Number.isFinite(fee) || fee <= 0) {
-      setError("Monthly fee valid amount hona chahiye.");
+      setError(t.students.errFee);
       return;
     }
 
@@ -216,56 +220,56 @@ export function StudentFormModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={editingStudent ? "Student Edit Karein" : "Naya Student Add Karein"}
+      title={editingStudent ? t.students.formEditTitle : t.students.formAddTitle}
       subtitle={
         editingStudent
-          ? `Seat ${formatStudentSeatLabel(settings, editingStudent.blockId, editingStudent.seatNumber)} • ${getShiftLabel(settings, editingStudent.shift)}`
-          : "Block, free seat, shift aur monthly fee details bharein"
+          ? `${t.common.seat} ${formatStudentSeatLabel(settings, editingStudent.blockId, editingStudent.seatNumber)} · ${getShiftLabel(settings, editingStudent.shift)}`
+          : t.students.formAddSubtitle
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+          <div className="rounded-xl border border-rose-200 bg-[#FDF0F2] px-3.5 py-2.5 text-sm text-[#881337]">
             {error}
           </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Full Name *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.fullName}
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Aman Kumar"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              placeholder={t.students.fullNamePlaceholder}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              WhatsApp Phone *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.whatsappPhone}
             </label>
             <input
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="10-digit number"
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              placeholder={t.students.phonePlaceholder}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Shift *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.shiftLabel}
             </label>
             <select
               value={shift}
               onChange={(e) => handleShiftChange(e.target.value as Shift)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             >
               {settings.shifts.map((sh) => (
                 <option key={sh.id} value={sh.id}>
@@ -281,33 +285,33 @@ export function StudentFormModal({
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Free Seat ({getShiftLabel(settings, shift)}) *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.freeSeatLabel(getShiftLabel(settings, shift))}
             </label>
             <select
               value={selectedSeatId}
               onChange={(e) => setSelectedSeatId(e.target.value)}
               disabled={totalFreeForShift === 0}
-              className={`w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none transition focus:ring-2 ${
+              className={`min-h-[44px] w-full rounded-xl border bg-white px-3 text-sm outline-none transition focus:ring-2 ${
                 conflict || seatIsDisabled
-                  ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100"
-                  : "border-slate-300 focus:border-teal-600 focus:ring-teal-100"
+                  ? "border-rose-400 focus:border-rose-600 focus:ring-rose-100"
+                  : "border-[#D6CFC2] focus:border-teal-700 focus:ring-teal-700/15"
               }`}
             >
               {totalFreeForShift === 0 ? (
-                <option value="">Is shift me koi free seat nahi hai</option>
+                <option value="">{t.students.noFreeSeatOption}</option>
               ) : (
                 freeByBlock.map(({ block, seats }) =>
                   seats.length === 0 ? null : (
                     <optgroup
                       key={block.id}
-                      label={`${block.name} (${seats.length} free)`}
+                      label={`${block.name} (${seats.length} ${t.common.free})`}
                     >
                       {seats.map((seat) => (
                         <option key={seat.seatId} value={seat.seatId}>
-                          Seat {seat.displayLabel}
+                          {t.common.seat} {seat.displayLabel}
                           {editingStudent?.seatId === seat.seatId
-                            ? " (Current)"
+                            ? ` (${t.common.current})`
                             : ""}
                         </option>
                       ))}
@@ -317,14 +321,18 @@ export function StudentFormModal({
               )}
             </select>
             {conflict ? (
-              <p className="mt-1 text-xs text-rose-600">
-                Conflict: {conflict.name} ({getShiftLabel(settings, conflict.shift)}) already yahan hain.
+              <p className="mt-1 text-xs text-rose-700">
+                {t.students.conflictMsg(
+                  conflict.name,
+                  getShiftLabel(settings, conflict.shift)
+                )}
               </p>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">
-                {totalFreeForShift} free seats available across{" "}
-                {settings.blocks.length}{" "}
-                {settings.blocks.length === 1 ? "block" : "blocks"}
+              <p className="mt-1 text-xs text-[#57534E]">
+                {t.students.freeSeatsAvailable(
+                  totalFreeForShift,
+                  settings.blocks.length
+                )}
               </p>
             )}
           </div>
@@ -332,8 +340,8 @@ export function StudentFormModal({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Monthly Fee (₹) *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.monthlyFee}
             </label>
             <input
               type="number"
@@ -341,17 +349,17 @@ export function StudentFormModal({
               step={50}
               value={monthlyFee}
               onChange={(e) => setMonthlyFee(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Exam Target *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.examTarget}
             </label>
             <select
               value={examTarget}
               onChange={(e) => setExamTarget(e.target.value as ExamTarget)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             >
               {EXAM_TARGETS.map((ex) => (
                 <option key={ex} value={ex}>
@@ -364,56 +372,56 @@ export function StudentFormModal({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Join Date *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.joinDate}
             </label>
             <input
               type="date"
               value={joinDate}
               onChange={(e) => handleJoinDateChange(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Next Fee Due Date *
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.students.dueDate}
             </label>
             <input
               type="date"
               value={feeDueDate}
               onChange={(e) => setFeeDueDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-700">
-            Notes (Optional)
+          <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+            {t.students.notes}
           </label>
           <input
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="e.g. Corner seat, Morning batch friend"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            placeholder={t.students.notesPlaceholder}
+            className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E2D9] pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="min-h-[44px] rounded-xl border border-[#D6CFC2] bg-white px-4 text-sm font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
           >
-            Cancel
+            {t.common.cancel}
           </button>
           <button
             type="submit"
             disabled={Boolean(conflict) || seatIsDisabled || !parsedSeat}
-            className="rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[44px] rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {editingStudent ? "Save Changes" : "Assign Seat & Save"}
+            {editingStudent ? t.students.saveChanges : t.students.assignAndSave}
           </button>
         </div>
       </form>

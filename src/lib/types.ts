@@ -1,3 +1,5 @@
+export type Language = "en" | "hinglish";
+
 export type Shift = "morning" | "evening" | "full_day";
 
 export type ExamTarget =

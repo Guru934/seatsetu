@@ -121,11 +121,18 @@ export function formatINR(amount: number): string {
   }).format(amount);
 }
 
-export function formatDueBadge(iso: string): string {
+export function formatDueBadge(iso: string, lang: "en" | "hinglish" = "en"): string {
   const d = daysUntil(iso);
-  if (d < -1) return `${Math.abs(d)} din overdue`;
-  if (d === -1) return "1 din overdue";
-  if (d === 0) return "Aaj due";
-  if (d === 1) return "Kal due";
-  return `${d} din baaki`;
+  if (lang === "hinglish") {
+    if (d < -1) return `${Math.abs(d)} din overdue`;
+    if (d === -1) return "1 din overdue";
+    if (d === 0) return "Aaj due";
+    if (d === 1) return "Kal due";
+    return `${d} din baaki`;
+  }
+  if (d < -1) return `${Math.abs(d)} days overdue`;
+  if (d === -1) return "1 day overdue";
+  if (d === 0) return "Due today";
+  if (d === 1) return "Due tomorrow";
+  return `${d} days left`;
 }

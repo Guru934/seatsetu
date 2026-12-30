@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
 import { IconLogOut } from "@/components/Icons";
 import { SubscriptionSummary } from "@/lib/subscription";
 import { PlanPicker } from "./PlanPicker";
@@ -19,46 +21,47 @@ export function PaywallView({
   summary,
   onLogout,
 }: PaywallViewProps) {
+  const { t } = useLanguage();
+
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
+    <div className="min-h-screen bg-[#FAF7F2] px-4 py-6 text-[#1C1917] sm:py-12">
       <div className="mx-auto max-w-3xl">
-        {/* Top Bar */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Logo />
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            <IconLogOut className="h-4 w-4" />
-            Logout
-          </button>
+          <div className="flex items-center gap-2">
+            <LanguageToggle compact />
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6]"
+            >
+              <IconLogOut className="h-4 w-4" />
+              {t.common.logout}
+            </button>
+          </div>
         </div>
 
-        {/* Main Card */}
-        <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700">
-            Trial / Subscription khatam ho gaya
+        <div className="mt-6 rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-[0_6px_24px_rgba(28,25,23,0.04)] sm:p-8">
+          <div className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-[#FDF0F2] px-3 py-1 text-xs font-semibold text-[#881337]">
+            {t.billing.paywallBadge}
           </div>
 
-          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            {libraryName} ko continue chalane ke liye plan chunein
+          <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-3xl">
+            {t.billing.paywallTitle(libraryName)}
           </h1>
 
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            {summary.formattedExpiry
-              ? `Aapka plan ${summary.formattedExpiry} ko expire ho gaya.`
-              : "Aapka free trial khatam ho chuka hai."}{" "}
-            <strong className="font-semibold text-emerald-700">
-              Aapka saara data (students, seats, fees history) bilkul safe hai.
+          <p className="mt-2 text-sm leading-relaxed text-[#57534E]">
+            {t.billing.paywallExpiredOn(summary.formattedExpiry)}{" "}
+            <strong className="font-semibold text-[#065F46]">
+              {t.billing.paywallDataSafe}
             </strong>{" "}
-            Plan activate hote hi sab kuch pehle jaisa khul jayega.
+            {t.billing.paywallResumeNote}
           </p>
 
           {userEmail && (
-            <p className="mt-2 text-xs text-slate-500">
-              Account:{" "}
-              <span className="font-medium text-slate-700">{userEmail}</span>
+            <p className="mt-2 text-xs text-[#57534E]">
+              {t.billing.accountLabel}{" "}
+              <span className="font-medium text-[#1C1917]">{userEmail}</span>
             </p>
           )}
 

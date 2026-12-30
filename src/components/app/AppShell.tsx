@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DemoApp, DemoAppSupabaseHandlers } from "@/components/demo/DemoApp";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconArrowRight } from "@/components/Icons";
 import {
   addWaitingEntry,
@@ -27,6 +29,7 @@ import { TrialBanner } from "./TrialBanner";
 
 export function AppShell() {
   const router = useRouter();
+  const { t } = useLanguage();
   const configured = isSupabaseConfigured();
 
   const [loading, setLoading] = useState(configured);
@@ -63,14 +66,12 @@ export function AppShell() {
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Library data load nahi ho paya."
+        err instanceof Error ? err.message : t.appShell.loadErrorTitle
       );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.appShell.loadErrorTitle]);
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -125,7 +126,7 @@ export function AppShell() {
     async (input: OnboardingInput) => {
       const supabase = getSupabaseClient();
       if (!supabase || !userId) {
-        throw new Error("Session expire ho gaya hai. Dobara login karein.");
+        throw new Error(t.appShell.sessionExpired);
       }
       const created = await createLibraryFromOnboarding(
         supabase,
@@ -136,7 +137,7 @@ export function AppShell() {
       setState(created.state);
       setSubscription(created.subscription);
     },
-    [userId]
+    [userId, t.appShell.sessionExpired]
   );
 
   const supabaseHandlers = useMemo<DemoAppSupabaseHandlers | undefined>(() => {
@@ -158,38 +159,34 @@ export function AppShell() {
 
   if (!configured) {
     return (
-      <div className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
-        <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-          <div className="mb-5 flex justify-center">
+      <div className="min-h-screen bg-[#FAF7F2] px-4 py-12 text-[#1C1917]">
+        <div className="mx-auto max-w-md rounded-2xl border border-[#E7E2D9] bg-white p-6 text-center shadow-xs sm:p-8">
+          <div className="mb-5 flex items-center justify-between gap-2">
             <Logo />
+            <LanguageToggle compact />
           </div>
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FEF6E4] text-[#B45309]">
             <IconAlert className="h-6 w-6" />
           </div>
-          <h1 className="text-lg font-bold text-slate-900">
-            Supabase abhi configured nahi hai
+          <h1 className="text-lg font-semibold text-[#1C1917]">
+            {t.appShell.supabaseMissingTitle}
           </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Real cloud account ke liye{" "}
-            <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
-              .env.local
-            </code>{" "}
-            me Supabase URL aur anon key add karein. Abhi ke liye interactive
-            demo try karein!
+          <p className="mt-2 text-sm text-[#57534E]">
+            {t.appShell.supabaseMissingDesc}
           </p>
           <div className="mt-6 space-y-2.5">
             <Link
               href="/demo"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
-              Open Demo Mode
+              {t.auth.openDemo}
               <IconArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/"
-              className="block w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[#D6CFC2] px-4 text-sm font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
             >
-              Landing Page
+              {t.auth.backHome}
             </Link>
           </div>
         </div>
@@ -199,11 +196,11 @@ export function AppShell() {
 
   if (loading || !userId) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-200 border-t-teal-700" />
-          <p className="mt-3 text-sm font-medium text-slate-600">
-            Aapki library load ho rahi hai...
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
+          <p className="mt-3 text-sm font-medium text-[#57534E]">
+            {t.appShell.loadingLibrary}
           </p>
         </div>
       </div>
@@ -212,27 +209,27 @@ export function AppShell() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-3xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-          <IconAlert className="mx-auto h-8 w-8 text-rose-600" />
-          <h1 className="mt-3 text-base font-bold text-slate-900">
-            Data load error
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4">
+        <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-xs">
+          <IconAlert className="mx-auto h-8 w-8 text-rose-700" />
+          <h1 className="mt-3 text-base font-semibold text-[#1C1917]">
+            {t.appShell.loadErrorTitle}
           </h1>
-          <p className="mt-1 text-xs text-slate-600">{error}</p>
+          <p className="mt-1 text-xs text-[#57534E]">{error}</p>
           <div className="mt-5 flex justify-center gap-2">
             <button
               type="button"
               onClick={() => loadForUser(userId)}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+              className="min-h-[40px] rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
             >
-              Retry
+              {t.common.retry}
             </button>
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="min-h-[40px] rounded-xl border border-[#D6CFC2] px-4 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
             >
-              Logout
+              {t.common.logout}
             </button>
           </div>
         </div>

@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { IconAlert, IconCheck, IconPlus, IconSparkle, IconTrash } from "@/components/Icons";
+import { useLanguage } from "@/components/LanguageProvider";
+import {
+  IconAlert,
+  IconCheck,
+  IconPlus,
+  IconSparkle,
+  IconTrash,
+} from "@/components/Icons";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
   getDisabledSeatsCount,
@@ -62,9 +69,9 @@ export function SettingsView({
   subscriptionSummary,
   onOpenPlanPicker,
 }: SettingsViewProps) {
+  const { t } = useLanguage();
   const { settings, students } = state;
 
-  // Library profile form
   const [libraryName, setLibraryName] = useState(settings.libraryName);
   const [area, setArea] = useState(settings.area);
   const [city, setCity] = useState(settings.city ?? "Patna");
@@ -73,7 +80,6 @@ export function SettingsView({
   const [upiId, setUpiId] = useState(settings.upiId);
   const [profileSaved, setProfileSaved] = useState(false);
 
-  // Add new block form
   const [showAddBlock, setShowAddBlock] = useState(false);
   const [newBlockName, setNewBlockName] = useState("");
   const [newBlockPrefix, setNewBlockPrefix] = useState("B-");
@@ -82,7 +88,6 @@ export function SettingsView({
   const [newBlockPerRow, setNewBlockPerRow] = useState("5");
   const [newBlockError, setNewBlockError] = useState<string | null>(null);
 
-  // Shifts draft state
   const [shiftDrafts, setShiftDrafts] = useState<ShiftConfig[]>(settings.shifts);
   const [shiftError, setShiftError] = useState<string | null>(null);
   const [shiftAffected, setShiftAffected] = useState<Student[]>([]);
@@ -116,7 +121,7 @@ export function SettingsView({
         ownerPhone: ownerPhone.replace(/\D/g, "").slice(-10),
         upiId: upiId.trim(),
       },
-      "Library details save ho gayi."
+      t.settings.profileSavedToast
     );
     setProfileSaved(true);
     window.setTimeout(() => setProfileSaved(false), 2000);
@@ -131,19 +136,19 @@ export function SettingsView({
     const perRow = Math.floor(Number(newBlockPerRow));
 
     if (!trimmed) {
-      setNewBlockError("Block ka naam daalein (e.g. AC Hall).");
+      setNewBlockError(t.settings.errBlockName);
       return;
     }
     if (!Number.isFinite(start) || start < 1) {
-      setNewBlockError("Start number 1 ya usse bada hona chahiye.");
+      setNewBlockError(t.settings.errStartNum);
       return;
     }
     if (!Number.isFinite(count) || count < 1 || count > 300) {
-      setNewBlockError("Seat count 1 se 300 ke beech hona chahiye.");
+      setNewBlockError(t.settings.errSeatCount);
       return;
     }
     if (!Number.isFinite(perRow) || perRow < 1 || perRow > 20) {
-      setNewBlockError("Seats per row 1 se 20 ke beech hona chahiye.");
+      setNewBlockError(t.settings.errPerRow);
       return;
     }
 
@@ -158,7 +163,7 @@ export function SettingsView({
     };
     onUpdateSettings(
       { ...settings, blocks: [...settings.blocks, newBlock] },
-      `Block "${trimmed}" add ho gaya (${count} seats).`
+      t.settings.blockAddedToast(trimmed, count)
     );
     setNewBlockName("");
     setShowAddBlock(false);
@@ -170,7 +175,7 @@ export function SettingsView({
         ...settings,
         blocks: settings.blocks.map((b) => (b.id === updated.id ? updated : b)),
       },
-      `Block "${updated.name}" update ho gaya.`
+      t.settings.blockSavedToast(updated.name)
     );
   }
 
@@ -181,7 +186,7 @@ export function SettingsView({
         ...settings,
         blocks: settings.blocks.filter((b) => b.id !== blockId),
       },
-      target ? `Block "${target.name}" delete ho gaya.` : "Block delete ho gaya."
+      target ? t.settings.blockDeletedToast(target.name) : undefined
     );
   }
 
@@ -215,11 +220,11 @@ export function SettingsView({
 
     for (const s of shiftDrafts) {
       if (!s.name.trim()) {
-        setShiftError("Har shift ka naam hona zaroori hai.");
+        setShiftError(t.settings.errShiftName);
         return;
       }
       if (!Number.isFinite(s.defaultFee) || s.defaultFee <= 0) {
-        setShiftError(`${s.name} ki default fee valid amount honi chahiye.`);
+        setShiftError(t.settings.errShiftFee(s.name));
         return;
       }
     }
@@ -233,7 +238,7 @@ export function SettingsView({
           defaultFee: Math.round(s.defaultFee),
         })),
       },
-      "Shifts & default fees save ho gayi."
+      t.settings.shiftsSavedToast
     );
     setShiftsSaved(true);
     window.setTimeout(() => setShiftsSaved(false), 2000);
@@ -243,20 +248,18 @@ export function SettingsView({
     setShiftError(null);
     setShiftAffected([]);
     if (settings.shifts.length <= 1) {
-      setShiftError("Kam se kam 1 shift active rehni chahiye.");
+      setShiftError(t.settings.errMinShift);
       return;
     }
     const affected = getStudentsInShift(students, shiftId);
     if (affected.length > 0) {
       setShiftAffected(affected);
-      setShiftError(
-        `Is shift me ${affected.length} students hain. Delete karne se pehle unki shift change karein:`
-      );
+      setShiftError(t.settings.errShiftHasStudents(affected.length));
       return;
     }
     onUpdateSettings(
       { ...settings, shifts: settings.shifts.filter((s) => s.id !== shiftId) },
-      `${SHIFT_LABELS[shiftId]} shift remove ho gayi.`
+      t.settings.shiftRemovedToast(SHIFT_LABELS[shiftId])
     );
   }
 
@@ -266,43 +269,47 @@ export function SettingsView({
         ...settings,
         shifts: [...settings.shifts, DEFAULT_SHIFT_PRESETS[shiftId]],
       },
-      `${DEFAULT_SHIFT_PRESETS[shiftId].name} shift add ho gayi.`
+      t.settings.shiftAddedToast(DEFAULT_SHIFT_PRESETS[shiftId].name)
     );
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-          Library Settings
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-[28px]">
+          {t.settings.title}
         </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Apni library ke hisaab se halls/blocks, seats, disabled seats aur shifts set karein
-        </p>
+        <p className="mt-0.5 text-sm text-[#57534E]">{t.settings.subtitle}</p>
       </div>
 
       {/* Summary strip */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500">Blocks / Halls</p>
-          <p className="mt-1 text-xl font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">
+          <p className="text-[11px] font-semibold text-[#57534E] sm:text-xs">
+            {t.settings.statBlocks}
+          </p>
+          <p className="font-display mt-1 text-xl font-semibold text-[#1C1917] sm:text-2xl">
             {settings.blocks.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500">Total Seats</p>
-          <p className="mt-1 text-xl font-extrabold text-teal-700">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">
+          <p className="text-[11px] font-semibold text-[#57534E] sm:text-xs">
+            {t.settings.statSeats}
+          </p>
+          <p className="font-display mt-1 text-xl font-semibold text-teal-800 sm:text-2xl">
             {totalSeats}
             {disabledSeats > 0 && (
-              <span className="ml-1.5 text-xs font-medium text-slate-500">
-                ({disabledSeats} blocked)
+              <span className="ml-1.5 font-sans text-xs font-medium text-[#57534E]">
+                ({disabledSeats} {t.common.blocked})
               </span>
             )}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
-          <p className="text-xs font-semibold text-slate-500">Active Shifts</p>
-          <p className="mt-1 text-xl font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">
+          <p className="text-[11px] font-semibold text-[#57534E] sm:text-xs">
+            {t.settings.statShifts}
+          </p>
+          <p className="font-display mt-1 text-xl font-semibold text-[#1C1917] sm:text-2xl">
             {settings.shifts.length}
           </p>
         </div>
@@ -311,150 +318,132 @@ export function SettingsView({
       {/* Plan & Subscription (live mode only) */}
       {subscriptionSummary && onOpenPlanPicker && (
         <section
-          className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${
+          className={`rounded-2xl border p-4 sm:p-5 ${
             subscriptionSummary.isExpiringSoon
-              ? "border-amber-300 bg-amber-50"
+              ? "border-[#F3DFB6] bg-[#FEF6E4]"
               : subscriptionSummary.status === "active"
-                ? "border-emerald-200 bg-emerald-50/70"
-                : "border-teal-200 bg-teal-50/70"
+              ? "border-emerald-200 bg-[#EFFAF5]"
+              : "border-[#CCE3DF] bg-[#EEF6F4]"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <IconSparkle className="h-4 w-4 text-teal-700" />
-                <h2 className="text-base font-bold text-slate-900">
-                  Plan & Subscription
+                <IconSparkle className="h-4 w-4 text-teal-800" />
+                <h2 className="text-base font-semibold text-[#1C1917]">
+                  {t.settings.planTitle}
                 </h2>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                     subscriptionSummary.status === "active"
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-[#065F46] text-white"
                       : subscriptionSummary.isExpiringSoon
-                        ? "bg-amber-500 text-white"
-                        : "bg-teal-700 text-white"
+                      ? "bg-[#B45309] text-white"
+                      : "bg-teal-700 text-white"
                   }`}
                 >
                   {subscriptionPlan === "pro"
-                    ? "Pro Plan"
+                    ? t.settings.planPro
                     : subscriptionPlan === "basic"
-                      ? "Basic Plan"
-                      : "Free Trial"}
+                    ? t.settings.planBasic
+                    : t.settings.planFreeTrial}
                 </span>
               </div>
-              <p className="text-xs text-slate-700">
-                {subscriptionSummary.status === "trial" ? (
-                  <>
-                    <strong>
-                      {subscriptionSummary.daysRemaining === 1
-                        ? "1 din bacha hai"
-                        : `${subscriptionSummary.daysRemaining} din bache hain`}
-                    </strong>
-                    {subscriptionSummary.formattedExpiry
-                      ? ` (${subscriptionSummary.formattedExpiry} tak)`
-                      : ""}
-                    . Upgrade karne par bache trial din paid period me add ho
-                    jayenge.
-                  </>
-                ) : subscriptionSummary.status === "active" ? (
-                  <>
-                    Active —{" "}
-                    <strong>
-                      {subscriptionSummary.daysRemaining === 1
-                        ? "1 din bacha hai"
-                        : `${subscriptionSummary.daysRemaining} din bache hain`}
-                    </strong>
-                    {subscriptionSummary.formattedExpiry
-                      ? ` (${subscriptionSummary.formattedExpiry} tak)`
-                      : ""}
-                    .
-                  </>
-                ) : (
-                  "Aapka plan expire ho chuka hai."
-                )}
+              <p className="text-xs text-[#44403C]">
+                {subscriptionSummary.status === "trial"
+                  ? t.settings.planTrialDesc(
+                      t.common.daysLeft(subscriptionSummary.daysRemaining),
+                      subscriptionSummary.formattedExpiry
+                    )
+                  : subscriptionSummary.status === "active"
+                  ? t.settings.planActiveDesc(
+                      t.common.daysLeft(subscriptionSummary.daysRemaining),
+                      subscriptionSummary.formattedExpiry
+                    )
+                  : t.settings.planExpiredDesc}
               </p>
             </div>
             <button
               type="button"
               onClick={onOpenPlanPicker}
-              className="shrink-0 rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800"
+              className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
             >
               {subscriptionSummary.status === "active"
                 ? subscriptionPlan === "pro"
-                  ? "Renew karein"
-                  : "Renew / Upgrade karein"
-                : "Plan lein / Upgrade karein"}
+                  ? t.settings.planRenewBtn
+                  : t.settings.planUpgradeBtn
+                : t.settings.planChooseBtn}
             </button>
           </div>
         </section>
       )}
 
       {/* Library Details */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="text-base font-bold text-slate-900">Library Details</h2>
-        <p className="text-xs text-slate-500">
-          Ye details dashboard aur WhatsApp fee reminders me use hoti hain
-        </p>
+      <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+        <h2 className="text-base font-semibold text-[#1C1917]">
+          {t.settings.profileTitle}
+        </h2>
+        <p className="text-xs text-[#57534E]">{t.settings.profileSub}</p>
 
         <form onSubmit={handleSaveProfile} className="mt-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Library Name
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.settings.libraryName}
               </label>
               <input
                 type="text"
                 value={libraryName}
                 onChange={(e) => setLibraryName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Area / Locality
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.settings.area}
               </label>
               <input
                 type="text"
                 value={area}
                 onChange={(e) => setArea(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Owner Name
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.settings.ownerName}
               </label>
               <input
                 type="text"
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Owner Phone
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.settings.ownerPhone}
               </label>
               <input
                 type="tel"
                 value={ownerPhone}
                 onChange={(e) => setOwnerPhone(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
-                UPI ID (for reminders)
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.settings.upiId}
               </label>
               <input
                 type="text"
                 value={upiId}
                 onChange={(e) => setUpiId(e.target.value)}
-                placeholder="yourname@upi"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                placeholder={t.settings.upiPlaceholder}
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
           </div>
@@ -462,15 +451,15 @@ export function SettingsView({
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               {profileSaved ? (
                 <>
                   <IconCheck className="h-4 w-4" />
-                  Saved
+                  {t.common.saved}
                 </>
               ) : (
-                "Save Library Details"
+                t.settings.saveProfile
               )}
             </button>
           </div>
@@ -484,7 +473,7 @@ export function SettingsView({
         onSaveTemplate={(whatsappTemplate) =>
           onUpdateSettings(
             { ...settings, whatsappTemplate },
-            "WhatsApp reminder template save ho gaya."
+            t.settings.waSavedToast
           )
         }
       />
@@ -493,12 +482,10 @@ export function SettingsView({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Blocks / Halls & Seats
+            <h2 className="text-base font-semibold text-[#1C1917]">
+              {t.settings.blocksTitle}
             </h2>
-            <p className="text-xs text-slate-500">
-              Alag halls banayein (e.g. Hall A, AC Hall), prefix aur grid columns set karein
-            </p>
+            <p className="text-xs text-[#57534E]">{t.settings.blocksSub}</p>
           </div>
           <button
             type="button"
@@ -506,64 +493,66 @@ export function SettingsView({
               setNewBlockError(null);
               setShowAddBlock((v) => !v);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
           >
             <IconPlus className="h-4 w-4" />
-            Add Block
+            {t.settings.addBlockBtn}
           </button>
         </div>
 
         {showAddBlock && (
           <form
             onSubmit={handleAddBlock}
-            className="rounded-2xl border-2 border-dashed border-teal-300 bg-teal-50/50 p-4 space-y-3"
+            className="space-y-3 rounded-2xl border-2 border-dashed border-[#8CB8B2] bg-[#EEF6F4]/60 p-4"
           >
-            <p className="text-sm font-bold text-teal-950">Naya Block / Hall Add Karein</p>
+            <p className="text-sm font-semibold text-[#134E4A]">
+              {t.settings.newBlockTitle}
+            </p>
             {newBlockError && (
-              <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              <p className="rounded-lg bg-[#FDF0F2] px-3 py-2 text-xs font-medium text-[#881337]">
                 {newBlockError}
               </p>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div className="col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Block Name
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.blockName}
                 </label>
                 <input
                   type="text"
                   value={newBlockName}
                   onChange={(e) => setNewBlockName(e.target.value)}
-                  placeholder="e.g. AC Hall"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  placeholder={t.settings.blockNamePlaceholder}
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Prefix
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.prefix}
                 </label>
                 <input
                   type="text"
                   value={newBlockPrefix}
                   onChange={(e) => setNewBlockPrefix(e.target.value)}
                   placeholder="B-"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Start #
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.startNum}
                 </label>
                 <input
                   type="number"
                   min={1}
                   value={newBlockStart}
                   onChange={(e) => setNewBlockStart(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Seat Count
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.seatCount}
                 </label>
                 <input
                   type="number"
@@ -571,14 +560,14 @@ export function SettingsView({
                   max={300}
                   value={newBlockCount}
                   onChange={(e) => setNewBlockCount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
                 />
               </div>
             </div>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="w-36">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Seats per Row
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.perRow}
                 </label>
                 <input
                   type="number"
@@ -586,22 +575,22 @@ export function SettingsView({
                   max={20}
                   value={newBlockPerRow}
                   onChange={(e) => setNewBlockPerRow(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600"
+                  className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddBlock(false)}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700"
+                  className="min-h-[40px] rounded-xl border border-[#D6CFC2] bg-white px-4 text-xs font-semibold text-[#44403C]"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  className="min-h-[40px] rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
                 >
-                  Create Block
+                  {t.settings.createBlock}
                 </button>
               </div>
             </div>
@@ -624,15 +613,13 @@ export function SettingsView({
       </section>
 
       {/* Shifts & Default Fees */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Shifts & Default Fees
+            <h2 className="text-base font-semibold text-[#1C1917]">
+              {t.settings.shiftsTitle}
             </h2>
-            <p className="text-xs text-slate-500">
-              Naye student add karte waqt selected shift ki default fee prefill hoti hai
-            </p>
+            <p className="text-xs text-[#57534E]">{t.settings.shiftsSub}</p>
           </div>
           {missingShifts.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -641,10 +628,10 @@ export function SettingsView({
                   key={id}
                   type="button"
                   onClick={() => handleRestoreShift(id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-xs font-semibold text-[#115E59] hover:bg-[#dcece9]"
                 >
                   <IconPlus className="h-3 w-3" />
-                  Add {SHIFT_LABELS[id]}
+                  {t.settings.addShiftBtn(SHIFT_LABELS[id])}
                 </button>
               ))}
             </div>
@@ -652,16 +639,17 @@ export function SettingsView({
         </div>
 
         {shiftError && (
-          <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+          <div className="mt-3 rounded-xl border border-rose-200 bg-[#FDF0F2] p-3 text-xs text-[#881337]">
             <div className="flex items-start gap-2 font-semibold">
-              <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <IconAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
               <span>{shiftError}</span>
             </div>
             {shiftAffected.length > 0 && (
-              <ul className="mt-2 list-disc space-y-0.5 pl-6 text-rose-700">
+              <ul className="mt-2 list-disc space-y-0.5 pl-6 text-[#9F1239]">
                 {shiftAffected.map((st) => (
                   <li key={st.id}>
-                    <span className="font-semibold">{st.name}</span> (Seat #{st.seatNumber})
+                    <span className="font-semibold">{st.name}</span> (
+                    {t.common.seat} #{st.seatNumber})
                   </li>
                 ))}
               </ul>
@@ -673,44 +661,50 @@ export function SettingsView({
           {shiftDrafts.map((sh) => (
             <div
               key={sh.id}
-              className="grid grid-cols-2 items-end gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12"
+              className="grid grid-cols-2 items-end gap-3 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3 sm:grid-cols-12"
             >
               <div className="col-span-2 sm:col-span-4">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Shift Name
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftName}
                 </label>
                 <input
                   type="text"
                   value={sh.name}
-                  onChange={(e) => updateShiftDraft(sh.id, { name: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-teal-600"
+                  onChange={(e) =>
+                    updateShiftDraft(sh.id, { name: e.target.value })
+                  }
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Start
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftStart}
                 </label>
                 <input
                   type="time"
                   value={sh.startTime}
-                  onChange={(e) => updateShiftDraft(sh.id, { startTime: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-teal-600"
+                  onChange={(e) =>
+                    updateShiftDraft(sh.id, { startTime: e.target.value })
+                  }
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  End
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftEnd}
                 </label>
                 <input
                   type="time"
                   value={sh.endTime}
-                  onChange={(e) => updateShiftDraft(sh.id, { endTime: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-teal-600"
+                  onChange={(e) =>
+                    updateShiftDraft(sh.id, { endTime: e.target.value })
+                  }
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Default Fee (₹)
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftDefaultFee}
                 </label>
                 <input
                   type="number"
@@ -718,17 +712,20 @@ export function SettingsView({
                   step={50}
                   value={sh.defaultFee}
                   onChange={(e) =>
-                    updateShiftDraft(sh.id, { defaultFee: Number(e.target.value) })
+                    updateShiftDraft(sh.id, {
+                      defaultFee: Number(e.target.value),
+                    })
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-teal-600"
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-sm outline-none focus:border-teal-700"
                 />
               </div>
               <div className="flex justify-end sm:col-span-1">
                 <button
                   type="button"
                   onClick={() => handleDeleteShift(sh.id)}
-                  title={`Remove ${sh.name} shift`}
-                  className="rounded-lg border border-rose-200 bg-white p-2 text-rose-600 transition hover:bg-rose-50"
+                  title={`${t.common.delete} ${sh.name}`}
+                  aria-label={`${t.common.delete} ${sh.name}`}
+                  className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-700 transition hover:bg-[#FDF0F2]"
                 >
                   <IconTrash className="h-4 w-4" />
                 </button>
@@ -739,15 +736,15 @@ export function SettingsView({
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               {shiftsSaved ? (
                 <>
                   <IconCheck className="h-4 w-4" />
-                  Saved
+                  {t.common.saved}
                 </>
               ) : (
-                "Save Shifts"
+                t.settings.saveShifts
               )}
             </button>
           </div>

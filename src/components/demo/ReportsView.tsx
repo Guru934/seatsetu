@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { IconDownload, IconRupee, IconUsers, IconAlert } from "@/components/Icons";
+import { useLanguage } from "@/components/LanguageProvider";
+import {
+  IconAlert,
+  IconDownload,
+  IconRupee,
+  IconUsers,
+} from "@/components/Icons";
 import {
   currentMonthPrefix,
   formatDateShort,
@@ -21,6 +27,7 @@ interface ReportsViewProps {
 }
 
 export function ReportsView({ state }: ReportsViewProps) {
+  const { t } = useLanguage();
   const { settings } = state;
   const [monthPrefix, setMonthPrefix] = useState(currentMonthPrefix());
 
@@ -34,126 +41,135 @@ export function ReportsView({ state }: ReportsViewProps) {
       {/* Header + Month Picker + CSV Exports */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Monthly Report
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-[28px]">
+            {t.reports.title}
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {formatMonthHeading(monthPrefix)} — Collection, pending, admissions aur shift occupancy
+          <p className="mt-0.5 text-sm text-[#57534E]">
+            {t.reports.subtitle(formatMonthHeading(monthPrefix))}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="month"
+            aria-label={t.reports.monthAria}
             value={monthPrefix}
             onChange={(e) => {
               if (e.target.value) setMonthPrefix(e.target.value);
             }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+            className="min-h-[40px] rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
           />
           <button
             type="button"
             onClick={() => exportStudentsCsv(state)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
           >
             <IconDownload className="h-3.5 w-3.5" />
-            Students CSV
+            {t.reports.studentsCsv}
           </button>
           <button
             type="button"
             onClick={() => exportPaymentsCsv(state, monthPrefix)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
           >
             <IconDownload className="h-3.5 w-3.5" />
-            Payments CSV
+            {t.reports.paymentsCsv}
           </button>
         </div>
       </div>
 
       {/* KPI Summary */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <div className="rounded-2xl border border-teal-200 bg-teal-700 p-4 text-white shadow-sm">
+        <div className="rounded-2xl border border-teal-800 bg-[#115E59] p-4 text-white">
           <div className="flex items-center justify-between text-teal-100">
-            <span className="text-xs font-semibold">Collected</span>
+            <span className="text-xs font-semibold">{t.reports.collected}</span>
             <IconRupee className="h-4 w-4" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold">
+          <p className="font-display mt-2 text-2xl font-semibold">
             {formatINR(report.collectedAmount)}
           </p>
           <p className="mt-1 text-xs text-teal-100">
-            {report.collectedCount} payments • UPI {formatINR(report.upiAmount)} / Cash{" "}
-            {formatINR(report.cashAmount)}
+            {t.reports.paymentsSplit(
+              report.collectedCount,
+              formatINR(report.upiAmount),
+              formatINR(report.cashAmount)
+            )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="text-xs font-semibold">Pending</span>
-            <IconAlert className="h-4 w-4 text-amber-600" />
+        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
+          <div className="flex items-center justify-between text-[#92400E]">
+            <span className="text-xs font-semibold">{t.reports.pending}</span>
+            <IconAlert className="h-4 w-4 text-[#B45309]" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-amber-900">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#78350F]">
             {formatINR(report.pendingAmount)}
           </p>
-          <p className="mt-1 text-xs text-amber-800">
-            {report.pendingCount} students ({report.overdueCount} overdue •{" "}
-            {formatINR(report.overdueAmount)})
+          <p className="mt-1 text-xs text-[#92400E]">
+            {t.reports.pendingSub(
+              report.pendingCount,
+              report.overdueCount,
+              formatINR(report.overdueAmount)
+            )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-emerald-800">
-            <span className="text-xs font-semibold">Naye Students</span>
-            <IconUsers className="h-4 w-4 text-emerald-600" />
+        <div className="rounded-2xl border border-emerald-200 bg-[#EFFAF5] p-4">
+          <div className="flex items-center justify-between text-[#065F46]">
+            <span className="text-xs font-semibold">
+              {t.reports.newStudents}
+            </span>
+            <IconUsers className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-900">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#065F46]">
             {report.newStudents.length}
           </p>
-          <p className="mt-1 text-xs text-emerald-700">
-            Is mahine joined
+          <p className="mt-1 text-xs text-[#047857]">
+            {t.reports.joinedThisMonth}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-rose-800">
-            <span className="text-xs font-semibold">Chhode Hue</span>
-            <IconUsers className="h-4 w-4 text-rose-600" />
+        <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4">
+          <div className="flex items-center justify-between text-[#881337]">
+            <span className="text-xs font-semibold">
+              {t.reports.leftStudents}
+            </span>
+            <IconUsers className="h-4 w-4 text-rose-700" />
           </div>
-          <p className="mt-2 text-2xl font-extrabold text-rose-900">
+          <p className="font-display mt-2 text-2xl font-semibold text-[#881337]">
             {report.leftStudents.length}
           </p>
-          <p className="mt-1 text-xs text-rose-700">
-            Is mahine left / inactive
+          <p className="mt-1 text-xs text-[#9F1239]">
+            {t.reports.leftThisMonth}
           </p>
         </div>
       </div>
 
       {/* Shift-wise Occupancy */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <h2 className="text-base font-bold text-slate-900">
-          Shift-wise Occupancy
+      <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+        <h2 className="text-base font-semibold text-[#1C1917]">
+          {t.reports.shiftOccupancyTitle}
         </h2>
-        <p className="text-xs text-slate-500">
-          Active students aur seat occupancy percentage per shift
-        </p>
+        <p className="text-xs text-[#57534E]">{t.reports.shiftOccupancySub}</p>
 
         <div className="mt-4 space-y-4">
           {report.shiftOccupancy.map((row) => (
             <div key={row.shiftId} className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <div className="font-semibold text-slate-900">
+                <div className="font-semibold text-[#1C1917]">
                   {row.shiftName}{" "}
-                  <span className="text-xs font-normal text-slate-500">
-                    ({row.studentsCount} enrolled)
+                  <span className="text-xs font-normal text-[#57534E]">
+                    ({t.reports.enrolledLabel(row.studentsCount)})
                   </span>
                 </div>
-                <div className="text-xs font-bold text-slate-700">
-                  {row.occupiedSeats} / {row.totalEnabledSeats} seats •{" "}
-                  <span className="text-teal-700">{row.occupancyPct}%</span>
+                <div className="text-xs font-semibold text-[#44403C]">
+                  {row.occupiedSeats} / {row.totalEnabledSeats} {t.common.seats}{" "}
+                  · <span className="text-teal-800">{row.occupancyPct}%</span>
                 </div>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#F4EFE6]">
                 <div
-                  className="h-full rounded-full bg-teal-600 transition-all"
+                  className="h-full rounded-full bg-teal-700 transition-all"
                   style={{ width: `${Math.min(100, row.occupancyPct)}%` }}
                 />
               </div>
@@ -162,40 +178,41 @@ export function ReportsView({ state }: ReportsViewProps) {
         </div>
       </section>
 
-      {/* New & Left Students Lists */}
+      {/* New & Left Students */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-base font-bold text-slate-900">
-            Naye Students ({report.newStudents.length})
+        <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-[#1C1917]">
+            {t.reports.newListTitle(report.newStudents.length)}
           </h2>
           {report.newStudents.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
-              Is mahine koi naya admission record nahi hua.
+            <p className="mt-3 text-sm text-[#57534E]">
+              {t.reports.newListEmpty}
             </p>
           ) : (
-            <div className="mt-3 divide-y divide-slate-100">
+            <div className="mt-3 divide-y divide-[#E7E2D9]">
               {report.newStudents.map((st) => (
                 <div
                   key={st.id}
                   className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#1C1917]">
                       {st.name}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      Seat{" "}
+                    <p className="text-xs text-[#57534E]">
+                      {t.common.seat}{" "}
                       {formatStudentSeatLabel(
                         settings,
                         st.blockId,
                         st.seatNumber
                       )}{" "}
-                      • {getShiftLabel(settings, st.shift)} • Joined{" "}
-                      {formatDateShort(st.joinDate)}
+                      · {getShiftLabel(settings, st.shift)} ·{" "}
+                      {t.students.joinedPrefix} {formatDateShort(st.joinDate)}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-emerald-700">
-                    {formatINR(st.monthlyFee)}/mo
+                  <span className="shrink-0 text-xs font-semibold text-[#065F46]">
+                    {formatINR(st.monthlyFee)}
+                    {t.common.perMonth}
                   </span>
                 </div>
               ))}
@@ -203,38 +220,40 @@ export function ReportsView({ state }: ReportsViewProps) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-base font-bold text-slate-900">
-            Chhode Hue Students ({report.leftStudents.length})
+        <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">
+          <h2 className="text-base font-semibold text-[#1C1917]">
+            {t.reports.leftListTitle(report.leftStudents.length)}
           </h2>
           {report.leftStudents.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">
-              Is mahine kisi student ne seat nahi chhodi.
+            <p className="mt-3 text-sm text-[#57534E]">
+              {t.reports.leftListEmpty}
             </p>
           ) : (
-            <div className="mt-3 divide-y divide-slate-100">
+            <div className="mt-3 divide-y divide-[#E7E2D9]">
               {report.leftStudents.map((st) => (
                 <div
                   key={st.id}
                   className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#1C1917]">
                       {st.name}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      Seat{" "}
+                    <p className="text-xs text-[#57534E]">
+                      {t.common.seat}{" "}
                       {formatStudentSeatLabel(
                         settings,
                         st.blockId,
                         st.seatNumber
                       )}{" "}
-                      • {getShiftLabel(settings, st.shift)}
-                      {st.leftDate ? ` • Left ${formatDateShort(st.leftDate)}` : ""}
+                      · {getShiftLabel(settings, st.shift)}
+                      {st.leftDate
+                        ? ` · ${t.reports.leftOn} ${formatDateShort(st.leftDate)}`
+                        : ""}
                     </p>
                   </div>
-                  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                    Left
+                  <span className="shrink-0 rounded-full bg-[#FDF0F2] px-2 py-0.5 text-[11px] font-semibold text-[#881337]">
+                    {t.reports.leftBadge}
                   </span>
                 </div>
               ))}
@@ -243,52 +262,52 @@ export function ReportsView({ state }: ReportsViewProps) {
         </section>
       </div>
 
-      {/* Payments Table for Selected Month */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
-          <h2 className="text-base font-bold text-slate-900">
-            Payments Received ({report.monthPayments.length})
+      {/* Payments Received */}
+      <section className="overflow-hidden rounded-2xl border border-[#E7E2D9] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2D9] px-4 py-3.5 sm:px-5">
+          <h2 className="text-base font-semibold text-[#1C1917]">
+            {t.reports.paymentsTableTitle(report.monthPayments.length)}
           </h2>
           <button
             type="button"
             onClick={() => exportPaymentsCsv(state, monthPrefix)}
-            className="text-xs font-semibold text-teal-700 hover:underline"
+            className="text-xs font-semibold text-teal-800 hover:underline"
           >
-            Download CSV
+            {t.reports.downloadCsv}
           </button>
         </div>
 
         {report.monthPayments.length === 0 ? (
-          <div className="px-6 py-10 text-center text-sm text-slate-500">
-            Is mahine koi payment record nahi hai.
+          <div className="px-6 py-10 text-center text-sm text-[#57534E]">
+            {t.reports.paymentsEmpty}
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E7E2D9]">
             {report.monthPayments.map((pay) => (
               <div
                 key={pay.id}
                 className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
               >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#1C1917]">
                     {pay.studentName}
                   </p>
-                  <p className="text-xs text-slate-500">
-                    Seat{" "}
+                  <p className="text-xs text-[#57534E]">
+                    {t.common.seat}{" "}
                     {formatStudentSeatLabel(
                       settings,
                       pay.blockId,
                       pay.seatNumber
                     )}{" "}
-                    • {getShiftLabel(settings, pay.shift)} •{" "}
+                    · {getShiftLabel(settings, pay.shift)} ·{" "}
                     {formatDateShort(pay.paidDate)}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-extrabold text-emerald-700">
+                <div className="shrink-0 text-right">
+                  <p className="text-sm font-semibold text-[#065F46]">
                     +{formatINR(pay.amount)}
                   </p>
-                  <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="inline-block rounded border border-[#E7E2D9] bg-[#FAF7F2] px-1.5 py-0.5 text-[10px] font-semibold text-[#44403C]">
                     {pay.method}
                   </span>
                 </div>

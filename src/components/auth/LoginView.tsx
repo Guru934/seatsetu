@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconArrowRight, IconCheck } from "@/components/Icons";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -42,6 +44,7 @@ function isRecoveryUrl(): boolean {
 
 export function LoginView() {
   const router = useRouter();
+  const { t } = useLanguage();
   const configured = isSupabaseConfigured();
 
   const [mode, setMode] = useState<AuthMode>("signin");
@@ -71,7 +74,7 @@ export function LoginView() {
       if (event === "PASSWORD_RECOVERY") {
         setMode("recovery");
         setError(null);
-        setInfo("Email link verify ho gaya. Ab apna naya password set karein.");
+        setInfo("infoRecoveryVerified");
         setCheckingSession(false);
       }
     });
@@ -96,13 +99,16 @@ export function LoginView() {
     };
   }, [router]);
 
+  const resolvedInfo =
+    info === "infoRecoveryVerified" ? t.auth.infoRecoveryVerified : info;
+
   async function handleGoogleLogin() {
     setError(null);
     setInfo(null);
 
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setError("Supabase abhi configured nahi hai.");
+      setError(t.auth.errSupabaseMissing);
       return;
     }
 
@@ -115,11 +121,11 @@ export function LoginView() {
         },
       });
       if (oauthErr) {
-        setError("Google login abhi setup ho raha hai, email se login karein.");
+        setError(t.auth.googleSetupError);
         setGoogleLoading(false);
       }
     } catch {
-      setError("Google login abhi setup ho raha hai, email se login karein.");
+      setError(t.auth.googleSetupError);
       setGoogleLoading(false);
     }
   }
@@ -131,17 +137,17 @@ export function LoginView() {
 
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setError("Supabase abhi configured nahi hai.");
+      setError(t.auth.errSupabaseMissing);
       return;
     }
 
     if (mode === "recovery") {
       if (password.length < 6) {
-        setError("Naya password kam se kam 6 characters ka hona chahiye.");
+        setError(t.auth.errPasswordShort);
         return;
       }
       if (password !== confirmPassword) {
-        setError("Dono password match nahi kar rahe hain.");
+        setError(t.auth.errPasswordMismatch);
         return;
       }
       setLoading(true);
@@ -153,9 +159,7 @@ export function LoginView() {
         router.replace("/app");
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : "Password update nahi ho paya. Dobara reset link mangayein."
+          err instanceof Error ? err.message : t.auth.errGenericUpdate
         );
       } finally {
         setLoading(false);
@@ -165,7 +169,7 @@ export function LoginView() {
 
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes("@")) {
-      setError("Sahi email address daalein.");
+      setError(t.auth.errEmailInvalid);
       return;
     }
 
@@ -179,15 +183,9 @@ export function LoginView() {
           }
         );
         if (resetErr) throw resetErr;
-        setInfo(
-          "Password reset link aapke email par bhej diya gaya hai. Inbox (aur Spam folder) check karein."
-        );
+        setInfo(t.auth.infoResetSent);
       } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Reset link nahi bhej sake. Thodi der baad koshish karein."
-        );
+        setError(err instanceof Error ? err.message : t.auth.errGenericReset);
       } finally {
         setLoading(false);
       }
@@ -195,7 +193,7 @@ export function LoginView() {
     }
 
     if (password.length < 6) {
-      setError("Password kam se kam 6 characters ka hona chahiye.");
+      setError(t.auth.errPasswordShort);
       return;
     }
 
@@ -218,18 +216,12 @@ export function LoginView() {
         if (data.session) {
           router.replace("/app");
         } else {
-          setInfo(
-            "Account ban gaya! Apna email check karke verification link click karein, phir Sign In karein."
-          );
+          setInfo(t.auth.infoSignUpVerify);
           setMode("signin");
         }
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Login nahi ho paya. Dobara koshish karein."
-      );
+      setError(err instanceof Error ? err.message : t.auth.errGenericSignIn);
     } finally {
       setLoading(false);
     }
@@ -237,11 +229,11 @@ export function LoginView() {
 
   if (checkingSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-200 border-t-teal-700" />
-          <p className="mt-3 text-sm font-medium text-slate-600">
-            Session check ho raha hai...
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
+          <p className="mt-3 text-sm font-medium text-[#57534E]">
+            {t.auth.checkingSession}
           </p>
         </div>
       </div>
@@ -250,85 +242,83 @@ export function LoginView() {
 
   const heading =
     mode === "signin"
-      ? "Owner Login"
+      ? t.auth.signInTitle
       : mode === "signup"
-      ? "Naya Library Account Banayein"
+      ? t.auth.signUpTitle
       : mode === "forgot"
-      ? "Password Reset Karein"
-      : "Naya Password Set Karein";
+      ? t.auth.forgotTitle
+      : t.auth.recoveryTitle;
 
   const subheading =
     mode === "signin"
-      ? "Apni study library manage karne ke liye login karein."
+      ? t.auth.signInSub
       : mode === "signup"
-      ? "14 din free trial, card nahi chahiye. Account banakar apni seats setup karein."
+      ? t.auth.signUpSub
       : mode === "forgot"
-      ? "Apna registered email daalein, hum reset link bhej denge."
-      : "Apne account ke liye naya secure password chunein.";
+      ? t.auth.forgotSub
+      : t.auth.recoverySub;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900 sm:py-16">
+    <div className="min-h-screen bg-[#FAF7F2] px-4 py-6 text-[#1C1917] sm:py-12">
       <div className="mx-auto max-w-md">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-8 flex items-center justify-between gap-3">
           <Link href="/">
             <Logo />
           </Link>
+          <LanguageToggle compact />
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <h1 className="text-xl font-bold text-slate-900">{heading}</h1>
-          <p className="mt-1 text-sm text-slate-500">{subheading}</p>
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-[0_6px_24px_rgba(28,25,23,0.04)] sm:p-8">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917]">
+            {heading}
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
+            {subheading}
+          </p>
 
           {!configured ? (
             <div className="mt-6 space-y-4">
-              <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                <IconAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div className="flex items-start gap-3 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 text-sm text-[#78350F]">
+                <IconAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#B45309]" />
                 <div>
-                  <p className="font-semibold">
-                    Supabase mode abhi connect nahi hai
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800">
-                    <code className="rounded bg-amber-100 px-1 py-0.5">
-                      .env.local
-                    </code>{" "}
-                    me Supabase URL aur anon key add karne ke baad real owner
-                    login chalu ho jayega. Tab tak interactive demo use karein!
+                  <p className="font-semibold">{t.auth.supabaseMissingTitle}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#92400E]">
+                    {t.auth.supabaseMissingDesc}
                   </p>
                 </div>
               </div>
               <Link
                 href="/demo"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
               >
-                Open Interactive Demo
+                {t.auth.openDemo}
                 <IconArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/"
-                className="block w-full rounded-xl border border-slate-200 px-4 py-2.5 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="flex min-h-[42px] w-full items-center justify-center rounded-xl border border-[#D6CFC2] px-4 text-sm font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
               >
-                Back to Home
+                {t.auth.backHome}
               </Link>
             </div>
           ) : (
             <>
               {(mode === "signin" || mode === "signup") && (
                 <>
-                  {/* Mode Toggle */}
-                  <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+                  <div className="mt-6 grid grid-cols-2 rounded-xl border border-[#E7E2D9] bg-[#F4EFE6] p-1">
                     <button
                       type="button"
                       onClick={() => {
                         setMode("signin");
                         setError(null);
                       }}
-                      className={`rounded-lg py-2 text-xs font-semibold transition ${
+                      className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
                         mode === "signin"
-                          ? "bg-white text-slate-900 shadow-sm"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-white text-[#1C1917] shadow-xs"
+                          : "text-[#57534E] hover:text-[#1C1917]"
                       }`}
                     >
-                      Sign In
+                      {t.auth.tabSignIn}
                     </button>
                     <button
                       type="button"
@@ -336,37 +326,33 @@ export function LoginView() {
                         setMode("signup");
                         setError(null);
                       }}
-                      className={`rounded-lg py-2 text-xs font-semibold transition ${
+                      className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
                         mode === "signup"
-                          ? "bg-white text-slate-900 shadow-sm"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-white text-[#1C1917] shadow-xs"
+                          : "text-[#57534E] hover:text-[#1C1917]"
                       }`}
                     >
-                      Sign Up
+                      {t.auth.tabSignUp}
                     </button>
                   </div>
 
-                  {/* Google OAuth Button */}
                   <button
                     type="button"
                     onClick={handleGoogleLogin}
                     disabled={googleLoading || loading}
-                    className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-5 flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-[#D6CFC2] bg-white px-4 text-sm font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <GoogleIcon className="h-4 w-4 shrink-0" />
-                    {googleLoading
-                      ? "Google se connect ho raha hai..."
-                      : "Google se login karein"}
+                    {googleLoading ? t.auth.googleLoading : t.auth.googleBtn}
                   </button>
 
-                  {/* Divider */}
                   <div className="relative my-5">
                     <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-slate-200" />
+                      <div className="w-full border-t border-[#E7E2D9]" />
                     </div>
-                    <div className="relative flex justify-center text-[11px] font-medium uppercase tracking-wide">
-                      <span className="bg-white px-2.5 text-slate-400">
-                        ya email se
+                    <div className="relative flex justify-center text-[11px] font-medium uppercase tracking-wider">
+                      <span className="bg-white px-3 text-[#57534E]">
+                        {t.auth.dividerOr}
                       </span>
                     </div>
                   </div>
@@ -385,9 +371,9 @@ export function LoginView() {
                   <div>
                     <label
                       htmlFor="login-email"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-[#44403C]"
                     >
-                      Email Address
+                      {t.auth.emailLabel}
                     </label>
                     <input
                       id="login-email"
@@ -396,8 +382,8 @@ export function LoginView() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@library.com"
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      placeholder={t.auth.emailPlaceholder}
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
                 )}
@@ -407,9 +393,11 @@ export function LoginView() {
                     <div className="flex items-center justify-between gap-2">
                       <label
                         htmlFor="login-password"
-                        className="block text-xs font-semibold text-slate-700"
+                        className="block text-xs font-semibold text-[#44403C]"
                       >
-                        {mode === "recovery" ? "Naya Password" : "Password"}
+                        {mode === "recovery"
+                          ? t.auth.newPasswordLabel
+                          : t.auth.passwordLabel}
                       </label>
                       {mode === "signin" && (
                         <button
@@ -419,9 +407,9 @@ export function LoginView() {
                             setError(null);
                             setInfo(null);
                           }}
-                          className="text-xs font-semibold text-teal-700 hover:underline"
+                          className="text-xs font-semibold text-teal-800 hover:underline"
                         >
-                          Password bhool gaye?
+                          {t.auth.forgotLink}
                         </button>
                       )}
                     </div>
@@ -435,8 +423,8 @@ export function LoginView() {
                       minLength={6}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Kam se kam 6 characters"
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      placeholder={t.auth.passwordPlaceholder}
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
                 )}
@@ -445,9 +433,9 @@ export function LoginView() {
                   <div>
                     <label
                       htmlFor="login-confirm-password"
-                      className="block text-xs font-semibold text-slate-700"
+                      className="block text-xs font-semibold text-[#44403C]"
                     >
-                      Password Dobara Daalein
+                      {t.auth.confirmPasswordLabel}
                     </label>
                     <input
                       id="login-confirm-password"
@@ -457,40 +445,40 @@ export function LoginView() {
                       minLength={6}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Wahi password confirm karein"
-                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      placeholder={t.auth.confirmPasswordPlaceholder}
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                     />
                   </div>
                 )}
 
                 {error && (
-                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-[#FDF0F2] p-3 text-xs font-medium text-[#881337]">
                     <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
-                {info && (
-                  <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800">
+                {resolvedInfo && (
+                  <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-[#EFFAF5] p-3 text-xs font-medium text-[#065F46]">
                     <IconCheck className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{info}</span>
+                    <span>{resolvedInfo}</span>
                   </div>
                 )}
 
                 <button
                   type="submit"
                   disabled={loading || googleLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading
-                    ? "Please wait..."
+                    ? t.auth.submitLoading
                     : mode === "signin"
-                    ? "Sign In karein"
+                    ? t.auth.submitSignIn
                     : mode === "signup"
-                    ? "Account banayein"
+                    ? t.auth.submitSignUp
                     : mode === "forgot"
-                    ? "Reset Link Bhejein"
-                    : "Password Update Karein"}
+                    ? t.auth.submitForgot
+                    : t.auth.submitRecovery}
                   {!loading && <IconArrowRight className="h-4 w-4" />}
                 </button>
 
@@ -502,20 +490,20 @@ export function LoginView() {
                       setError(null);
                       setInfo(null);
                     }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] px-4 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
                   >
-                    Sign In par wapas jayein
+                    {t.auth.backToSignIn}
                   </button>
                 )}
               </form>
 
-              <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
-                Pehle try karna hai?{" "}
+              <div className="mt-6 border-t border-[#E7E2D9] pt-4 text-center text-xs text-[#57534E]">
+                {t.auth.demoPrompt}{" "}
                 <Link
                   href="/demo"
-                  className="font-semibold text-teal-700 hover:underline"
+                  className="font-semibold text-teal-800 hover:underline"
                 >
-                  Public Demo dekhein
+                  {t.auth.demoLink}
                 </Link>
               </div>
             </>

@@ -68,6 +68,7 @@ Student.seatId references that identity, never a bare index.
 - [x] Forgot password & recovery flow (2026-12-30, `LoginView.tsx`)
 - [x] Pricing page + 14-din free trial + manual UPI paywall + admin SQL guide (2026-12-30; migration `0003_subscriptions.sql` applied)
 - [x] Direct plan picker ("Plan lein" in trial banner & Settings) + `/admin` dashboard (2026-12-30; migration `0004_admin.sql` apply hona pending)
+- [x] Phase 6: Premium warm-paper UI redesign, `EN | Hinglish` language toggle (default EN), colour-blind friendly seat map, 5-tab mobile nav + More sheet, tablet icon rail (2026-12-30; Muse visual verify + deploy pending)
 - [ ] Patna me pehle 5 libraries ko demo + onboarding (Musallahpur Hat / Boring Road)
 - [ ] Feedback loop: owner ki dikkat → PROGRESS.md → next phase
 

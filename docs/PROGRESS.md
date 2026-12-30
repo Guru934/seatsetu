@@ -5,6 +5,31 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 6 complete: premium UI redesign + EN/Hinglish toggle + full responsive polish (agy)
+- **Design system (warm paper editorial, zero AI slop)**:
+  - Palette in `src/app/globals.css`: warm paper background `#FAF7F2`, white card surface `#FFFFFF`, soft sand `#F4EFE6`, ink `#1C1917`, body `#44403C`, muted `#57534E` (AA+ contrast on white & warm paper), hairline warm border `#E7E2D9`, brand deep teal `#0F766E` / `#115E59`, amber accent `#B45309` used sparingly.
+  - Typography via `next/font/google` in `src/app/layout.tsx`: `Inter` (`--font-inter`) for UI/body and `Fraunces` (`--font-fraunces`, `.font-display`) for editorial display headings. Zero added dependencies.
+  - Colour-blind friendly seat map statuses in `SeatMapView.tsx`: distinct border style/thickness (dashed free, solid occupied, thick amber expiring, thick rose expired, hatched blocked) + distinct shape indicators (hollow ring, solid circle, rotated diamond, rounded square, ban icon) + text labels.
+- **Language toggle (`EN | Hinglish`)**:
+  - Default language: **English (`en`)**; toggle persists in `localStorage` key `seatsetu_lang` and updates `document.documentElement.lang` in `useEffect` (hydration-safe, zero mismatch).
+  - Created `src/lib/i18n.ts` (typed `en` + `hinglish` dictionary covering landing, auth, onboarding, billing/trial/paywall, app shell, dashboard, seat map, students, student form, fees, waiting list, reports, settings, blocks, WhatsApp template card, admin dashboard, and aria-labels), `src/components/LanguageProvider.tsx`, and `src/components/LanguageToggle.tsx` (`EN | Hinglish` segmented control).
+  - Updated `src/lib/types.ts` with `Language = "en" | "hinglish"` and `src/lib/date.ts` `formatDueBadge(iso, lang?)` (optional `lang` parameter).
+  - Toggle placed consistently on landing header, login header, onboarding header, paywall header, admin header, app/demo top bar, and mobile More sheet.
+  - **Grep audit**: ran `grep -rnE "karein|hoga|nahi|hai|din bache|jhanjhat|chahiye|mahine|bhejein|khatam|khaali" src/app src/components` — **0 leaked hardcoded UI strings** (only match is `WaitingListView.tsx:196`, which is the intentional `lang === "hinglish"` WhatsApp message branch). Exceptions kept as-is: seed/demo names, owner WhatsApp template content (`src/lib/seat-utils.ts`), UPI ID (`gpslabs@slc`), and plan names `Basic` / `Pro`.
+- **Responsive navigation & layout**:
+  - Mobile (<768px): redesigned cluttered 7-tab bottom bar into **5 clean primary tabs** (`Home`, `Seats`, `Students`, `Fees`, `More`) with `min-h-[56px]` tap targets, active top bar indicator, `pb-safe` safe-area padding, and `pb-28` main content clearance. Tapping **More** opens a bottom sheet with Waiting List, Reports, Settings, Plan & billing (live mode), full-width Language toggle, Home link, and Logout/Reset.
+  - Tablet (768px–1023px): compact 76px fixed icon rail on the left with all 7 tabs + Plan/Logout/Reset controls.
+  - Desktop (≥1024px): full 240px sidebar with library info card, Plan button (live mode), and Logout/Reset.
+  - Modals (`Modal.tsx`): bottom sheet with grab indicator on mobile, centered dialog on `sm:`+.
+  - Tables (`StudentsView.tsx`, `AdminDashboard.tsx`): horizontal scroll container on desktop/tablet, clean card lists on mobile; seat map grids scroll inside their block card without page-level horizontal overflow.
+- **Functionality freeze respected**: no schema, DB, auth, Google login, or UPI (`gpslabs@slc`) behaviour changed.
+- Dependencies: none added (`next/font/google` built-in).
+- Files touched: `src/lib/types.ts`, `src/lib/i18n.ts` (new), `src/lib/date.ts`, `src/app/globals.css`, `src/app/layout.tsx`, `src/app/page.tsx`, `src/components/LandingView.tsx` (new), `src/components/LanguageProvider.tsx` (new), `src/components/LanguageToggle.tsx` (new), `src/components/Icons.tsx`, `src/components/Logo.tsx`, `src/components/Modal.tsx`, `src/components/auth/LoginView.tsx`, `src/components/app/OnboardingWizard.tsx`, `src/components/app/TrialBanner.tsx`, `src/components/app/PlanPicker.tsx`, `src/components/app/PaywallView.tsx`, `src/components/app/AppShell.tsx`, `src/components/admin/AdminDashboard.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/WaitingListView.tsx`, `src/components/demo/ReportsView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/BlockEditorCard.tsx`, `src/components/demo/WhatsAppTemplateCard.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- Build: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes: `/`, `/_not-found`, `/admin`, `/app`, `/demo`, `/login`.
+- Next: Muse visually verifies across breakpoints (360, 390, 768, 1024, 1440), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Payment UPI ID live (Muse)
 - Guru ne Gps Labs UPI ID diya: gpslabs@slc. src/lib/billing.ts
   PAYMENT_UPI_ID me set kiya, build pass, Vercel production redeploy.

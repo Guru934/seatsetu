@@ -1,0 +1,27 @@
+SeatSetu Phase 6 implement karo: premium UI redesign + Hinglish/English toggle + full responsive polish. Pehle AGENTS.md, docs/PROGRESS.md (latest entries), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu ke andar. Site live hai seatsetu.vercel.app, Google login + UPI gpslabs@slc live hain — inka behaviour bilkul mat todo. Functionality freeze: koi feature, schema, data model change NAHI, sirf UI/language/layout.
+
+GURU KI REQUIREMENT (verbatim intent): Hinglish/English toggle rakho kyunki sab Hindi use nahi karte aur sirf Hindi rahega toh kahin cheap na lagne lage. Overall app me more premium look do. Niche bahut sare options hain, woh sare devices me achhe se open hon — laptop, tablet, mobile kahin bhi khole achhe se dikhe. Zyada clutter mat karo, lagna chahiye sab kaam ka hai. Colour aur font colour ka dhyan do, aisa na lage ki ye AI slop website hai.
+
+1. LANGUAGE TOGGLE (EN / Hinglish):
+- Default language English (premium first impression), toggle se Hinglish. Choice localStorage (seatsetu_lang) me persist, refresh/navigation par yaad rahe, hydration mismatch na ho.
+- Toggle har jagah easily mile: landing header, login page, app/demo topbar ya sidebar, admin header. Chhota saaf segmented control "EN | Hinglish", clutter nahi.
+- Implementation: src/lib/i18n.ts (typed dictionary, dono languages) + LanguageProvider/useLanguage (src/components/LanguageProvider.tsx ya lib me context), layout me provider. Koi nayi dependency nahi.
+- SAARE user-visible strings translate karo: landing (hero, features, pricing, footer), login/signup/forgot/Google button/errors, onboarding, app/demo ke saare tabs (Dashboard, Seat Map, Students, Fees, Waiting List, Reports, Settings), modals/forms/placeholders/empty states/toasts/errors, trial banner, PlanPicker, Paywall, admin dashboard. Aria-labels bhi.
+- Exceptions: seed/demo student-library ke naam, owner ka WhatsApp template content (user data hai), UPI ID, plan ke naam Basic/Pro. English copy natural professional ho, Hinglish copy abhi jaisi friendly rahe. Khatam par grep audit karke PROGRESS me likho ki koi hardcoded UI string bachi toh kahan aur kyun.
+
+2. PREMIUM DESIGN SYSTEM (AI slop bilkul nahi):
+- Palette: warm paper background (#FAF7F2 jaisa), ink #1C1917, brand deep teal/forest (existing #0F766E family rakho, brand equity hai), amber accent sirf sparingly (highlight/CTA secondary). Purple/blue gradients, glassmorphism, neon glow, emoji-icons, generic AI illustrations BILKUL nahi.
+- Typography: next/font/google se Inter (UI/body) + Fraunces (landing/display headings, serif premium feel). Font colours: headings ink, body soft ink, muted text contrast AA pass kare (halka grey text jo padha na jaye, woh nahi).
+- Cards: white surface, 1px warm border, radius 12-16px consistent, shadow bahut halki sirf elevated/hover par. Buttons: primary solid teal, secondary outline, consistent height/padding, focus-visible ring, hover/active states.
+- Spacing/hierarchy: zyada whitespace, section spacing consistent, har screen par ek primary action saaf dikhe, secondary cheezein muted. Dashboard cards, seat map colours (free/occupied/expiring/overdue/disabled) colour-blind friendly + label/legend ke saath, sirf rang par nirbhar nahi.
+- Landing: clutter kam karo, hero me product preview saaf aur asli app jaisa, features/pricing sections saaf spacing ke saath, footer complete. Fake testimonials/logos/stats mat banao.
+- Icons: existing SVG icon set hi use karo, zarurat ho toh usi style me naye banao. Emoji UI me nahi.
+
+3. RESPONSIVE (mobile / tablet / laptop sab):
+- Mobile bottom navigation abhi bahut sare options ke kaaran cluttered hai: redesign karo — 5 primary tabs (Dashboard, Seats, Students, Fees, More) aur More dabane par saaf sheet/menu (Waiting List, Reports, Settings, Plan, language toggle, logout/reset jo applicable ho). Saare options reachable hon, active tab saaf dikhe, safe-area padding, content bottom nav ke peeche na chhupe, tap target kam se kam 44px.
+- Tablet (768-1024): icon rail ya compact sidebar, content 2-column jahan fit ho. Desktop: full sidebar, max-width container, tables full width.
+- Tables mobile par card list ya sirf table-container ke andar horizontal scroll; poori page kabhi horizontal scroll na kare. Seat map mobile par seat size padhne layak, zarurat ho toh block ke andar scroll. Modals mobile par bottom sheet/full-screen jaisi, desktop par centered.
+- Breakpoints audit: 360, 390, 768, 1024, 1440 widths par koi overlap, kata hua text, ya bahar nikla button na ho. Landing, login, demo, app, admin sab par.
+
+Rules: nayi dependency nahi (next/font built-in chalega); types types.ts me; file structure AGENTS.md jaisa; bade files aur bade mat karo, zarurat par split karo.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (design decisions, language coverage, responsive nav design, files, build) + ROADMAP update. Deploy/push mat karo, Muse verify karke deploy+push karega.

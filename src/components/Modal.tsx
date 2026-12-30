@@ -2,6 +2,7 @@
 
 import React, { useEffect } from "react";
 import { IconX } from "./Icons";
+import { useLanguage } from "./LanguageProvider";
 
 interface ModalProps {
   open: boolean;
@@ -20,6 +21,8 @@ export function Modal({
   children,
   maxWidthClass = "max-w-lg",
 }: ModalProps) {
+  const { t } = useLanguage();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -37,33 +40,42 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C1917]/45 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`relative max-h-[92vh] w-full ${maxWidthClass} overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl`}
+        className={`relative max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-2xl border border-[#E7E2D9] bg-white shadow-xl sm:rounded-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-100 bg-white/95 px-5 py-4 backdrop-blur">
-          <div>
-            <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
+        {/* Mobile grab indicator */}
+        <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-10 rounded-full bg-[#D6CFC2]" />
+        </div>
+
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E7E2D9] bg-white/95 px-5 py-3.5 backdrop-blur-xs sm:py-4">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight text-[#1C1917] sm:text-lg">
+              {title}
+            </h3>
             {subtitle && (
-              <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-[#57534E] sm:text-sm">
+                {subtitle}
+              </p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Close modal"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#57534E] transition hover:bg-[#F4EFE6] hover:text-[#1C1917]"
+            aria-label={t.common.closeModal}
           >
             <IconX className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-5 pb-safe sm:p-6">{children}</div>
       </div>
     </div>
   );

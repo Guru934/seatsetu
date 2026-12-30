@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconArrowRight, IconLogOut } from "@/components/Icons";
 import { OnboardingInput } from "@/lib/db";
 import { ShiftConfig } from "@/lib/types";
@@ -41,6 +43,8 @@ export function OnboardingWizard({
   onLogout,
   onComplete,
 }: OnboardingWizardProps) {
+  const { t } = useLanguage();
+
   const [libraryName, setLibraryName] = useState("");
   const [area, setArea] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
@@ -68,11 +72,11 @@ export function OnboardingWizard({
     setError(null);
 
     if (!libraryName.trim()) {
-      setError("Library ka naam daalein.");
+      setError(t.onboarding.errName);
       return;
     }
     if (!area.trim()) {
-      setError("Area / locality ka naam daalein (e.g. Boring Road).");
+      setError(t.onboarding.errArea);
       return;
     }
     const startNum = Math.floor(Number(seatStart));
@@ -80,15 +84,15 @@ export function OnboardingWizard({
     const perRowNum = Math.floor(Number(seatsPerRow));
 
     if (!Number.isFinite(startNum) || startNum < 1) {
-      setError("Seat start number 1 ya usse bada hona chahiye.");
+      setError(t.onboarding.errStart);
       return;
     }
     if (!Number.isFinite(countNum) || countNum < 1 || countNum > 300) {
-      setError("Total seats 1 se 300 ke beech hona chahiye.");
+      setError(t.onboarding.errCount);
       return;
     }
     if (!Number.isFinite(perRowNum) || perRowNum < 1 || perRowNum > 20) {
-      setError("Seats per row 1 se 20 ke beech hona chahiye.");
+      setError(t.onboarding.errPerRow);
       return;
     }
 
@@ -108,149 +112,145 @@ export function OnboardingWizard({
         shifts,
       });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Library setup nahi ho payi. Dobara koshish karein."
-      );
+      setError(err instanceof Error ? err.message : t.onboarding.errGeneric);
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
+    <div className="min-h-screen bg-[#FAF7F2] px-4 py-6 text-[#1C1917] sm:py-12">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Logo />
-          <button
-            type="button"
-            onClick={onLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700"
-          >
-            <IconLogOut className="h-3.5 w-3.5" />
-            Logout
-          </button>
+          <div className="flex items-center gap-2">
+            <LanguageToggle compact />
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:border-rose-200 hover:bg-[#FDF0F2] hover:text-rose-700"
+            >
+              <IconLogOut className="h-3.5 w-3.5" />
+              {t.common.logout}
+            </button>
+          </div>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-            Quick Setup • 1 Minute
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-[0_6px_24px_rgba(28,25,23,0.04)] sm:p-8">
+          <span className="inline-block rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-1 text-xs font-semibold text-teal-800">
+            {t.onboarding.badge}
           </span>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">
-            Apni Library Setup Karein
+          <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[#1C1917]">
+            {t.onboarding.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {userEmail ? `Logged in as ${userEmail}. ` : ""}
-            Ye details baad me Settings tab se kabhi bhi badal sakte hain.
+          <p className="mt-1 text-sm text-[#57534E]">
+            {t.onboarding.subtitle(userEmail)}
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-6">
-            {/* Section 1: Library Profile */}
+          <form onSubmit={handleSubmit} className="mt-7 space-y-6">
             <section className="space-y-4">
-              <h2 className="text-sm font-bold text-slate-800">
-                1. Library Details
+              <h2 className="text-sm font-semibold text-[#1C1917]">
+                {t.onboarding.section1}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Library Name *
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.libraryName}
                   </label>
                   <input
                     type="text"
                     required
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
-                    placeholder="e.g. Nalanda Self-Study Library"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.libraryNamePlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Area / Locality *
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.area}
                   </label>
                   <input
                     type="text"
                     required
                     value={area}
                     onChange={(e) => setArea(e.target.value)}
-                    placeholder="e.g. Musallahpur Hat"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.areaPlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Owner Phone
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.ownerPhone}
                   </label>
                   <input
                     type="tel"
                     value={ownerPhone}
                     onChange={(e) => setOwnerPhone(e.target.value)}
-                    placeholder="9835099887"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.ownerPhonePlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    UPI ID (WhatsApp fee reminder ke liye, optional)
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.upiId}
                   </label>
                   <input
                     type="text"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="e.g. mylibrary@upi"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.upiPlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
               </div>
             </section>
 
-            {/* Section 2: First Block */}
-            <section className="space-y-4 border-t border-slate-100 pt-5">
-              <h2 className="text-sm font-bold text-slate-800">
-                2. Pehla Hall / Block Seats
+            <section className="space-y-4 border-t border-[#E7E2D9] pt-5">
+              <h2 className="text-sm font-semibold text-[#1C1917]">
+                {t.onboarding.section2}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Block Name
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.blockName}
                   </label>
                   <input
                     type="text"
                     value={blockName}
                     onChange={(e) => setBlockName(e.target.value)}
-                    placeholder="Hall A"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.blockNamePlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Seat Prefix (optional)
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.seatPrefix}
                   </label>
                   <input
                     type="text"
                     value={seatPrefix}
                     onChange={(e) => setSeatPrefix(e.target.value)}
-                    placeholder="e.g. A- ya blank chhodein"
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    placeholder={t.onboarding.seatPrefixPlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Start #
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.startNum}
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={seatStart}
                     onChange={(e) => setSeatStart(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Total Seats
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.totalSeats}
                   </label>
                   <input
                     type="number"
@@ -258,12 +258,12 @@ export function OnboardingWizard({
                     max={300}
                     value={seatCount}
                     onChange={(e) => setSeatCount(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Per Row
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.onboarding.perRow}
                   </label>
                   <input
                     type="number"
@@ -271,38 +271,37 @@ export function OnboardingWizard({
                     max={20}
                     value={seatsPerRow}
                     onChange={(e) => setSeatsPerRow(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
               </div>
             </section>
 
-            {/* Section 3: Shifts & Default Fees */}
-            <section className="space-y-3 border-t border-slate-100 pt-5">
-              <h2 className="text-sm font-bold text-slate-800">
-                3. Default Shifts & Monthly Fees (₹)
+            <section className="space-y-3 border-t border-[#E7E2D9] pt-5">
+              <h2 className="text-sm font-semibold text-[#1C1917]">
+                {t.onboarding.section3}
               </h2>
               <div className="grid gap-3 sm:grid-cols-3">
                 {shifts.map((shift) => (
                   <div
                     key={shift.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                    className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3.5"
                   >
-                    <p className="text-xs font-bold text-slate-800">
+                    <p className="text-xs font-semibold text-[#1C1917]">
                       {shift.name}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-[#57534E]">
                       {shift.startTime} – {shift.endTime}
                     </p>
-                    <label className="mt-2 block text-[11px] font-semibold text-slate-600">
-                      Fee (₹/month)
+                    <label className="mt-2.5 block text-[11px] font-semibold text-[#44403C]">
+                      {t.onboarding.feeLabel}
                     </label>
                     <input
                       type="number"
                       min={0}
                       value={shift.defaultFee}
                       onChange={(e) => updateShiftFee(shift.id, e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold outline-none focus:border-teal-600"
+                      className="mt-1 min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-sm font-semibold outline-none focus:border-teal-700"
                     />
                   </div>
                 ))}
@@ -310,7 +309,7 @@ export function OnboardingWizard({
             </section>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-[#FDF0F2] p-3 text-xs font-medium text-[#881337]">
                 <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -319,9 +318,9 @@ export function OnboardingWizard({
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting ? "Library ban rahi hai..." : "Library Start Karein"}
+              {submitting ? t.onboarding.submitting : t.onboarding.submit}
               {!submitting && <IconArrowRight className="h-4 w-4" />}
             </button>
           </form>

@@ -4,16 +4,23 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useLanguage } from "@/components/LanguageProvider";
+import { Modal } from "@/components/Modal";
 import {
   IconBarChart,
   IconCheck,
+  IconChevronRight,
   IconDashboard,
   IconGrid,
+  IconHome,
   IconList,
   IconLogOut,
+  IconMore,
   IconRefresh,
   IconRupee,
   IconSettings,
+  IconSparkle,
   IconUsers,
 } from "@/components/Icons";
 import { addMonths, formatMonthLabel, todayISO } from "@/lib/date";
@@ -48,20 +55,8 @@ type TabId =
   | "reports"
   | "settings";
 
-const NAV_ITEMS: {
-  id: TabId;
-  label: string;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: "dashboard", label: "Dashboard", shortLabel: "Home", icon: IconDashboard },
-  { id: "seats", label: "Seat Map", shortLabel: "Seats", icon: IconGrid },
-  { id: "students", label: "Students", shortLabel: "Students", icon: IconUsers },
-  { id: "fees", label: "Fees", shortLabel: "Fees", icon: IconRupee },
-  { id: "waiting", label: "Waiting List", shortLabel: "Wait", icon: IconList },
-  { id: "reports", label: "Reports", shortLabel: "Report", icon: IconBarChart },
-  { id: "settings", label: "Settings", shortLabel: "Settings", icon: IconSettings },
-];
+const PRIMARY_MOBILE_TABS: TabId[] = ["dashboard", "seats", "students", "fees"];
+const MORE_SHEET_TABS: TabId[] = ["waiting", "reports", "settings"];
 
 export interface DemoAppSupabaseHandlers {
   onSaveSettings: (
@@ -101,6 +96,7 @@ export function DemoApp({
   onOpenPlanPicker,
 }: DemoAppProps = {}) {
   const isLive = mode === "supabase";
+  const { t } = useLanguage();
   const searchParams = useSearchParams();
   const initialTabParam = searchParams.get("tab") as TabId | null;
   const validTabs: TabId[] = [
@@ -113,17 +109,32 @@ export function DemoApp({
     "settings",
   ];
 
+  const navItems: {
+    id: TabId;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "dashboard", label: t.nav.dashboard, shortLabel: t.nav.dashboardShort, icon: IconDashboard },
+    { id: "seats", label: t.nav.seats, shortLabel: t.nav.seatsShort, icon: IconGrid },
+    { id: "students", label: t.nav.students, shortLabel: t.nav.studentsShort, icon: IconUsers },
+    { id: "fees", label: t.nav.fees, shortLabel: t.nav.feesShort, icon: IconRupee },
+    { id: "waiting", label: t.nav.waiting, shortLabel: t.nav.waitingShort, icon: IconList },
+    { id: "reports", label: t.nav.reports, shortLabel: t.nav.reportsShort, icon: IconBarChart },
+    { id: "settings", label: t.nav.settings, shortLabel: t.nav.settingsShort, icon: IconSettings },
+  ];
+
   const [tab, setTab] = useState<TabId>(
     initialTabParam && validTabs.includes(initialTabParam)
       ? initialTabParam
       : "dashboard"
   );
+  const [moreOpen, setMoreOpen] = useState(false);
   const [state, setState] = useState<AppState | null>(
     isLive && initialState ? initialState : null
   );
   const [toast, setToast] = useState<string | null>(null);
 
-  // Student add/edit modal state
   const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [prefillStudent, setPrefillStudent] = useState<{
@@ -181,9 +192,7 @@ export function DemoApp({
             prev ? { ...prev, settings: prevSettings } : prev
           );
           showToast(
-            err instanceof Error
-              ? `Save error: ${err.message}`
-              : "Settings save nahi ho payi."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
       return;
@@ -228,19 +237,15 @@ export function DemoApp({
               : prev.waitingList;
             return { ...prev, students, waitingList };
           });
-          if (existingId) {
-            showToast(`${data.name} ki details update ho gayi.`);
-          } else {
-            showToast(
-              `${data.name} ko Seat ${label} (${shiftName}) assign ho gayi.`
-            );
-          }
+          showToast(
+            existingId
+              ? t.appShell.studentUpdated(data.name)
+              : t.appShell.studentAssigned(data.name, label, shiftName)
+          );
         })
         .catch((err) => {
           showToast(
-            err instanceof Error
-              ? `Student save error: ${err.message}`
-              : "Student save nahi ho paya."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
 
@@ -251,14 +256,11 @@ export function DemoApp({
     }
 
     updateState((prev) => {
-      let students: Student[];
-      if (existingId) {
-        students = prev.students.map((s) =>
-          s.id === existingId ? { ...data, id: existingId } : s
-        );
-      } else {
-        students = [...prev.students, { ...data, id: generateId("st") }];
-      }
+      const students = existingId
+        ? prev.students.map((s) =>
+            s.id === existingId ? { ...data, id: existingId } : s
+          )
+        : [...prev.students, { ...data, id: generateId("st") }];
 
       const waitingList = waitingToRemove
         ? prev.waitingList.filter((w) => w.id !== waitingToRemove)
@@ -267,11 +269,11 @@ export function DemoApp({
       return { ...prev, students, waitingList };
     });
 
-    if (existingId) {
-      showToast(`${data.name} ki details update ho gayi.`);
-    } else {
-      showToast(`${data.name} ko Seat ${label} (${shiftName}) assign ho gayi.`);
-    }
+    showToast(
+      existingId
+        ? t.appShell.studentUpdated(data.name)
+        : t.appShell.studentAssigned(data.name, label, shiftName)
+    );
     setEditingStudent(null);
     setPrefillStudent(null);
     setPendingWaitingId(null);
@@ -290,7 +292,7 @@ export function DemoApp({
       : student.shift;
 
     const ok = window.confirm(
-      `${student.name} (Seat ${label}, ${shiftName}) ko remove karna hai? Seat free ho jayegi.`
+      t.appShell.deleteStudentConfirm(student.name, label, shiftName)
     );
     if (!ok) return;
 
@@ -310,13 +312,11 @@ export function DemoApp({
                 }
               : prev
           );
-          showToast(`Seat ${label} ab free hai.`);
+          showToast(t.appShell.seatNowFree(label));
         })
         .catch((err) => {
           showToast(
-            err instanceof Error
-              ? `Delete error: ${err.message}`
-              : "Student remove nahi ho paya."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
       return;
@@ -330,7 +330,7 @@ export function DemoApp({
         ...(prev.leftStudents ?? []),
       ],
     }));
-    showToast(`Seat ${label} ab free hai.`);
+    showToast(t.appShell.seatNowFree(label));
   }
 
   function handleMarkPaid(student: Student, method: PaymentMethod = "UPI") {
@@ -365,13 +365,11 @@ export function DemoApp({
                 }
               : prev
           );
-          showToast(`${student.name} ki fee (${method}) mark paid ho gayi!`);
+          showToast(t.appShell.paymentRecorded(student.name, method));
         })
         .catch((err) => {
           showToast(
-            err instanceof Error
-              ? `Payment error: ${err.message}`
-              : "Payment save nahi ho paya."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
       return;
@@ -384,7 +382,7 @@ export function DemoApp({
       ),
       payments: [payment, ...prev.payments],
     }));
-    showToast(`${student.name} ki fee (${method}) mark paid ho gayi!`);
+    showToast(t.appShell.paymentRecorded(student.name, method));
   }
 
   function handleAddWaiting(entry: Omit<WaitingEntry, "id">) {
@@ -397,13 +395,11 @@ export function DemoApp({
           setState((prev) =>
             prev ? { ...prev, waitingList: [...prev.waitingList, saved] } : prev
           );
-          showToast(`${entry.name} waiting list me add ho gaye.`);
+          showToast(t.appShell.waitingAdded(entry.name));
         })
         .catch((err) => {
           showToast(
-            err instanceof Error
-              ? `Waiting error: ${err.message}`
-              : "Waiting entry save nahi ho payi."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
       return;
@@ -413,7 +409,7 @@ export function DemoApp({
       ...prev,
       waitingList: [...prev.waitingList, payload],
     }));
-    showToast(`${entry.name} waiting list me add ho gaye.`);
+    showToast(t.appShell.waitingAdded(entry.name));
   }
 
   function handleRemoveWaiting(id: string) {
@@ -429,13 +425,11 @@ export function DemoApp({
                 }
               : prev
           );
-          showToast("Waiting list entry removed.");
+          showToast(t.appShell.waitingRemoved);
         })
         .catch((err) => {
           showToast(
-            err instanceof Error
-              ? `Remove error: ${err.message}`
-              : "Waiting entry remove nahi ho payi."
+            err instanceof Error ? err.message : t.admin.toastError
           );
         });
       return;
@@ -445,7 +439,7 @@ export function DemoApp({
       ...prev,
       waitingList: prev.waitingList.filter((w) => w.id !== id),
     }));
-    showToast("Waiting list entry removed.");
+    showToast(t.appShell.waitingRemoved);
   }
 
   function handleAssignWaitingToSeat(
@@ -480,39 +474,44 @@ export function DemoApp({
   }
 
   function handleResetDemo() {
-    const ok = window.confirm(
-      "Demo data reset karein? Saare local changes (settings, seats, students) clear hokar default Patna library data wapas aa jayega."
-    );
+    const ok = window.confirm(t.appShell.resetConfirm);
     if (!ok) return;
     setState(resetState());
-    showToast("Demo data aur settings reset ho gaye.");
+    setMoreOpen(false);
+    showToast(t.appShell.resetSuccess);
   }
 
   if (!state) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2]">
         <div className="text-center">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-teal-200 border-t-teal-700" />
-          <p className="mt-3 text-sm font-medium text-slate-600">
-            Loading SeatSetu demo...
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
+          <p className="mt-3 text-sm font-medium text-[#57534E]">
+            {t.appShell.loadingDemo}
           </p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <Link href="/">
-            <Logo />
-          </Link>
-        </div>
+  const isMoreTabActive = MORE_SHEET_TABS.includes(tab);
+  const primaryMobileItems = navItems.filter((item) =>
+    PRIMARY_MOBILE_TABS.includes(item.id)
+  );
+  const moreSheetItems = navItems.filter((item) =>
+    MORE_SHEET_TABS.includes(item.id)
+  );
 
-        <nav className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] text-[#1C1917]">
+      {/* Tablet Compact Icon Rail (768px - 1023px) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col items-center border-r border-[#E7E2D9] bg-white py-3 md:flex lg:hidden">
+        <Link href="/" className="mb-4" aria-label={t.common.landingPage}>
+          <Logo compact />
+        </Link>
+
+        <nav className="flex flex-1 flex-col items-center gap-1.5 px-1.5" aria-label="Primary navigation">
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -520,134 +519,199 @@ export function DemoApp({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-[48px] w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[10px] font-semibold transition ${
                   active
-                    ? "bg-teal-700 text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-teal-700 text-white"
+                    : "text-[#57534E] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <span className="max-w-full truncate">{item.shortLabel}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-slate-100 p-3">
-          <div className="rounded-xl bg-slate-50 p-3 text-xs">
-            <p className="font-bold text-slate-800">
-              {state.settings.libraryName}
-            </p>
-            <p className="mt-0.5 text-slate-500">
-              {state.settings.area}
-              {state.settings.city ? `, ${state.settings.city}` : ""}
-            </p>
-            <p className="mt-1.5 text-[11px] font-medium text-teal-700">
-              {isLive
-                ? `Cloud Sync${userEmail ? ` • ${userEmail}` : ""}`
-                : "Demo Mode • Saved locally"}
-            </p>
-          </div>
+        <div className="flex flex-col items-center gap-2 border-t border-[#E7E2D9] pt-3">
+          {isLive && onOpenPlanPicker && (
+            <button
+              type="button"
+              onClick={onOpenPlanPicker}
+              title={t.nav.planBilling}
+              aria-label={t.nav.planBilling}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] text-teal-800 transition hover:bg-[#dcece9]"
+            >
+              <IconSparkle className="h-4.5 w-4.5" />
+            </button>
+          )}
           {isLive ? (
             onLogout && (
               <button
                 type="button"
                 onClick={onLogout}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
+                title={t.common.logout}
+                aria-label={t.common.logout}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E] transition hover:border-rose-200 hover:bg-[#FDF0F2] hover:text-rose-700"
               >
-                <IconLogOut className="h-3.5 w-3.5" />
-                Logout
+                <IconLogOut className="h-4 w-4" />
               </button>
             )
           ) : (
             <button
               type="button"
               onClick={handleResetDemo}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+              title={t.common.resetDemo}
+              aria-label={t.common.resetDemo}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#57534E] transition hover:bg-[#F4EFE6] hover:text-[#1C1917]"
             >
-              <IconRefresh className="h-3.5 w-3.5" />
-              Reset Demo Data
+              <IconRefresh className="h-4 w-4" />
             </button>
           )}
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="lg:pl-60">
-        {/* Top Bar (Mobile & Desktop) */}
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3 lg:hidden">
-            <Link href="/">
+      {/* Desktop Full Sidebar (>= 1024px) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[#E7E2D9] bg-white lg:flex">
+        <div className="border-b border-[#E7E2D9] px-5 py-4">
+          <Link href="/">
+            <Logo />
+          </Link>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3" aria-label="Sidebar navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  active
+                    ? "bg-teal-700 text-white"
+                    : "text-[#44403C] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
+                }`}
+              >
+                <Icon className="h-4.5 w-4.5 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="space-y-2 border-t border-[#E7E2D9] p-3">
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3 text-xs">
+            <p className="truncate font-semibold text-[#1C1917]">
+              {state.settings.libraryName}
+            </p>
+            <p className="mt-0.5 truncate text-[#57534E]">
+              {state.settings.area}
+              {state.settings.city ? `, ${state.settings.city}` : ""}
+            </p>
+            <p className="mt-1.5 truncate text-[11px] font-medium text-teal-800">
+              {isLive
+                ? `${t.nav.cloudSync}${userEmail ? ` · ${userEmail}` : ""}`
+                : t.nav.demoSavedLocally}
+            </p>
+          </div>
+
+          {isLive && onOpenPlanPicker && (
+            <button
+              type="button"
+              onClick={onOpenPlanPicker}
+              className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+            >
+              <IconSparkle className="h-3.5 w-3.5" />
+              {t.nav.planBilling}
+            </button>
+          )}
+
+          {isLive ? (
+            onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:border-rose-200 hover:bg-[#FDF0F2] hover:text-rose-700"
+              >
+                <IconLogOut className="h-3.5 w-3.5" />
+                {t.common.logout}
+              </button>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] hover:text-[#1C1917]"
+            >
+              <IconRefresh className="h-3.5 w-3.5" />
+              {t.common.resetDemo}
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="md:pl-[76px] lg:pl-60">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[#E7E2D9] bg-[#FAF7F2]/95 px-4 py-2.5 backdrop-blur-xs sm:px-6 sm:py-3">
+          {/* Mobile / Tablet Title */}
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+            <Link href="/" className="shrink-0 md:hidden" aria-label={t.common.landingPage}>
               <Logo compact />
             </Link>
-            <div className="leading-tight">
-              <p className="text-sm font-bold text-slate-900">
-                {isLive ? state.settings.libraryName : "SeatSetu Demo"}
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-sm font-semibold text-[#1C1917]">
+                {state.settings.libraryName}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="truncate text-[11px] text-[#57534E]">
                 {state.settings.area}
                 {state.settings.city ? `, ${state.settings.city}` : ""}
               </p>
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 lg:flex">
+          {/* Desktop Mode Pill */}
+          <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
             {isLive ? (
               <>
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                  Live Account
+                <span className="shrink-0 rounded-full border border-emerald-200 bg-[#EFFAF5] px-2.5 py-0.5 text-xs font-semibold text-[#065F46]">
+                  {t.nav.liveBadge}
                 </span>
-                <span className="text-xs text-slate-500">
-                  Saare changes aapke Supabase database me safe hain
+                <span className="truncate text-xs text-[#57534E]">
+                  {t.nav.liveSyncNote}
                 </span>
               </>
             ) : (
               <>
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  Interactive Demo
+                <span className="shrink-0 rounded-full border border-[#F3DFB6] bg-[#FEF6E4] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                  {t.nav.demoBadge}
                 </span>
-                <span className="text-xs text-slate-500">
-                  Saare changes aapke browser (localStorage) me save hote hain
+                <span className="truncate text-xs text-[#57534E]">
+                  {t.nav.demoLocalNote}
                 </span>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {isLive ? (
-              onLogout && (
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-rose-50 hover:text-rose-700 lg:hidden"
-                  title="Logout"
-                >
-                  <IconLogOut className="h-3.5 w-3.5" />
-                  Logout
-                </button>
-              )
-            ) : (
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 lg:hidden"
-                title="Reset demo data"
-              >
-                <IconRefresh className="h-3.5 w-3.5" />
-                Reset
-              </button>
-            )}
+          {/* Right Controls */}
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageToggle compact />
             <Link
               href="/"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="hidden min-h-[34px] items-center rounded-lg border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] sm:inline-flex"
             >
-              Landing Page
+              {t.common.landingPage}
             </Link>
           </div>
         </header>
 
         {/* Active View */}
-        <main className="mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 lg:pb-12 lg:pt-6">
+        <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 lg:pt-6">
           {tab === "dashboard" && (
             <DashboardView
               state={state}
@@ -726,28 +790,159 @@ export function DemoApp({
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-1 pb-safe backdrop-blur lg:hidden">
-        <div className="grid grid-cols-7">
-          {NAV_ITEMS.map((item) => {
+      {/* Mobile Bottom Navigation (5 clean tabs: Home, Seats, Students, Fees, More) */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7E2D9] bg-white/95 pb-safe backdrop-blur-xs md:hidden"
+        aria-label="Mobile navigation"
+      >
+        <div className="grid grid-cols-5">
+          {primaryMobileItems.map((item) => {
             const Icon = item.icon;
-            const active = tab === item.id;
+            const active = tab === item.id && !moreOpen;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[10px] font-semibold transition ${
-                  active ? "text-teal-700" : "text-slate-500"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setTab(item.id);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition ${
+                  active ? "text-teal-800" : "text-[#57534E]"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                {active && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-full bg-teal-700"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="h-5 w-5" />
                 <span className="truncate">{item.shortLabel}</span>
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
+            className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition ${
+              isMoreTabActive || moreOpen ? "text-teal-800" : "text-[#57534E]"
+            }`}
+          >
+            {(isMoreTabActive || moreOpen) && (
+              <span
+                className="absolute top-0 h-0.5 w-8 rounded-full bg-teal-700"
+                aria-hidden="true"
+              />
+            )}
+            <IconMore className="h-5 w-5" />
+            <span>{t.nav.moreShort}</span>
+          </button>
         </div>
       </nav>
+
+      {/* Mobile "More" Bottom Sheet */}
+      <Modal
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title={t.nav.moreSheetTitle}
+        subtitle={t.nav.moreSheetSubtitle}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            {moreSheetItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setTab(item.id);
+                    setMoreOpen(false);
+                  }}
+                  className={`flex min-h-[50px] w-full items-center justify-between rounded-xl border px-3.5 text-sm font-semibold transition ${
+                    active
+                      ? "border-[#CCE3DF] bg-[#EEF6F4] text-teal-900"
+                      : "border-[#E7E2D9] bg-white text-[#1C1917] hover:bg-[#FAF7F2]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon className="h-5 w-5" />
+                    <span>{item.label}</span>
+                  </span>
+                  <IconChevronRight className="h-4 w-4 text-[#57534E]" />
+                </button>
+              );
+            })}
+
+            {isLive && onOpenPlanPicker && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onOpenPlanPicker();
+                }}
+                className="flex min-h-[50px] w-full items-center justify-between rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3.5 text-sm font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+              >
+                <span className="flex items-center gap-3">
+                  <IconSparkle className="h-5 w-5" />
+                  <span>{t.nav.planBilling}</span>
+                </span>
+                <IconChevronRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
+            <p className="mb-2 text-xs font-semibold text-[#57534E]">
+              {t.common.language}
+            </p>
+            <LanguageToggle fullWidth />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 border-t border-[#E7E2D9] pt-3">
+            <Link
+              href="/"
+              onClick={() => setMoreOpen(false)}
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
+            >
+              <IconHome className="h-4 w-4" />
+              {t.common.landingPage}
+            </Link>
+
+            {isLive ? (
+              onLogout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onLogout();
+                  }}
+                  className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-[#FDF0F2] px-3 text-xs font-semibold text-[#881337]"
+                >
+                  <IconLogOut className="h-4 w-4" />
+                  {t.common.logout}
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C]"
+              >
+                <IconRefresh className="h-4 w-4" />
+                {t.common.reset}
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
 
       {/* Shared Student Form Modal */}
       <StudentFormModal
@@ -767,9 +962,12 @@ export function DemoApp({
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xl lg:bottom-6">
-          <IconCheck className="h-4 w-4 text-emerald-400" />
-          <span>{toast}</span>
+        <div
+          role="status"
+          className="fixed bottom-20 left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full bg-[#1C1917] px-4 py-2.5 text-xs font-semibold text-white shadow-lg md:bottom-6"
+        >
+          <IconCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate">{toast}</span>
         </div>
       )}
     </div>
