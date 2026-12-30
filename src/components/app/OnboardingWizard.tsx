@@ -1,12 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
-import { IconAlert, IconArrowRight, IconLogOut } from "@/components/Icons";
+import { IconAlert, IconArrowRight, IconLogOut, IconSparkle } from "@/components/Icons";
+import { LayoutPreview } from "@/components/demo/LayoutPreview";
 import { OnboardingInput } from "@/lib/db";
-import { ShiftConfig } from "@/lib/types";
+import {
+  DEFAULT_ROW_NAME_PREFIX,
+  LAYOUT_TEMPLATES,
+  computeBlockMetricsFromRows,
+  generateSequentialRows,
+} from "@/lib/layout";
+import { LayoutTemplate, RowLayoutType, ShiftConfig } from "@/lib/types";
 
 interface OnboardingWizardProps {
   userEmail?: string;
@@ -53,12 +60,66 @@ export function OnboardingWizard({
   const [blockName, setBlockName] = useState("Hall A");
   const [seatPrefix, setSeatPrefix] = useState("");
   const [seatStart, setSeatStart] = useState("1");
-  const [seatCount, setSeatCount] = useState("40");
-  const [seatsPerRow, setSeatsPerRow] = useState("8");
+  const [layoutType, setLayoutType] = useState<RowLayoutType>("double");
+  const [rowCount, setRowCount] = useState("2");
+  const [seatsPerSide, setSeatsPerSide] = useState("10");
+  const [rowNamePrefix, setRowNamePrefix] = useState("Table");
+  const [sectionLabel, setSectionLabel] = useState("");
 
   const [shifts, setShifts] = useState<ShiftConfig[]>(DEFAULT_SHIFTS);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const previewRows = useMemo(
+    () =>
+      generateSequentialRows({
+        rowCount: Math.max(1, Math.min(30, Math.floor(Number(rowCount) || 1))),
+        seatsPerSide: Math.max(1, Math.min(30, Math.floor(Number(seatsPerSide) || 1))),
+        layoutType,
+        seatStart: Math.max(1, Math.floor(Number(seatStart) || 1)),
+        rowNamePrefix,
+        sectionLabel,
+      }),
+    [rowCount, seatsPerSide, layoutType, seatStart, rowNamePrefix, sectionLabel]
+  );
+
+  const layoutMetrics = useMemo(
+    () => computeBlockMetricsFromRows(previewRows, Number(seatStart) || 1, 0),
+    [previewRows, seatStart]
+  );
+
+  function getTemplateLabel(key: LayoutTemplate["nameKey"]): string {
+    switch (key) {
+      case "patna100":
+        return t.layout.templatePatna100;
+      case "cabin48":
+        return t.layout.templateCabin48;
+      case "small32":
+        return t.layout.templateSmall32;
+      case "wall30":
+        return t.layout.templateWall30;
+    }
+  }
+
+  function applyTemplate(tpl: LayoutTemplate) {
+    setLayoutType(tpl.layoutType);
+    setRowCount(String(tpl.rowCount));
+    setSeatsPerSide(String(tpl.seatsPerSide));
+    setRowNamePrefix(tpl.rowNamePrefix);
+    setSeatPrefix(tpl.seatPrefix);
+    setError(null);
+  }
+
+  function handleLayoutTypeChange(nextType: RowLayoutType) {
+    setLayoutType(nextType);
+    if (
+      rowNamePrefix === DEFAULT_ROW_NAME_PREFIX.double ||
+      rowNamePrefix === DEFAULT_ROW_NAME_PREFIX.single ||
+      rowNamePrefix === DEFAULT_ROW_NAME_PREFIX.cabin
+    ) {
+      setRowNamePrefix(DEFAULT_ROW_NAME_PREFIX[nextType]);
+    }
+  }
 
   function updateShiftFee(id: ShiftConfig["id"], feeStr: string) {
     const val = Math.max(0, Math.floor(Number(feeStr) || 0));
@@ -80,19 +141,12 @@ export function OnboardingWizard({
       return;
     }
     const startNum = Math.floor(Number(seatStart));
-    const countNum = Math.floor(Number(seatCount));
-    const perRowNum = Math.floor(Number(seatsPerRow));
-
     if (!Number.isFinite(startNum) || startNum < 1) {
       setError(t.onboarding.errStart);
       return;
     }
-    if (!Number.isFinite(countNum) || countNum < 1 || countNum > 300) {
+    if (layoutMetrics.seatCount < 1 || layoutMetrics.seatCount > 600) {
       setError(t.onboarding.errCount);
-      return;
-    }
-    if (!Number.isFinite(perRowNum) || perRowNum < 1 || perRowNum > 20) {
-      setError(t.onboarding.errPerRow);
       return;
     }
 
@@ -106,9 +160,11 @@ export function OnboardingWizard({
         upiId: upiId.trim(),
         blockName: blockName.trim() || "Hall A",
         seatPrefix: seatPrefix.trim(),
-        seatStart: startNum,
-        seatCount: countNum,
-        seatsPerRow: perRowNum,
+        seatStart: layoutMetrics.seatStart,
+        seatCount: layoutMetrics.seatCount,
+        seatsPerRow: layoutMetrics.seatsPerRow,
+        layout: previewRows,
+        seatSections: {},
         shifts,
       });
     } catch (err) {
@@ -206,10 +262,35 @@ export function OnboardingWizard({
             </section>
 
             <section className="space-y-4 border-t border-[#E7E2D9] pt-5">
-              <h2 className="text-sm font-semibold text-[#1C1917]">
-                {t.onboarding.section2}
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#1C1917]">
+                  <IconSparkle className="h-4 w-4 text-teal-700" />
+                  {t.onboarding.section2}
+                </h2>
+                <span className="rounded-full bg-[#EEF6F4] px-2.5 py-0.5 text-xs font-bold text-teal-800">
+                  {t.layout.previewTotal(previewRows.length, layoutMetrics.seatCount)}
+                </span>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
+                  {t.layout.templateTitle}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {LAYOUT_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplate(tpl)}
+                      className="min-h-[34px] rounded-lg border border-[#D6CFC2] bg-[#FAF7F2] px-2.5 text-xs font-medium text-[#1C1917] transition hover:border-teal-700 hover:bg-[#EEF6F4]"
+                    >
+                      {getTemplateLabel(tpl.nameKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-[#44403C]">
                     {t.onboarding.blockName}
@@ -219,7 +300,95 @@ export function OnboardingWizard({
                     value={blockName}
                     onChange={(e) => setBlockName(e.target.value)}
                     placeholder={t.onboarding.blockNamePlaceholder}
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.layout.layoutType}
+                  </label>
+                  <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl border border-[#D6CFC2] bg-white p-1">
+                    {(["double", "single", "cabin"] as RowLayoutType[]).map((lt) => {
+                      const active = layoutType === lt;
+                      const shortLabel =
+                        lt === "double"
+                          ? t.layout.typeDoubleShort
+                          : lt === "single"
+                          ? t.layout.typeSingleShort
+                          : t.layout.typeCabinShort;
+                      return (
+                        <button
+                          key={lt}
+                          type="button"
+                          onClick={() => handleLayoutTypeChange(lt)}
+                          className={`min-h-[32px] rounded-lg px-2 text-xs font-semibold transition ${
+                            active
+                              ? "bg-teal-700 text-white"
+                              : "text-[#57534E] hover:bg-[#FAF7F2]"
+                          }`}
+                        >
+                          {shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.layout.rowCount}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={rowCount}
+                    onChange={(e) => setRowCount(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {layoutType === "double"
+                      ? t.layout.seatsPerSide
+                      : t.layout.seatsPerRowLabel}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={seatsPerSide}
+                    onChange={(e) => setSeatsPerSide(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.layout.startNumber}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={seatStart}
+                    onChange={(e) => setSeatStart(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.layout.rowNamePrefix}
+                  </label>
+                  <input
+                    type="text"
+                    value={rowNamePrefix}
+                    onChange={(e) => setRowNamePrefix(e.target.value)}
+                    placeholder={t.layout.rowNamePrefixPlaceholder}
+                    className="mt-1.5 min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700"
                   />
                 </div>
                 <div>
@@ -231,49 +400,28 @@ export function OnboardingWizard({
                     value={seatPrefix}
                     onChange={(e) => setSeatPrefix(e.target.value)}
                     placeholder={t.onboarding.seatPrefixPlaceholder}
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                    className="mt-1.5 min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {t.layout.sectionOptional}
+                  </label>
+                  <input
+                    type="text"
+                    value={sectionLabel}
+                    onChange={(e) => setSectionLabel(e.target.value)}
+                    placeholder={t.layout.sectionPlaceholder}
+                    className="mt-1.5 min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#44403C]">
-                    {t.onboarding.startNum}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={seatStart}
-                    onChange={(e) => setSeatStart(e.target.value)}
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#44403C]">
-                    {t.onboarding.totalSeats}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={300}
-                    value={seatCount}
-                    onChange={(e) => setSeatCount(e.target.value)}
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#44403C]">
-                    {t.onboarding.perRow}
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={seatsPerRow}
-                    onChange={(e) => setSeatsPerRow(e.target.value)}
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-                  />
-                </div>
+
+              <div className="space-y-2 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
+                <p className="text-[11px] font-semibold text-[#1C1917]">
+                  {t.layout.previewTitle}
+                </p>
+                <LayoutPreview rows={previewRows} seatPrefix={seatPrefix.trim()} maxPreviewRows={4} />
               </div>
             </section>
 

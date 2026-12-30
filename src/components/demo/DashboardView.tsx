@@ -270,7 +270,9 @@ export function DashboardView({
               const seatLabel = formatStudentSeatLabel(
                 settings,
                 student.blockId,
-                student.seatNumber
+                student.seatNumber,
+                true,
+                true
               );
               return (
                 <div
@@ -356,7 +358,9 @@ export function DashboardView({
                 const seatLabel = formatStudentSeatLabel(
                   settings,
                   student.blockId,
-                  student.seatNumber
+                  student.seatNumber,
+                  true,
+                  true
                 );
                 return (
                   <div
@@ -448,7 +452,9 @@ export function DashboardView({
                         {formatStudentSeatLabel(
                           settings,
                           pay.blockId,
-                          pay.seatNumber
+                          pay.seatNumber,
+                          true,
+                          true
                         )}{" "}
                         · {formatDateShort(pay.paidDate)} · {pay.method}
                       </p>

@@ -1,0 +1,28 @@
+SeatSetu Phase 7 implement karo: real library seating layout (rows/tables, opposite-facing) + bulk seat setup + range select. Pehle AGENTS.md, docs/PROGRESS.md (latest), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu ke andar. Site live hai, Google login, UPI gpslabs@slc, EN/Hinglish toggle, premium UI (Phase 6) — inhe mat todo. Nayi UI strings dono language (EN + Hinglish) me i18n dictionary se aayein, hardcoded nahi.
+
+GURU KI REQUIREMENT: Patna libraries me ek lambi table ke dono side aamne-saamne (opposite facing) seats hoti hain, cabin/cubicle rows bhi hoti hain. Seat numbering sequential ranges me hoti hai jaise Table 1: 1-20, Table 2: 21-40 — lekin owner apne hisaab se configure kar sake. Sabse zaroori: ek-ek seat add na karna pade, 100 seats bulk me ek baar me ban jayein.
+
+1. DATA MODEL (backward compatible):
+- Block (hall) ke andar rows/tables ka layout add karo. Har row: naam (Table 1 / Row A, owner badal sake), layout type: "double" (dono side aamne-saamne), "single" (ek side wall row), "cabin" (partition cabin row), seats per side, numbering start.
+- Existing libraries/blocks bina layout ke bhi chalte rahein (purana grid fallback). Students ke seat assignment (seat number/label) tootne na payein — seat identity stable rakho, display label wahi rahe jo owner ne rakha.
+- Supabase: migration 0005 (blocks me layout jsonb column ya alag rows table — jo saaf ho, RLS owner isolation ke saath). Migration file banao, apply Muse karega; demo/localStorage mode bhi same layout support kare.
+- Types sirf src/lib/types.ts me. Seat generation/layout logic src/lib me pure functions (testable), components sirf render karein.
+
+2. BULK SETUP WIZARD (onboarding + Settings dono me):
+- Owner se pucho: hall ka naam, kitni tables/rows, har table me ek side kitni seats, layout type (double/single/cabin), numbering kahan se shuru (default 1, sequential: Table 1 = 1-20, Table 2 = 21-40...), seat prefix optional (jaise A-).
+- Live preview dikhao jaisa seat map dikhega, total seats count ke saath. Ek click "Seats banayein" par saari seats generate — 100+ bhi ek baar me.
+- Ready templates: jaise "5 table x 10+10 = 100 seats", "Cabin hall 4 row x 12", "Chhoti library 2 table x 8+8". Template choose karke numbers badal sake.
+- Baad me edit: row/table add-remove, row me seats badhana-ghatana, numbering badalna — occupied seat par student ho toh safety warning, data loss bilkul nahi (existing safety rules follow karo).
+
+3. SEAT MAP VISUAL (asli hall jaisa):
+- Double table: beech me table strip, Side A seats upar, Side B seats neeche facing direction me (numbering physical layout jaisi, jaise 1-10 upar, 20-11 neeche ulta order taaki aamne-saamne wali seat sahi dikhe), rows ke beech aisle gap, har table ka naam + range label (Table 1 · 1-20).
+- Cabin row: partition style cells. Single row: ek line.
+- Shift-wise status colours Phase 6 design system se, legend ke saath. Mobile par table horizontally scroll ho sakti hai lekin page scroll na kare; seat tap target 44px ke aas-paas, number padhne layak.
+- Dashboard/Students/Fees me seat label ke saath table/row context jahan useful ho (jaise "Seat 14 · Table 1").
+
+4. RANGE SELECT:
+- Seat map par "Select mode": pehli seat tap + aakhri seat tap, beech ki range select (numbering order me). Bulk actions: disable/enable, section label lagana (jaise Girls / AC — row ya seat range par label), ek saath clear.
+- Selected count + range saaf dikhe, galti se select ho toh cancel asaan.
+
+Rules: nayi dependency nahi; file ~400 lines se badi ho toh split karo; har button kaam kare; demo seed data ko naye layout se update karo taaki demo me Table 1 (1-20), Table 2 (21-40) jaisa asli layout dikhe.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (model, migration, wizard, seat map, range select, files, build) + ROADMAP update. Deploy/push/migration-apply mat karo, Muse verify karke karega.

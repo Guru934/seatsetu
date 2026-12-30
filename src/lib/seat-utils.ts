@@ -1,4 +1,5 @@
 import { daysUntil, formatDateShort, formatINR } from "./date";
+import { findRowForSeat, getBlockOrderedSeatNumbers } from "./layout";
 import {
   Block,
   LibrarySettings,
@@ -38,8 +39,7 @@ export function getFeeStatus(
 }
 
 export function getBlockSeatNumbers(block: Block): number[] {
-  const count = Math.max(0, Math.floor(block.seatCount));
-  return Array.from({ length: count }, (_, idx) => block.seatStart + idx);
+  return getBlockOrderedSeatNumbers(block);
 }
 
 export function getSeatDisplayLabel(block: Block, seatNumber: number): string {
@@ -50,15 +50,22 @@ export function formatStudentSeatLabel(
   settings: LibrarySettings,
   blockId: string,
   seatNumber: number,
-  includeBlockWhenMultiple = true
+  includeBlockWhenMultiple = true,
+  includeRowContext = false
 ): string {
   const block = settings.blocks.find((b) => b.id === blockId);
   if (!block) return `#${seatNumber}`;
   const label = getSeatDisplayLabel(block, seatNumber);
+  const parts: string[] = [];
   if (includeBlockWhenMultiple && settings.blocks.length > 1) {
-    return `${block.name} · ${label}`;
+    parts.push(block.name);
   }
-  return label;
+  parts.push(label);
+  if (includeRowContext) {
+    const row = findRowForSeat(block, seatNumber);
+    if (row) parts.push(row.name);
+  }
+  return parts.join(" · ");
 }
 
 export function getTotalSeats(settings: LibrarySettings): number {

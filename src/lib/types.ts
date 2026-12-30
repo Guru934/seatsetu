@@ -15,6 +15,28 @@ export type SeatStatus = "free" | "occupied" | "expiring" | "expired" | "disable
 
 export type PaymentMethod = "UPI" | "Cash";
 
+export type RowLayoutType = "double" | "single" | "cabin";
+
+export interface SeatRow {
+  id: string;
+  name: string; // e.g. "Table 1", "Row A", "Cabin 1"
+  layoutType: RowLayoutType;
+  seatsPerSide: number; // double => 2 * seatsPerSide seats; single/cabin => seatsPerSide seats
+  seatStart: number; // starting seat number in this row
+  sectionLabel?: string; // optional row-level label e.g. "AC", "Girls"
+}
+
+export interface LayoutTemplate {
+  id: string;
+  nameKey: "patna100" | "cabin48" | "small32" | "wall30";
+  rowCount: number;
+  seatsPerSide: number;
+  layoutType: RowLayoutType;
+  seatStart: number;
+  rowNamePrefix: string;
+  seatPrefix: string;
+}
+
 export interface Block {
   id: string;
   name: string;
@@ -23,6 +45,8 @@ export interface Block {
   seatCount: number;
   seatsPerRow: number;
   disabledSeats: number[];
+  layout?: SeatRow[]; // optional; absent/empty falls back to flat grid
+  seatSections?: Record<string, string>; // optional seatNumber -> section label (e.g. "14": "Girls")
 }
 
 export interface ShiftConfig {

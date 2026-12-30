@@ -8,6 +8,7 @@ import {
   LibrarySettings,
   PaymentMethod,
   PaymentRecord,
+  SeatRow,
   Shift,
   ShiftConfig,
   Student,
@@ -58,6 +59,8 @@ interface BlockRow {
   seat_count: number;
   seats_per_row: number;
   disabled_seats: number[] | null;
+  layout?: SeatRow[] | null;
+  seat_sections?: Record<string, string> | null;
 }
 
 interface ShiftRow {
@@ -124,6 +127,12 @@ interface SubscriptionRow {
 // --- Mappers ---
 
 function mapBlock(row: BlockRow): Block {
+  const layout =
+    Array.isArray(row.layout) && row.layout.length > 0 ? row.layout : undefined;
+  const seatSections =
+    row.seat_sections && typeof row.seat_sections === "object"
+      ? row.seat_sections
+      : undefined;
   return {
     id: row.id,
     name: row.name,
@@ -132,6 +141,8 @@ function mapBlock(row: BlockRow): Block {
     seatCount: row.seat_count,
     seatsPerRow: row.seats_per_row,
     disabledSeats: Array.isArray(row.disabled_seats) ? row.disabled_seats : [],
+    ...(layout ? { layout } : {}),
+    ...(seatSections ? { seatSections } : {}),
   };
 }
 
@@ -347,6 +358,8 @@ export interface OnboardingInput {
   seatStart: number;
   seatCount: number;
   seatsPerRow: number;
+  layout?: SeatRow[];
+  seatSections?: Record<string, string>;
   shifts: ShiftConfig[];
 }
 
@@ -375,17 +388,21 @@ export async function createLibraryFromOnboarding(
   if (libErr) throw libErr;
   const library = libData as LibraryRow;
 
+  const blockPayload: Record<string, unknown> = {
+    library_id: library.id,
+    name: input.blockName.trim() || "Hall A",
+    seat_prefix: input.seatPrefix.trim(),
+    seat_start: input.seatStart,
+    seat_count: input.seatCount,
+    seats_per_row: input.seatsPerRow,
+    disabled_seats: [],
+    layout: input.layout && input.layout.length > 0 ? input.layout : null,
+    seat_sections: input.seatSections ?? {},
+  };
+
   const { data: blockData, error: blockErr } = await supabase
     .from("blocks")
-    .insert({
-      library_id: library.id,
-      name: input.blockName.trim() || "Hall A",
-      seat_prefix: input.seatPrefix.trim(),
-      seat_start: input.seatStart,
-      seat_count: input.seatCount,
-      seats_per_row: input.seatsPerRow,
-      disabled_seats: [],
-    })
+    .insert(blockPayload)
     .select("*")
     .single();
 
@@ -477,6 +494,8 @@ export async function saveSettings(
       seat_count: b.seatCount,
       seats_per_row: b.seatsPerRow,
       disabled_seats: b.disabledSeats,
+      layout: b.layout && b.layout.length > 0 ? b.layout : null,
+      seat_sections: b.seatSections ?? {},
     }));
     const { error: blockUpsertErr } = await supabase
       .from("blocks")

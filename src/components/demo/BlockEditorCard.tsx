@@ -4,6 +4,10 @@ import React, { useEffect, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconBan, IconCheck, IconTrash } from "@/components/Icons";
 import {
+  generateSequentialRows,
+  hasStructuredLayout,
+} from "@/lib/layout";
+import {
   getBlockSeatNumbers,
   getSeatDisplayLabel,
   getStudentsAffectedByBlockResize,
@@ -12,6 +16,7 @@ import {
   isSeatDisabled,
 } from "@/lib/seat-utils";
 import { Block, SHIFT_LABELS, Student } from "@/lib/types";
+import { RowLayoutEditor } from "./RowLayoutEditor";
 
 interface BlockEditorCardProps {
   block: Block;
@@ -37,6 +42,7 @@ export function BlockEditorCard({
   const [seatCount, setSeatCount] = useState(String(block.seatCount));
   const [seatsPerRow, setSeatsPerRow] = useState(String(block.seatsPerRow));
   const [showSeatToggles, setShowSeatToggles] = useState(false);
+  const [showRowEditor, setShowRowEditor] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [affectedStudents, setAffectedStudents] = useState<Student[]>([]);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -265,6 +271,31 @@ export function BlockEditorCard({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                if (!hasStructuredLayout(block)) {
+                  const perRow = Math.max(1, Math.min(20, block.seatsPerRow));
+                  const rowCount = Math.max(1, Math.ceil(block.seatCount / perRow));
+                  const generated = generateSequentialRows({
+                    rowCount,
+                    seatsPerSide: perRow,
+                    layoutType: "single",
+                    seatStart: block.seatStart,
+                    rowNamePrefix: "Row",
+                  });
+                  onSaveBlock({ ...block, layout: generated });
+                }
+                setShowRowEditor((v) => !v);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+            >
+              {hasStructuredLayout(block)
+                ? showRowEditor
+                  ? t.common.cancel
+                  : t.layout.rowEditorTitle
+                : t.layout.useStructuredLayout}
+            </button>
+            <button
+              type="button"
               onClick={() => setShowSeatToggles((v) => !v)}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6]"
             >
@@ -289,6 +320,14 @@ export function BlockEditorCard({
           </div>
         </div>
       </form>
+
+      {showRowEditor && hasStructuredLayout(block) && (
+        <RowLayoutEditor
+          block={block}
+          students={students}
+          onSaveBlock={onSaveBlock}
+        />
+      )}
 
       {showSeatToggles && (
         <div className="mt-4 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">

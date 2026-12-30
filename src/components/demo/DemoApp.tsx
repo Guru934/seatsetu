@@ -740,6 +740,7 @@ export function DemoApp({
               onDeleteStudent={handleDeleteStudent}
               onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
               onOpenSettings={() => setTab("settings")}
+              onUpdateSettings={handleUpdateSettings}
             />
           )}
 

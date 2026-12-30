@@ -10,6 +10,7 @@ import {
   IconTrash,
 } from "@/components/Icons";
 import { SubscriptionSummary } from "@/lib/subscription";
+import { getNextAvailableSeatStart } from "@/lib/layout";
 import {
   getDisabledSeatsCount,
   getStudentsInShift,
@@ -28,6 +29,7 @@ import {
   SubscriptionPlan,
 } from "@/lib/types";
 import { BlockEditorCard } from "./BlockEditorCard";
+import { BulkLayoutWizard } from "./BulkLayoutWizard";
 import { WhatsAppTemplateCard } from "./WhatsAppTemplateCard";
 
 interface SettingsViewProps {
@@ -81,6 +83,7 @@ export function SettingsView({
   const [profileSaved, setProfileSaved] = useState(false);
 
   const [showAddBlock, setShowAddBlock] = useState(false);
+  const [showBulkWizard, setShowBulkWizard] = useState(false);
   const [newBlockName, setNewBlockName] = useState("");
   const [newBlockPrefix, setNewBlockPrefix] = useState("B-");
   const [newBlockStart, setNewBlockStart] = useState("1");
@@ -487,18 +490,47 @@ export function SettingsView({
             </h2>
             <p className="text-xs text-[#57534E]">{t.settings.blocksSub}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setNewBlockError(null);
-              setShowAddBlock((v) => !v);
-            }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
-          >
-            <IconPlus className="h-4 w-4" />
-            {t.settings.addBlockBtn}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddBlock(false);
+                setShowBulkWizard((v) => !v);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              <IconSparkle className="h-4 w-4" />
+              {t.layout.bulkWizardBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowBulkWizard(false);
+                setNewBlockError(null);
+                setShowAddBlock((v) => !v);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+            >
+              <IconPlus className="h-4 w-4" />
+              {t.settings.addBlockBtn}
+            </button>
+          </div>
         </div>
+
+        {showBulkWizard && (
+          <BulkLayoutWizard
+            defaultHallName={`Hall ${String.fromCharCode(65 + settings.blocks.length)}`}
+            defaultSeatStart={getNextAvailableSeatStart(settings)}
+            onGenerate={(newBlock) => {
+              onUpdateSettings(
+                { ...settings, blocks: [...settings.blocks, newBlock] },
+                t.settings.blockAddedToast(newBlock.name, newBlock.seatCount)
+              );
+              setShowBulkWizard(false);
+            }}
+            onCancel={() => setShowBulkWizard(false)}
+          />
+        )}
 
         {showAddBlock && (
           <form

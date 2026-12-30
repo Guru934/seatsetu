@@ -167,7 +167,9 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                 const seatLabel = formatStudentSeatLabel(
                   settings,
                   student.blockId,
-                  student.seatNumber
+                  student.seatNumber,
+                  true,
+                  true
                 );
                 const upiPayUrl = getUpiPayUrl(settings, student);
                 const borderClass =
@@ -270,7 +272,9 @@ export function FeesView({ state, onMarkPaid }: FeesViewProps) {
                       {formatStudentSeatLabel(
                         settings,
                         pay.blockId,
-                        pay.seatNumber
+                        pay.seatNumber,
+                        true,
+                        true
                       )}{" "}
                       · {getShiftLabel(settings, pay.shift)} ·{" "}
                       {formatDateShort(pay.paidDate)} · {pay.monthLabel}

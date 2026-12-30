@@ -1,21 +1,46 @@
 import { resolveMonthlyDueDate } from "./date";
 import { createSeedState } from "./seed";
-import { AppState, Block, ShiftConfig } from "./types";
+import { AppState, Block, SeatRow, ShiftConfig } from "./types";
 
 const STORAGE_KEY = "seatsetu_demo_state_v2";
+
+function isValidSeatRow(r: unknown): r is SeatRow {
+  if (!r || typeof r !== "object") return false;
+  const obj = r as Record<string, unknown>;
+  return (
+    typeof obj.id === "string" &&
+    typeof obj.name === "string" &&
+    (obj.layoutType === "double" ||
+      obj.layoutType === "single" ||
+      obj.layoutType === "cabin") &&
+    typeof obj.seatsPerSide === "number" &&
+    typeof obj.seatStart === "number"
+  );
+}
 
 function isValidBlock(b: unknown): b is Block {
   if (!b || typeof b !== "object") return false;
   const obj = b as Record<string, unknown>;
-  return (
+  const baseValid =
     typeof obj.id === "string" &&
     typeof obj.name === "string" &&
     typeof obj.seatPrefix === "string" &&
     typeof obj.seatStart === "number" &&
     typeof obj.seatCount === "number" &&
     typeof obj.seatsPerRow === "number" &&
-    Array.isArray(obj.disabledSeats)
-  );
+    Array.isArray(obj.disabledSeats);
+  if (!baseValid) return false;
+  if (obj.layout !== undefined && obj.layout !== null) {
+    if (!Array.isArray(obj.layout) || !obj.layout.every(isValidSeatRow)) {
+      return false;
+    }
+  }
+  if (obj.seatSections !== undefined && obj.seatSections !== null) {
+    if (typeof obj.seatSections !== "object" || Array.isArray(obj.seatSections)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isValidShift(s: unknown): s is ShiftConfig {

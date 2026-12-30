@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 7 complete: real library seating layout + bulk setup + range select (agy)
+- **Data model (backward compatible)**:
+  - `src/lib/types.ts`: added `RowLayoutType` (`"double" | "single" | "cabin"`), `SeatRow` (`id`, `name`, `layoutType`, `seatsPerSide`, `seatStart`, `sectionLabel?`), `LayoutTemplate`, and optional `Block.layout?: SeatRow[]` + `Block.seatSections?: Record<string, string>`. Seat identity (`${blockId}:${seatNumber}`) remains completely stable; blocks without `layout` fall back seamlessly to the legacy flat grid.
+  - Pure layout/generation logic in `src/lib/layout.ts`: `getRowSeatCount`, `getRowSeatEnd`, `getRowSeatNumbers`, `getRowSides` (opposite-facing reversed Side B for `double`: e.g. `1–10` top, `20–11` bottom), `getBlockOrderedSeatNumbers`, `findRowForSeat`, `getSeatSectionLabel`, `getSeatRowContext`, `generateSequentialRows`, `recomputeRowStarts`, `computeBlockMetricsFromRows`, `getSeatsInRange`, `formatRangeLabel`, `getStudentsAffectedByLayoutChange`, `findDuplicateRowSeats`, `applySectionLabelToSeats`, `getNextAvailableSeatStart`, and `LAYOUT_TEMPLATES` (`patna-100`, `cabin-48`, `small-32`, `wall-30`).
+  - `src/lib/seat-utils.ts`: `getBlockSeatNumbers` delegates to `getBlockOrderedSeatNumbers`; `formatStudentSeatLabel` gained optional `includeRowContext` parameter (used across Dashboard, Students, and Fees to render context like `14 · Table 1`).
+  - `src/lib/seed.ts`: updated default `Hall A` seed to real Patna layout (`Table 1`: double 10+10 seats `1–20`, `AC`; `Table 2`: double 10+10 seats `21–40`).
+  - `src/lib/store.ts`: validates optional `layout` & `seatSections` while staying backward compatible with existing localStorage blocks.
+  - `src/lib/db.ts`: maps `layout` and `seat_sections` on `blocks` load, onboarding insert, and settings upsert.
+- **Supabase migration (NOT applied — Muse to apply)**:
+  - Created `supabase/migrations/0005_block_layout.sql` adding `layout jsonb default null` and `seat_sections jsonb not null default '{}'::jsonb` to `public.blocks`. Existing RLS owner isolation (`0001_init.sql`) and admin SELECT (`0004_admin.sql`) policies apply automatically.
+- **Bulk Setup Wizard & Row Editor (onboarding + Settings)**:
+  - Created `src/components/demo/LayoutPreview.tsx` (live physical preview of double, cabin, and single rows) and `src/components/demo/BulkLayoutWizard.tsx` (ready templates: `5×10+10=100`, `Cabin 4×12`, `Small 2×8+8`, `Wall 3×10`; sequential numbering start; optional seat prefix & section label; live total count; one-click generate).
+  - Embedded in `src/components/app/OnboardingWizard.tsx` and added via **Bulk setup wizard** button in `src/components/demo/SettingsView.tsx`.
+  - Created `src/components/demo/RowLayoutEditor.tsx` inside `BlockEditorCard.tsx` (rename rows, change layout type, seats per side, section label, add/remove rows, sequential renumber, duplicate detection, and occupied-seat safety warnings with affected student list). Legacy flat-grid blocks can convert to row layout with one click.
+- **Real Hall Seat Map & Range Select**:
+  - Split cleanly into `src/components/demo/SeatMapRowRenderer.tsx` (`double` opposite-facing with table strip + reversed Side B, `cabin` partition dividers, `single` wall row bar, legacy flat-grid fallback; ≥44px tap targets; horizontal scroll inside row cards on mobile with zero page overflow; Phase 6 colour-blind friendly status styles) and `src/components/demo/RangeActionBar.tsx`.
+  - `src/components/demo/SeatMapView.tsx`: added **Select mode** toggle — tap start seat, tap end seat to select entire range in numbering order; bulk **Disable** (skips occupied seats for safety & notifies count), **Enable**, **Apply/Clear section label** (with quick presets `Girls`, `AC`, `Quiet`), and **Cancel/Exit**.
+  - Updated `DashboardView.tsx`, `StudentsView.tsx`, `FeesView.tsx` to display table/row context via `formatStudentSeatLabel(..., true, true)`.
+- **i18n**: added full `layout` section to both `EN` and `HINGLISH` dictionaries in `src/lib/i18n.ts`. Grep check across new/updated UI components: **0 leaked hardcoded strings**.
+- **Dependencies**: none added.
+- **Files touched**: `supabase/migrations/0005_block_layout.sql` (new), `src/lib/types.ts`, `src/lib/layout.ts` (new), `src/lib/seat-utils.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/db.ts`, `src/lib/i18n.ts`, `src/components/demo/LayoutPreview.tsx` (new), `src/components/demo/BulkLayoutWizard.tsx` (new), `src/components/demo/RowLayoutEditor.tsx` (new), `src/components/demo/SeatMapRowRenderer.tsx` (new), `src/components/demo/RangeActionBar.tsx` (new), `src/components/demo/SeatMapView.tsx`, `src/components/demo/BlockEditorCard.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/app/OnboardingWizard.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes: `/`, `/_not-found`, `/admin`, `/app`, `/demo`, `/login`.
+- **Next**: Muse applies `supabase/migrations/0005_block_layout.sql`, verifies demo & live seat maps visually (double opposite-facing, cabin, single, bulk wizard, range select), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 6 complete: premium UI redesign + EN/Hinglish toggle + full responsive polish (agy)
 - **Design system (warm paper editorial, zero AI slop)**:
   - Palette in `src/app/globals.css`: warm paper background `#FAF7F2`, white card surface `#FFFFFF`, soft sand `#F4EFE6`, ink `#1C1917`, body `#44403C`, muted `#57534E` (AA+ contrast on white & warm paper), hairline warm border `#E7E2D9`, brand deep teal `#0F766E` / `#115E59`, amber accent `#B45309` used sparingly.

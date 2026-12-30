@@ -26,8 +26,26 @@ export function createDefaultSettings(): LibrarySettings {
         seatPrefix: "",
         seatStart: 1,
         seatCount: 40,
-        seatsPerRow: 8,
+        seatsPerRow: 10,
         disabledSeats: [],
+        layout: [
+          {
+            id: "row-table-1",
+            name: "Table 1",
+            layoutType: "double",
+            seatsPerSide: 10,
+            seatStart: 1,
+            sectionLabel: "AC",
+          },
+          {
+            id: "row-table-2",
+            name: "Table 2",
+            layoutType: "double",
+            seatsPerSide: 10,
+            seatStart: 21,
+          },
+        ],
+        seatSections: {},
       },
     ],
     shifts: [

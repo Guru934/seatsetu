@@ -209,7 +209,9 @@ export function StudentsView({
                     const seatLabel = formatStudentSeatLabel(
                       settings,
                       student.blockId,
-                      student.seatNumber
+                      student.seatNumber,
+                      true,
+                      true
                     );
                     return (
                       <tr
@@ -308,7 +310,9 @@ export function StudentsView({
               const seatLabel = formatStudentSeatLabel(
                 settings,
                 student.blockId,
-                student.seatNumber
+                student.seatNumber,
+                true,
+                true
               );
               return (
                 <div
