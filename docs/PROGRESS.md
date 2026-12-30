@@ -5,6 +5,15 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Payment UPI ID live (Muse)
+- Guru ne Gps Labs UPI ID diya: gpslabs@slc. src/lib/billing.ts
+  PAYMENT_UPI_ID me set kiya, build pass, Vercel production redeploy.
+  Ab Plan lein / paywall par Basic 499 / Pro 999 ka UPI pay button
+  seedha is ID par payment kholega (payee name: Gps Labs - SeatSetu).
+  Payment ke baad activation admin dashboard se manual rahega.
+
+---
+
 ## 2026-12-30 — Google login LIVE (Guru setup + Muse verify)
 - Guru ne Google Cloud OAuth client banaya (Web application, redirect URI
   Supabase callback) aur Supabase Dashboard me Google provider enable karke

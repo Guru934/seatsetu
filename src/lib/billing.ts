@@ -6,7 +6,7 @@
  * Jab tak ye khaali hai, paywall par "Payment ke liye Gps Labs se sampark karein" dikhega.
  * Koi fake UPI ID mat rakhein.
  */
-export const PAYMENT_UPI_ID = "";
+export const PAYMENT_UPI_ID = "gpslabs@slc";
 
 export const PAYMENT_PAYEE_NAME = "Gps Labs - SeatSetu";
 
