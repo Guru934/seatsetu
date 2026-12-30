@@ -5,6 +5,28 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 14 complete: fees card cleanup + cash/UPI sheet + landing visuals + expenses (agy)
+- **1. Fees Card Cleanup & Cash/UPI Payment Sheet (`FeesView.tsx`, `DemoApp.tsx`)**:
+  - Removed owner-side **UPI pay** button from fees due cards (kept UPI pay link inside student portal and WhatsApp reminders).
+  - Kept only 2 main actions on each card: **WhatsApp remind** + **Mark paid**, with tighter compact padding so more students fit on one screen.
+  - Moved **Discount / Waive** into a compact overflow (`⋯`) menu with click-outside / Escape dismiss.
+  - Upgraded **Mark paid** sheet with prefilled balance amount (editable for part payments), **Cash / UPI** toggle (Cash default on manual entry; **UPI default** preserved on claim approve), **Payment date** input (defaults to today), and optional note. Updated `DemoApp.tsx` `handleMarkPaid` to pass `paidDate` into `PaymentRecord.paidDate`, `monthLabel`, and demo receipt numbering so receipts always match the chosen method and date.
+- **2. Landing Page Visuals & Concise Copy (`LandingView.tsx`, `LandingVisuals.tsx`, `i18n.ts`)**:
+  - Replaced plain hero grid with a **phone-frame live seat map preview** (`HeroPhoneSeatMapPreview`) built purely with CSS/SVG using real app colors, **double opposite-facing table layout** (`1–6` top, desk strip, `12–7` bottom), **half-booked** diagonal split cells, shift segment bars, compact legend, and overdue reminder preview.
+  - Added **New Features Visual Grid** (`NewFeaturesVisualGrid`) with pure CSS/SVG preview cards for **Attendance QR**, **Student Portal (`/me`)**, **Auto Receipts (`SS-2026-042`)**, and **Staff Login**.
+  - Shortened Hero, Problems, and Features copy in both **EN & Hinglish** so cards scan cleanly in one line. Zero external images or stock photos added.
+- **3. Expenses & Profit Tracking (`0011_phase14_expenses.sql`, `ExpensesSection.tsx`, `ReportsView.tsx`, `reports.ts`)**:
+  - Created `supabase/migrations/0011_phase14_expenses.sql` (**NOT applied** — Muse to apply): `public.expenses` table (`library_id`, `category` check `rent`/`electricity`/`staff_salary`/`internet`/`other`, `amount > 0`, `expense_date`, `note`, `created_by_id`, `created_by_name`, timestamps), index `(library_id, expense_date desc)`, `updated_at` trigger.
+  - **RLS**: `SELECT` allowed for owner + active staff with `reports` permission (`has_library_permission(library_id, 'reports')`); `INSERT` / `UPDATE` / `DELETE` strictly owner-only (`is_library_owner(library_id)`).
+  - Updated `src/lib/types.ts`, `src/lib/reports.ts`, `src/lib/db.ts` (graceful fallback if 0011 not applied yet), `src/lib/store.ts`, `src/lib/seed.ts` (5 demo expenses: Rent, Electricity, Staff salary, Internet, Other), `AppShell.tsx`, and `DemoApp.tsx`.
+  - Updated `ReportsView.tsx` to show **Collected**, **Expenses**, and **Net profit (Collection − Expenses)** together, plus category-wise totals and owner-only add/edit/delete inside `ExpensesSection.tsx`.
+- **Dependencies**: none added. Existing live features & EN/Hinglish intact.
+- **Files touched**: `supabase/migrations/0011_phase14_expenses.sql` (new), `src/components/landing/LandingVisuals.tsx` (new), `src/components/demo/ExpensesSection.tsx` (new), `src/components/LandingView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/ReportsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/lib/types.ts`, `src/lib/reports.ts`, `src/lib/db.ts`, `src/lib/store.ts`, `src/lib/seed.ts`, `src/lib/i18n.ts`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). No deploy, push, or migration apply performed.
+- **Next**: Muse applies `supabase/migrations/0011_phase14_expenses.sql`, visually verifies compact fees cards, Mark paid Cash/UPI/date sheet, landing visuals, and Reports profit/expenses UI, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 13 complete: staff login + owner-granted permissions (agy)
 - **1. Staff Invite, Login & RLS (`0010_phase13_staff.sql`)**:
   - Created `supabase/migrations/0010_phase13_staff.sql` (**NOT applied** — Muse to apply): adds `public.library_staff` table (`id`, `library_id`, `user_id`, `email`, `name`, `permissions` jsonb, `status` `'invited' | 'active' | 'disabled'`, `invited_by`, timestamps), unique index `(library_id, lower(email))`, email-normalizing trigger, and audit columns `collected_by_name` / `collected_by_id` on `public.payments`.

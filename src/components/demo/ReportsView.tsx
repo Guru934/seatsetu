@@ -20,13 +20,24 @@ import {
   exportStudentsCsv,
 } from "@/lib/reports";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
-import { AppState } from "@/lib/types";
+import { AppState, ExpenseRecord } from "@/lib/types";
+import { ExpensesSection } from "./ExpensesSection";
 
 interface ReportsViewProps {
   state: AppState;
+  isOwner?: boolean;
+  onAddExpense?: (expense: Omit<ExpenseRecord, "id">) => void;
+  onUpdateExpense?: (expense: ExpenseRecord) => void;
+  onDeleteExpense?: (expenseId: string) => void;
 }
 
-export function ReportsView({ state }: ReportsViewProps) {
+export function ReportsView({
+  state,
+  isOwner = true,
+  onAddExpense,
+  onUpdateExpense,
+  onDeleteExpense,
+}: ReportsViewProps) {
   const { t } = useLanguage();
   const { settings } = state;
   const [monthPrefix, setMonthPrefix] = useState(currentMonthPrefix());
@@ -78,14 +89,14 @@ export function ReportsView({ state }: ReportsViewProps) {
         </div>
       </div>
 
-      {/* KPI Summary */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      {/* Collection / Expenses / Profit KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
         <div className="rounded-2xl border border-teal-800 bg-[#115E59] p-4 text-white">
           <div className="flex items-center justify-between text-teal-100">
             <span className="text-xs font-semibold">{t.reports.collected}</span>
             <IconRupee className="h-4 w-4" />
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold">
+          <p className="font-display mt-2 text-2xl font-semibold tabular-nums">
             {formatINR(report.collectedAmount)}
           </p>
           <p className="mt-1 text-xs text-teal-100">
@@ -97,15 +108,64 @@ export function ReportsView({ state }: ReportsViewProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
+        <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4">
+          <div className="flex items-center justify-between text-[#881337]">
+            <span className="text-xs font-semibold">{t.reports.expensesCard}</span>
+            <IconRupee className="h-4 w-4 text-rose-700" />
+          </div>
+          <p className="font-display mt-2 text-2xl font-semibold text-[#4C0519] tabular-nums">
+            {formatINR(report.totalExpenses)}
+          </p>
+          <p className="mt-1 text-xs text-[#881337]">
+            {t.reports.expensesSub(report.monthExpenses.length)}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-4 ${
+            report.netProfit >= 0
+              ? "border-emerald-200 bg-[#EFFAF5]"
+              : "border-rose-300 bg-[#FDF0F2]"
+          }`}
+        >
+          <div
+            className={`flex items-center justify-between ${
+              report.netProfit >= 0 ? "text-[#065F46]" : "text-[#881337]"
+            }`}
+          >
+            <span className="text-xs font-semibold">{t.reports.profitCard}</span>
+            <IconRupee className="h-4 w-4" />
+          </div>
+          <p
+            className={`font-display mt-2 text-2xl font-semibold tabular-nums ${
+              report.netProfit >= 0 ? "text-[#065F46]" : "text-[#881337]"
+            }`}
+          >
+            {report.netProfit < 0
+              ? `−${formatINR(Math.abs(report.netProfit))}`
+              : formatINR(report.netProfit)}
+          </p>
+          <p
+            className={`mt-1 text-xs ${
+              report.netProfit >= 0 ? "text-[#047857]" : "text-[#9F1239]"
+            }`}
+          >
+            {t.reports.profitSub}
+          </p>
+        </div>
+      </div>
+
+      {/* Secondary KPI Summary */}
+      <div className="grid grid-cols-3 gap-3 lg:gap-4">
+        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-3.5 sm:p-4">
           <div className="flex items-center justify-between text-[#92400E]">
             <span className="text-xs font-semibold">{t.reports.pending}</span>
             <IconAlert className="h-4 w-4 text-[#B45309]" />
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold text-[#78350F]">
+          <p className="font-display mt-1.5 text-xl font-semibold text-[#78350F] sm:text-2xl">
             {formatINR(report.pendingAmount)}
           </p>
-          <p className="mt-1 text-xs text-[#92400E]">
+          <p className="mt-0.5 text-[11px] text-[#92400E]">
             {t.reports.pendingSub(
               report.pendingCount,
               report.overdueCount,
@@ -114,36 +174,48 @@ export function ReportsView({ state }: ReportsViewProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-[#EFFAF5] p-4">
-          <div className="flex items-center justify-between text-[#065F46]">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[#57534E]">
             <span className="text-xs font-semibold">
               {t.reports.newStudents}
             </span>
             <IconUsers className="h-4 w-4 text-emerald-700" />
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold text-[#065F46]">
+          <p className="font-display mt-1.5 text-xl font-semibold text-[#065F46] sm:text-2xl">
             {report.newStudents.length}
           </p>
-          <p className="mt-1 text-xs text-[#047857]">
+          <p className="mt-0.5 text-[11px] text-[#57534E]">
             {t.reports.joinedThisMonth}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-rose-200 bg-[#FDF0F2] p-4">
-          <div className="flex items-center justify-between text-[#881337]">
+        <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[#57534E]">
             <span className="text-xs font-semibold">
               {t.reports.leftStudents}
             </span>
             <IconUsers className="h-4 w-4 text-rose-700" />
           </div>
-          <p className="font-display mt-2 text-2xl font-semibold text-[#881337]">
+          <p className="font-display mt-1.5 text-xl font-semibold text-[#881337] sm:text-2xl">
             {report.leftStudents.length}
           </p>
-          <p className="mt-1 text-xs text-[#9F1239]">
+          <p className="mt-0.5 text-[11px] text-[#57534E]">
             {t.reports.leftThisMonth}
           </p>
         </div>
       </div>
+
+      {/* Expenses Section (Owner add/edit/delete; reports permission view) */}
+      <ExpensesSection
+        expenses={report.monthExpenses}
+        byCategory={report.expenseByCategory}
+        totalExpenses={report.totalExpenses}
+        defaultMonthPrefix={monthPrefix}
+        isOwner={isOwner}
+        onAddExpense={onAddExpense}
+        onUpdateExpense={onUpdateExpense}
+        onDeleteExpense={onDeleteExpense}
+      />
 
       {/* Shift-wise Occupancy */}
       <section className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">

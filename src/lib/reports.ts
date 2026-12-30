@@ -4,7 +4,28 @@ import {
   getEnabledSeatsCount,
   getShiftLabel,
 } from "./seat-utils";
-import { AppState, PaymentRecord, Shift, Student } from "./types";
+import {
+  AppState,
+  ExpenseCategory,
+  ExpenseRecord,
+  PaymentRecord,
+  Shift,
+  Student,
+} from "./types";
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  "rent",
+  "electricity",
+  "staff_salary",
+  "internet",
+  "other",
+];
+
+export interface ExpenseCategoryTotal {
+  category: ExpenseCategory;
+  amount: number;
+  count: number;
+}
 
 export interface ShiftOccupancyRow {
   shiftId: Shift;
@@ -29,6 +50,10 @@ export interface MonthlyReportData {
   leftStudents: Student[];
   monthPayments: PaymentRecord[];
   shiftOccupancy: ShiftOccupancyRow[];
+  monthExpenses: ExpenseRecord[];
+  totalExpenses: number;
+  netProfit: number;
+  expenseByCategory: ExpenseCategoryTotal[];
 }
 
 export function buildMonthlyReport(
@@ -96,6 +121,24 @@ export function buildMonthlyReport(
     };
   });
 
+  const monthExpenses = (state.expenses ?? [])
+    .filter((e) => e.expenseDate.startsWith(monthPrefix))
+    .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate));
+
+  const totalExpenses = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const netProfit = collectedAmount - totalExpenses;
+
+  const expenseByCategory: ExpenseCategoryTotal[] = EXPENSE_CATEGORIES.map(
+    (category) => {
+      const items = monthExpenses.filter((e) => e.category === category);
+      return {
+        category,
+        amount: items.reduce((sum, e) => sum + e.amount, 0),
+        count: items.length,
+      };
+    }
+  ).filter((row) => row.count > 0);
+
   return {
     monthPrefix,
     collectedAmount,
@@ -110,6 +153,10 @@ export function buildMonthlyReport(
     leftStudents,
     monthPayments,
     shiftOccupancy,
+    monthExpenses,
+    totalExpenses,
+    netProfit,
+    expenseByCategory,
   };
 }
 

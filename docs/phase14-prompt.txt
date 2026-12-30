@@ -1,0 +1,27 @@
+SeatSetu Phase 14 implement karo: fees UI saaf + cash/UPI method + landing visuals + expenses. Pehle AGENTS.md, docs/PROGRESS.md latest, docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live features intact, EN/Hinglish dono.
+
+GURU KA FEEDBACK (screenshots dekh kar):
+1. Fees card par har student ke saath "Discount/Waive" aur "UPI pay" button clutter hai. Discount kabhi-kabhi hi milta hai, har card par bada button achha nahi lagta. "UPI pay" owner ke liye bekaar hai — owner khud ko payment kyun karega? UPI payment student portal aur WhatsApp reminder link me hi rahe.
+2. Landing/home page par text bahut zyada hai. Visuals chahiye — dekh kar samajhna padhne se asaan hai.
+3. Mark paid karte time cash ya UPI, method choose karne ka option ho taaki record sahi rahe.
+
+CHANGES:
+A. FEES CARD SAFAI:
+- Card par sirf do main action: WhatsApp remind + Mark paid. "UPI pay" button owner fees card se hatao.
+- Discount/Waive chhote overflow (⋯ menu) ya student detail ke andar rakho, card par bada button nahi.
+- Mark paid dabane par chhota sheet: amount (prefill balance, part payment ke liye badal sake), method Cash/UPI toggle, date default aaj, phir confirm. Receipt par method sahi aaye. Claim approve par method UPI default.
+- Card compact rakho, ek screen par zyada students dikhen.
+
+B. LANDING VISUALS + TEXT KAM:
+- Hero me product ka asli visual: seat map ka sundar mock/preview (app ke real components/colors se bana hua static preview, table layout opposite-facing seats, half-booked rang dikhe), phone frame jaisa lage toh aur achha.
+- Features section me lambe paragraph ki jagah chhote card + icon + ek line. Problem section bhi chhota karo.
+- Attendance QR, student portal, receipts, staff login — naye features landing par visual card se dikhao.
+- Koi bahari image/stock photo dependency nahi; CSS/SVG se banao, premium look barkarar, AI-slop nahi.
+
+C. EXPENSES:
+- Migration 0011: expenses table (library, category rent/electricity/staff salary/internet/other, amount, date, note, kisne add kiya), RLS owner + staff reports permission wale dekh sakein, add owner/staff fees permission? — add sirf owner, dekhna reports permission.
+- Reports me mahina collection, expenses, bacha hua profit ek saath. Expense add/edit/delete owner ke liye, category-wise total.
+- Demo seed kuch expenses.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry + ROADMAP update. Deploy/push/migration mat karo, Muse karega.

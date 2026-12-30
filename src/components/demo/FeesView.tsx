@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconAlert,
   IconCheck,
-  IconWallet,
+  IconMore,
   IconWhatsApp,
   IconX,
 } from "@/components/Icons";
@@ -18,6 +18,7 @@ import {
   formatDateShort,
   formatDueBadge,
   formatINR,
+  todayISO,
 } from "@/lib/date";
 import {
   buildReceiptWhatsAppUrl,
@@ -27,7 +28,6 @@ import {
 import {
   formatStudentSeatLabel,
   getShiftLabel,
-  getUpiPayUrl,
   getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import {
@@ -44,7 +44,12 @@ interface FeesViewProps {
   onMarkPaid: (
     student: Student,
     method: PaymentMethod,
-    opts?: { amount?: number; note?: string; utrRef?: string }
+    opts?: {
+      amount?: number;
+      note?: string;
+      utrRef?: string;
+      paidDate?: string;
+    }
   ) => void;
   onApplyDiscount?: (student: Student, amount: number, reason: string) => void;
   onApproveClaim?: (
@@ -72,10 +77,28 @@ export function FeesView({
 
   // Record payment modal state
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>("UPI");
+  const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [amountInput, setAmountInput] = useState("");
+  const [paidDateInput, setPaidDateInput] = useState(todayISO());
   const [paymentNote, setPaymentNote] = useState("");
   const [payError, setPayError] = useState<string | null>(null);
+
+  // Compact card overflow menu (Discount / Waive)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleClickOutside = () => setOpenMenuId(null);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenuId(null);
+    };
+    window.addEventListener("click", handleClickOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("click", handleClickOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [openMenuId]);
 
   // Discount modal state
   const [discountStudent, setDiscountStudent] = useState<Student | null>(null);
@@ -148,13 +171,15 @@ export function FeesView({
   function openPayModal(student: Student) {
     const bal = getStudentBalanceSummary(student);
     setPayingStudent(student);
-    setMethod("UPI");
+    setMethod("Cash");
     setAmountInput(String(bal.balanceDue > 0 ? bal.balanceDue : student.monthlyFee));
+    setPaidDateInput(todayISO());
     setPaymentNote("");
     setPayError(null);
   }
 
   function openDiscountModal(student: Student) {
+    setOpenMenuId(null);
     setDiscountStudent(student);
     setDiscountInput(String(student.discountAmount || 0));
     setDiscountReasonInput(student.discountReason || "");
@@ -169,6 +194,7 @@ export function FeesView({
     }
     onMarkPaid(payingStudent, method, {
       amount: parsed,
+      paidDate: paidDateInput || todayISO(),
       note: paymentNote.trim() || undefined,
     });
     setPayingStudent(null);
@@ -434,7 +460,7 @@ export function FeesView({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {sortedStudents.map((student) => {
                 const diff = daysUntil(student.feeDueDate);
                 const bal = getStudentBalanceSummary(student);
@@ -445,7 +471,6 @@ export function FeesView({
                   true,
                   true
                 );
-                const upiPayUrl = getUpiPayUrl(settings, student, bal.balanceDue);
                 const borderClass =
                   diff < 0
                     ? "border-rose-300 bg-[#FDF0F2]/55"
@@ -456,15 +481,15 @@ export function FeesView({
                 return (
                   <div
                     key={student.id}
-                    className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${borderClass}`}
+                    className={`flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${borderClass}`}
                   >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-[#1C1917]">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="truncate text-sm font-semibold text-[#1C1917]">
                           {student.name}
                         </h3>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             diff < 0
                               ? "bg-rose-100 text-[#881337]"
                               : diff <= 3
@@ -474,78 +499,86 @@ export function FeesView({
                         >
                           {formatDueBadge(student.feeDueDate, lang)}
                         </span>
+                        <span className="text-xs font-bold text-[#1C1917] tabular-nums">
+                          {formatINR(
+                            bal.hasPartialOrDiscount
+                              ? bal.balanceDue
+                              : bal.monthlyFee
+                          )}
+                        </span>
                         {bal.paidTowardsDue > 0 && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
-                            {t.fees.paidSoFar}: {formatINR(bal.paidTowardsDue)}
+                          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                            {t.fees.paidSoFar} {formatINR(bal.paidTowardsDue)}
                           </span>
                         )}
                         {bal.discountAmount > 0 && (
                           <span
                             title={bal.discountReason}
-                            className="rounded-full bg-[#EEF6F4] px-2 py-0.5 text-[10px] font-semibold text-[#115E59]"
+                            className="rounded-full bg-[#EEF6F4] px-1.5 py-0.5 text-[10px] font-semibold text-[#115E59]"
                           >
                             {t.fees.discountBadge(formatINR(bal.discountAmount))}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-[#57534E]">
+                      <p className="mt-0.5 truncate text-[11px] text-[#57534E]">
                         {t.common.seat} {seatLabel} ·{" "}
                         {getShiftLabel(settings, student.shift)} ·{" "}
-                        {student.examTarget} · {t.fees.duePrefix}{" "}
-                        {formatDateShort(student.feeDueDate)}
+                        {t.fees.duePrefix} {formatDateShort(student.feeDueDate)}
+                        {bal.hasPartialOrDiscount
+                          ? ` · Fee ${formatINR(bal.monthlyFee)}`
+                          : ""}
                       </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm">
-                        <span className="font-semibold text-[#1C1917]">
-                          {bal.hasPartialOrDiscount
-                            ? `${t.fees.balanceDue}: ${formatINR(bal.balanceDue)}`
-                            : formatINR(bal.monthlyFee)}
-                        </span>
-                        {bal.hasPartialOrDiscount && (
-                          <span className="text-xs text-[#57534E]">
-                            (Fee {formatINR(bal.monthlyFee)}
-                            {bal.discountReason ? ` · ${bal.discountReason}` : ""})
-                          </span>
-                        )}
-                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      {onApplyDiscount && (
-                        <button
-                          type="button"
-                          onClick={() => openDiscountModal(student)}
-                          className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
-                        >
-                          {t.fees.discountLabel}
-                        </button>
-                      )}
-                      {upiPayUrl && (
-                        <a
-                          href={upiPayUrl}
-                          title={`${t.fees.upiPay} ${formatINR(bal.balanceDue)} · ${settings.upiId}`}
-                          className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
-                        >
-                          <IconWallet className="h-4 w-4 text-[#57534E]" />
-                          {t.fees.upiPay}
-                        </a>
-                      )}
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <a
                         href={getWhatsAppReminderUrl(student, settings)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-[#EFFAF5] px-3.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-300 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100 sm:flex-none"
                       >
-                        <IconWhatsApp className="h-4 w-4" />
-                        {t.fees.waRemind}
+                        <IconWhatsApp className="h-3.5 w-3.5" />
+                        <span>{t.fees.waRemind}</span>
                       </a>
                       <button
                         type="button"
                         onClick={() => openPayModal(student)}
-                        className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
+                        className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800 sm:flex-none"
                       >
-                        <IconCheck className="h-4 w-4" />
-                        {t.fees.markPaid}
+                        <IconCheck className="h-3.5 w-3.5" />
+                        <span>{t.fees.markPaid}</span>
                       </button>
+                      {onApplyDiscount && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={t.fees.moreActionsAria}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId((curr) =>
+                                curr === student.id ? null : student.id
+                              );
+                            }}
+                            className="flex h-9 w-8 items-center justify-center rounded-lg border border-[#D6CFC2] bg-white text-[#57534E] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                          >
+                            <IconMore className="h-4 w-4" />
+                          </button>
+                          {openMenuId === student.id && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 top-10 z-30 w-40 overflow-hidden rounded-xl border border-[#E7E2D9] bg-white py-1 shadow-lg"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openDiscountModal(student)}
+                                className="flex w-full items-center px-3 py-2 text-left text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                              >
+                                {t.fees.discountLabel}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -712,7 +745,7 @@ export function FeesView({
                 {t.fees.paymentMode}
               </p>
               <div className="grid grid-cols-2 gap-2.5">
-                {(["UPI", "Cash"] as PaymentMethod[]).map((m) => (
+                {(["Cash", "UPI"] as PaymentMethod[]).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -727,6 +760,18 @@ export function FeesView({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {t.fees.paidDateLabel}
+              </label>
+              <input
+                type="date"
+                value={paidDateInput}
+                onChange={(e) => setPaidDateInput(e.target.value)}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+              />
             </div>
 
             <div>

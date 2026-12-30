@@ -9,6 +9,8 @@ import {
   AttendanceSource,
   Block,
   ExamTarget,
+  ExpenseCategory,
+  ExpenseRecord,
   ExtraSeat,
   Gender,
   JoinRequest,
@@ -709,6 +711,7 @@ export async function loadLibraryStateById(
     joinRequests,
     attendance,
     staffList,
+    expensesList,
   ] = await Promise.all([
     supabase
       .from("blocks")
@@ -736,6 +739,7 @@ export async function loadLibraryStateById(
     loadJoinRequests(supabase, libraryId),
     loadAttendance(supabase, libraryId),
     isOwner ? loadLibraryStaff(supabase, libraryId) : Promise.resolve([]),
+    loadExpenses(supabase, libraryId),
   ]);
 
   if (blocksRes.error) throw blocksRes.error;
@@ -797,6 +801,7 @@ export async function loadLibraryStateById(
       joinRequests,
       attendance,
       staff: staffList,
+      expenses: expensesList,
     },
   };
 }
@@ -1400,4 +1405,116 @@ export async function resetStudentPortalToken(
     .eq("id", studentId);
   if (error) throw error;
   return nextToken;
+}
+
+// --- Phase 14: Expenses Helpers ---
+
+interface ExpenseDbRow {
+  id: string;
+  library_id: string;
+  category: string;
+  amount: number;
+  expense_date: string;
+  note: string | null;
+  created_by_id: string | null;
+  created_by_name: string | null;
+  created_at: string;
+}
+
+function mapExpense(row: ExpenseDbRow): ExpenseRecord {
+  const validCategories: ExpenseCategory[] = [
+    "rent",
+    "electricity",
+    "staff_salary",
+    "internet",
+    "other",
+  ];
+  const category: ExpenseCategory = validCategories.includes(
+    row.category as ExpenseCategory
+  )
+    ? (row.category as ExpenseCategory)
+    : "other";
+  return {
+    id: row.id,
+    category,
+    amount: row.amount,
+    expenseDate: row.expense_date,
+    note: row.note ?? undefined,
+    createdById: row.created_by_id ?? undefined,
+    createdByName: row.created_by_name ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+export async function loadExpenses(
+  supabase: SupabaseClient,
+  libraryId: string
+): Promise<ExpenseRecord[]> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("*")
+    .eq("library_id", libraryId)
+    .order("expense_date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) {
+    // Gracefully handle case where migration 0011 hasn't been applied yet or staff lacks reports permission
+    return [];
+  }
+  return ((data ?? []) as ExpenseDbRow[]).map(mapExpense);
+}
+
+export async function addExpense(
+  supabase: SupabaseClient,
+  libraryId: string,
+  expense: Omit<ExpenseRecord, "id">
+): Promise<ExpenseRecord> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .insert({
+      library_id: libraryId,
+      category: expense.category,
+      amount: Math.round(expense.amount),
+      expense_date: expense.expenseDate,
+      note: expense.note?.trim() || null,
+      created_by_id: expense.createdById ?? null,
+      created_by_name: expense.createdByName ?? null,
+    })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapExpense(data as ExpenseDbRow);
+}
+
+export async function updateExpense(
+  supabase: SupabaseClient,
+  libraryId: string,
+  expense: ExpenseRecord
+): Promise<ExpenseRecord> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .update({
+      category: expense.category,
+      amount: Math.round(expense.amount),
+      expense_date: expense.expenseDate,
+      note: expense.note?.trim() || null,
+    })
+    .eq("library_id", libraryId)
+    .eq("id", expense.id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapExpense(data as ExpenseDbRow);
+}
+
+export async function deleteExpense(
+  supabase: SupabaseClient,
+  libraryId: string,
+  expenseId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("expenses")
+    .delete()
+    .eq("library_id", libraryId)
+    .eq("id", expenseId);
+  if (error) throw error;
 }

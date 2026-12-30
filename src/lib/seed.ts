@@ -5,6 +5,7 @@ import { DEFAULT_WHATSAPP_TEMPLATE, makeSeatId } from "./seat-utils";
 import {
   AppState,
   AttendanceRecord,
+  ExpenseRecord,
   JoinRequest,
   LibrarySettings,
   PaymentClaim,
@@ -755,6 +756,49 @@ export function createSeedState(): AppState {
     collectedByName: idx % 3 === 1 ? "Anjali Verma" : "Rajesh Sharma",
   }));
 
+  const expenses: ExpenseRecord[] = [
+    {
+      id: "exp-1",
+      category: "rent",
+      amount: 12000,
+      expenseDate: `${today.slice(0, 7)}-01`,
+      note: "Hall A monthly rent",
+      createdByName: "Rajesh Sharma",
+    },
+    {
+      id: "exp-2",
+      category: "electricity",
+      amount: 2450,
+      expenseDate: addDays(today, -6),
+      note: "AC + inverter electricity bill",
+      createdByName: "Rajesh Sharma",
+    },
+    {
+      id: "exp-3",
+      category: "staff_salary",
+      amount: 5000,
+      expenseDate: addDays(today, -3),
+      note: "Caretaker salary",
+      createdByName: "Rajesh Sharma",
+    },
+    {
+      id: "exp-4",
+      category: "internet",
+      amount: 799,
+      expenseDate: addDays(today, -5),
+      note: "Broadband WiFi recharge",
+      createdByName: "Rajesh Sharma",
+    },
+    {
+      id: "exp-5",
+      category: "other",
+      amount: 450,
+      expenseDate: addDays(today, -1),
+      note: "RO water & cleaning",
+      createdByName: "Rajesh Sharma",
+    },
+  ];
+
   return {
     settings: createDefaultSettings(),
     students,
@@ -765,5 +809,6 @@ export function createSeedState(): AppState {
     joinRequests,
     attendance,
     staff,
+    expenses,
   };
 }

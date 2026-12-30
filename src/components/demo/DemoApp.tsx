@@ -52,6 +52,7 @@ import {
   AppState,
   AttendanceRecord,
   CurrentActor,
+  ExpenseRecord,
   JoinRequest,
   JoinRequestStatus,
   LibrarySettings,
@@ -146,6 +147,9 @@ export interface DemoAppSupabaseHandlers {
     patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
   ) => Promise<StaffMember>;
   onRemoveStaff?: (staffId: string) => Promise<void>;
+  onAddExpense?: (expense: Omit<ExpenseRecord, "id">) => Promise<ExpenseRecord>;
+  onUpdateExpense?: (expense: ExpenseRecord) => Promise<ExpenseRecord>;
+  onDeleteExpense?: (expenseId: string) => Promise<void>;
 }
 
 export interface DemoAppProps {
@@ -451,10 +455,15 @@ export function DemoApp({
 
   function handleMarkPaid(
     student: Student,
-    method: PaymentMethod = "UPI",
-    opts?: { amount?: number; note?: string; utrRef?: string }
+    method: PaymentMethod = "Cash",
+    opts?: {
+      amount?: number;
+      note?: string;
+      utrRef?: string;
+      paidDate?: string;
+    }
   ) {
-    const today = todayISO();
+    const paidDate = opts?.paidDate || todayISO();
     const bal = getStudentBalanceSummary(student);
     const amountPaid = Math.max(
       1,
@@ -463,7 +472,7 @@ export function DemoApp({
     const cycle = computePaymentCycleUpdate(student, amountPaid);
     const receiptNo = isLive
       ? undefined
-      : generateNextReceiptNo(state?.payments ?? [], today);
+      : generateNextReceiptNo(state?.payments ?? [], paidDate);
 
     const payment: PaymentRecord = {
       id: generateId("pay"),
@@ -474,8 +483,8 @@ export function DemoApp({
       seatId: student.seatId,
       shift: student.shift,
       amount: amountPaid,
-      paidDate: today,
-      monthLabel: formatMonthLabel(today),
+      paidDate,
+      monthLabel: formatMonthLabel(paidDate),
       method,
       receiptNo,
       note: opts?.note?.trim() || undefined,
@@ -1749,7 +1758,113 @@ export function DemoApp({
             />
           )}
 
-          {tab === "reports" && canReports && <ReportsView state={state} />}
+          {tab === "reports" && canReports && (
+            <ReportsView
+              state={state}
+              isOwner={isOwner}
+              onAddExpense={(expense) => {
+                const payload: Omit<ExpenseRecord, "id"> = {
+                  ...expense,
+                  createdByName: collectorName,
+                  createdById: collectorId,
+                };
+                if (isLive && supabaseHandlers?.onAddExpense) {
+                  supabaseHandlers
+                    .onAddExpense(payload)
+                    .then((saved) => {
+                      setState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              expenses: [saved, ...(prev.expenses ?? [])],
+                            }
+                          : prev
+                      );
+                      showToast(t.reports.expenseAddedToast);
+                    })
+                    .catch((err) => {
+                      showToast(
+                        err instanceof Error ? err.message : t.admin.toastError
+                      );
+                    });
+                  return;
+                }
+                const localItem: ExpenseRecord = {
+                  ...payload,
+                  id: generateId("exp"),
+                };
+                updateState((prev) => ({
+                  ...prev,
+                  expenses: [localItem, ...(prev.expenses ?? [])],
+                }));
+                showToast(t.reports.expenseAddedToast);
+              }}
+              onUpdateExpense={(expense) => {
+                if (isLive && supabaseHandlers?.onUpdateExpense) {
+                  supabaseHandlers
+                    .onUpdateExpense(expense)
+                    .then((saved) => {
+                      setState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              expenses: (prev.expenses ?? []).map((e) =>
+                                e.id === saved.id ? saved : e
+                              ),
+                            }
+                          : prev
+                      );
+                      showToast(t.reports.expenseUpdatedToast);
+                    })
+                    .catch((err) => {
+                      showToast(
+                        err instanceof Error ? err.message : t.admin.toastError
+                      );
+                    });
+                  return;
+                }
+                updateState((prev) => ({
+                  ...prev,
+                  expenses: (prev.expenses ?? []).map((e) =>
+                    e.id === expense.id ? expense : e
+                  ),
+                }));
+                showToast(t.reports.expenseUpdatedToast);
+              }}
+              onDeleteExpense={(expenseId) => {
+                if (isLive && supabaseHandlers?.onDeleteExpense) {
+                  supabaseHandlers
+                    .onDeleteExpense(expenseId)
+                    .then(() => {
+                      setState((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              expenses: (prev.expenses ?? []).filter(
+                                (e) => e.id !== expenseId
+                              ),
+                            }
+                          : prev
+                      );
+                      showToast(t.reports.expenseDeletedToast);
+                    })
+                    .catch((err) => {
+                      showToast(
+                        err instanceof Error ? err.message : t.admin.toastError
+                      );
+                    });
+                  return;
+                }
+                updateState((prev) => ({
+                  ...prev,
+                  expenses: (prev.expenses ?? []).filter(
+                    (e) => e.id !== expenseId
+                  ),
+                }));
+                showToast(t.reports.expenseDeletedToast);
+              }}
+            />
+          )}
 
           {tab === "settings" && isOwner && (
             <SettingsView

@@ -29,6 +29,24 @@ export type SeatFilter =
 
 export type PaymentMethod = "UPI" | "Cash";
 
+export type ExpenseCategory =
+  | "rent"
+  | "electricity"
+  | "staff_salary"
+  | "internet"
+  | "other";
+
+export interface ExpenseRecord {
+  id: string;
+  category: ExpenseCategory;
+  amount: number;
+  expenseDate: string; // YYYY-MM-DD
+  note?: string;
+  createdById?: string;
+  createdByName?: string;
+  createdAt?: string; // ISO timestamp
+}
+
 export type PaymentClaimStatus = "pending" | "approved" | "rejected";
 
 export type Gender = "male" | "female" | "other";
@@ -335,6 +353,7 @@ export interface AppState {
   joinRequests?: JoinRequest[];
   attendance?: AttendanceRecord[];
   staff?: StaffMember[];
+  expenses?: ExpenseRecord[];
 }
 
 export type BillingCycle = "monthly" | "yearly";

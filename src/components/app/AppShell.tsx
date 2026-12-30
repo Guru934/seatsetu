@@ -9,8 +9,10 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert, IconArrowRight } from "@/components/Icons";
 import {
+  addExpense,
   addWaitingEntry,
   createLibraryFromOnboarding,
+  deleteExpense,
   deleteJoinRequest,
   deleteStudent,
   inviteStaffMember,
@@ -24,6 +26,7 @@ import {
   removeWaitingEntry,
   resetStudentPortalToken,
   saveSettings,
+  updateExpense,
   updateJoinRequestStatus,
   updatePaymentClaimStatus,
   updateStaffMember,
@@ -307,6 +310,10 @@ export function AppShell() {
         updateStaffMember(supabase, libraryId, staffId, patch),
       onRemoveStaff: (staffId) =>
         removeStaffMember(supabase, libraryId, staffId),
+      onAddExpense: (expense) => addExpense(supabase, libraryId, expense),
+      onUpdateExpense: (expense) => updateExpense(supabase, libraryId, expense),
+      onDeleteExpense: (expenseId) =>
+        deleteExpense(supabase, libraryId, expenseId),
     };
   }, [libraryId, userId, t.appShell.sessionExpired]);
 
