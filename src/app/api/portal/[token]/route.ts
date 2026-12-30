@@ -4,7 +4,11 @@ import {
   computeStudentStudyStats,
 } from "@/lib/attendance";
 import { findRowForSeat } from "@/lib/layout";
-import { getStudentBalanceSummary } from "@/lib/payments";
+import {
+  getClaimExpiryISO,
+  getEffectiveClaimStatus,
+  getStudentBalanceSummary,
+} from "@/lib/payments";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import {
   AttendanceRecord,
@@ -39,13 +43,13 @@ export async function GET(
   const { data: fullStudent, error: stuErr } = await admin
     .from("students")
     .select(
-      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason"
+      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason, claims_disabled"
     )
     .eq("portal_token", cleanToken)
     .maybeSingle();
 
   if (stuErr && stuErr.message?.toLowerCase().includes("column")) {
-    // Graceful fallback if migration 0012 hasn't been applied yet
+    // Graceful fallback if migrations 0012/0013 haven't been applied yet
     const { data: fallbackStudent, error: fbErr } = await admin
       .from("students")
       .select(
@@ -201,6 +205,7 @@ export async function GET(
       discountAmount: balanceSummary.discountAmount,
       discountReason: balanceSummary.discountReason,
       balanceDue: balanceSummary.balanceDue,
+      claimsDisabled: Boolean(student.claims_disabled),
     },
     payments: (payRes.data ?? []).map((p) => ({
       id: p.id,
@@ -219,19 +224,34 @@ export async function GET(
     })),
     claims: claimsRes.error
       ? []
-      : (claimsRes.data ?? []).map((c) => ({
-          id: c.id,
-          amount: Number(c.amount) || 0,
-          utrRef: c.utr_ref ?? undefined,
-          note: c.note ?? undefined,
-          status: (c.status === "approved" || c.status === "rejected"
-            ? c.status
-            : "pending") as PaymentClaimStatus,
-          rejectReason: c.reject_reason ?? undefined,
-          paymentId: c.payment_id ?? undefined,
-          createdAt: c.created_at,
-          decidedAt: c.decided_at ?? undefined,
-        })),
+      : (claimsRes.data ?? []).map((c) => {
+          const rawStatus = (
+            c.status === "approved" ||
+            c.status === "rejected" ||
+            c.status === "expired"
+              ? c.status
+              : "pending"
+          ) as PaymentClaimStatus;
+          const expiresAt = getClaimExpiryISO({
+            createdAt: c.created_at,
+          });
+          return {
+            id: c.id,
+            amount: Number(c.amount) || 0,
+            utrRef: c.utr_ref ?? undefined,
+            note: c.note ?? undefined,
+            status: getEffectiveClaimStatus({
+              status: rawStatus,
+              createdAt: c.created_at,
+              expiresAt,
+            }),
+            rejectReason: c.reject_reason ?? undefined,
+            paymentId: c.payment_id ?? undefined,
+            createdAt: c.created_at,
+            decidedAt: c.decided_at ?? undefined,
+            expiresAt,
+          };
+        }),
     studyStats: {
       todayMinutes: stats.todayMinutes,
       weekMinutes: stats.weekMinutes,

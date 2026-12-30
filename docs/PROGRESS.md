@@ -5,6 +5,31 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 16 complete: strict payment claims + bulk student import (agy)
+- **A. Strict Payment Claims**:
+  - Created `supabase/migrations/0013_phase16_claim_strict_import.sql` (**NOT applied** — Muse to apply): adds `students.claims_disabled boolean`, widens `payment_claims.status` check to include `'expired'`, adds `payment_claims.expires_at` (`now() + 7 days`), and adds unique partial index `idx_payment_claims_unique_utr` on `(library_id, upper(trim(utr_ref)))` for `pending`/`approved` claims. No anon RLS policies added.
+  - Added pure helpers in `src/lib/payments.ts`: `CLAIM_EXPIRY_DAYS = 7`, `CLAIM_DISABLE_REJECT_THRESHOLD = 2`, `normalizeUtr`, `isValidUtr`, `getClaimExpiryISO`, `isClaimExpired`, `getEffectiveClaimStatus`, `getStudentRejectedClaimCount`, `isDuplicateUtr`.
+  - **Mandatory UTR + Auto amount/time**: `POST /api/portal/[token]/claim` requires a valid UTR (`400 utr_required` / `invalid_utr`), blocks duplicate UTRs across active/approved claims and recorded payments (`409 duplicate_utr`), blocks disabled students (`403 claims_disabled`), and ignores expired pending claims (>7 days). `StudentPortalPage.tsx` enforces required UTR (with EN/Hinglish helper text), blocks duplicate UTR in demo mode, and shows `claimsDisabled` / expiry notices.
+  - **UPI Pay Note**: updated `StudentPortalPage.tsx` `upiPayUrl` `tn` note to include **student name + seat** (`Fee - <name> - Seat <seat>`).
+  - **Owner Verification Checklist**: upgraded `FeesView.tsx` approve modal to show student name, seat/shift, amount, UTR/Ref, IST claim time, reminder to match UTR & amount in UPI/bank app, and tip about the portal UPI note.
+  - **2-Rejection Disable Toggle**: when a student has 2+ rejected claims, `FeesView.tsx` surfaces `"Is student ke claim band karo"` / `"Disable claims for student"` (and `"Dobara chalu karein"` / `"Re-enable claims"` when disabled). Wired through `DemoApp.tsx` and `updateStudentClaimsDisabled` in `src/lib/db.ts` (+ graceful fallback if 0013 not applied yet).
+  - **7-Day Expiry**: `GET /api/portal/[token]`, `FeesView.tsx`, `DemoApp.tsx` badge count, and `StudentPortalPage.tsx` compute effective claim status so claims auto-expire after 7 days and show clear expiry info.
+- **B. Bulk Import Old Students (Zero new dependencies)**:
+  - Built pure CSV/TSV parser & validator in `src/lib/student-import.ts`: handles file upload (CSV/TXT with quoted commas & BOM) and copy-paste tables (Excel/Sheets TSV or CSV), flexible header mapping (`Naam, Mobile, Shift, Seat number, Fee, Due date, Exam`), template CSV download (`buildStudentImportTemplateCSV`), demo sample data (`getSampleImportText` showing valid, error, and duplicate rows), duplicate mobile checks (existing + within batch), seat conflict checks, and **smart auto-assign** toggle using `suggestSeats`.
+  - Built reusable `src/components/demo/StudentImportPanel.tsx` and `src/components/demo/StudentImportModal.tsx`: green valid rows, red/amber error & duplicate rows with clear EN/Hinglish reasons, and imports ONLY valid rows.
+  - Wired into:
+    - `StudentsView.tsx` (`Import` / `Import karein` button)
+    - `SettingsView.tsx` (`Purane students import karo` card)
+    - `AppShell.tsx` (optional **Step 2: Import existing students** screen right after onboarding completes, with **Skip** button)
+    - `DemoApp.tsx` + `bulkInsertStudents` in `src/lib/db.ts`.
+  - Added `IconUpload` in `src/components/Icons.tsx`.
+- **Dependencies**: none added. Live features & EN/Hinglish intact.
+- **Files touched**: `supabase/migrations/0013_phase16_claim_strict_import.sql` (new), `src/lib/student-import.ts` (new), `src/components/demo/StudentImportPanel.tsx` (new), `src/components/demo/StudentImportModal.tsx` (new), `src/lib/types.ts`, `src/lib/payments.ts`, `src/lib/db.ts`, `src/components/Icons.tsx`, `src/app/api/portal/[token]/claim/route.ts`, `src/app/api/portal/[token]/route.ts`, `src/components/portal/StudentPortalPage.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `docs/PROGRESS.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). No deploy, push, or migration apply performed.
+- **Next**: Muse applies `supabase/migrations/0013_phase16_claim_strict_import.sql`, tests strict UTR claim / duplicate UTR / 2-rejection disable / 7-day expiry and CSV/paste bulk import (including onboarding Step 2 & demo sample), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 15 complete: WhatsApp portal link fix + streak motivation + goal tracker + UI help (agy)
 - **1. WhatsApp Message Fix (No raw `upi://pay?...` links)**:
   - Removed automatic raw `upi://pay?...` link appending from `renderWhatsAppMessage` (`src/lib/seat-utils.ts`) and added `stripRawUpiLinks` so even custom saved templates never send raw `upi://` URLs inside WhatsApp text.

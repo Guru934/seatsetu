@@ -47,7 +47,7 @@ export interface ExpenseRecord {
   createdAt?: string; // ISO timestamp
 }
 
-export type PaymentClaimStatus = "pending" | "approved" | "rejected";
+export type PaymentClaimStatus = "pending" | "approved" | "rejected" | "expired";
 
 export type Gender = "male" | "female" | "other";
 
@@ -146,6 +146,7 @@ export interface Student {
   paidTowardsDue?: number; // partial amount paid towards current cycle due
   discountAmount?: number; // discount/waiver applied to current cycle due
   discountReason?: string; // optional reason for discount/waiver
+  claimsDisabled?: boolean; // owner disabled "I have paid" claims for this student
 }
 
 export interface PaymentRecord {
@@ -231,6 +232,7 @@ export interface PaymentClaim {
   paymentId?: string;
   createdAt: string; // ISO timestamp
   decidedAt?: string;
+  expiresAt?: string; // ISO timestamp (7 days from submission)
 }
 
 export interface WaitingEntry {
@@ -305,6 +307,7 @@ export interface StudentPortalData {
     discountAmount: number;
     discountReason?: string;
     balanceDue: number;
+    claimsDisabled?: boolean;
   };
   payments: {
     id: string;
@@ -330,6 +333,7 @@ export interface StudentPortalData {
     paymentId?: string;
     createdAt: string;
     decidedAt?: string;
+    expiresAt?: string;
   }[];
   studyStats: {
     todayMinutes: number;

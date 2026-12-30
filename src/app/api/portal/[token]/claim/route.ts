@@ -1,5 +1,12 @@
 import { NextResponse } from "next/server";
 import { formatINR } from "@/lib/date";
+import {
+  CLAIM_EXPIRY_MS,
+  getClaimExpiryISO,
+  isClaimExpired,
+  isValidUtr,
+  normalizeUtr,
+} from "@/lib/payments";
 import { configureWebPush, sendPushToSubscriptions } from "@/lib/push-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -27,11 +34,20 @@ export async function POST(
   }
 
   const amount = Math.round(Number(body.amount));
-  const utrRef = (body.utrRef || "").trim().slice(0, 64) || null;
+  const rawUtr = (body.utrRef || "").trim();
+  const normalizedUtr = normalizeUtr(rawUtr);
   const note = (body.note || "").trim().slice(0, 200) || null;
 
   if (!Number.isFinite(amount) || amount <= 0) {
     return NextResponse.json({ error: "invalid_amount" }, { status: 400 });
+  }
+
+  // UTR / Reference number is mandatory
+  if (!rawUtr) {
+    return NextResponse.json({ error: "utr_required" }, { status: 400 });
+  }
+  if (!isValidUtr(rawUtr)) {
+    return NextResponse.json({ error: "invalid_utr" }, { status: 400 });
   }
 
   const admin = getSupabaseAdminClient();
@@ -43,65 +59,183 @@ export async function POST(
   }
 
   // Strictly lookup single active student by unique portal_token
-  const { data: student, error: stuErr } = await admin
+  let student: {
+    id: string;
+    library_id: string;
+    name: string;
+    monthly_fee: number;
+    status: string;
+    claims_disabled?: boolean;
+  } | null = null;
+
+  const { data: fullStudent, error: stuErr } = await admin
     .from("students")
-    .select("id, library_id, name, monthly_fee, status")
+    .select("id, library_id, name, monthly_fee, status, claims_disabled")
     .eq("portal_token", cleanToken)
     .maybeSingle();
 
-  if (stuErr || !student || student.status !== "active") {
+  if (stuErr && stuErr.message?.toLowerCase().includes("column")) {
+    // Graceful fallback if migration 0013 hasn't been applied yet
+    const { data: fallbackStudent, error: fbErr } = await admin
+      .from("students")
+      .select("id, library_id, name, monthly_fee, status")
+      .eq("portal_token", cleanToken)
+      .maybeSingle();
+    if (fbErr || !fallbackStudent) {
+      return NextResponse.json({ error: "not_found" }, { status: 404 });
+    }
+    student = { ...fallbackStudent, claims_disabled: false };
+  } else if (stuErr || !fullStudent) {
+    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  } else {
+    student = fullStudent;
+  }
+
+  if (!student || student.status !== "active") {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const maxReasonableAmount = Math.max(50000, (Number(student.monthly_fee) || 0) * 12);
+  if (student.claims_disabled) {
+    return NextResponse.json({ error: "claims_disabled" }, { status: 403 });
+  }
+
+  const maxReasonableAmount = Math.max(
+    50000,
+    (Number(student.monthly_fee) || 0) * 12
+  );
   if (amount > maxReasonableAmount) {
     return NextResponse.json({ error: "invalid_amount" }, { status: 400 });
   }
 
-  // Prevent duplicate pending claim for this student
-  const { data: existingPending } = await admin
-    .from("payment_claims")
-    .select("id, amount, utr_ref, note, status, created_at")
-    .eq("library_id", student.library_id)
-    .eq("student_id", student.id)
-    .eq("status", "pending")
-    .maybeSingle();
+  // Check duplicate UTR across pending/approved claims and recorded payments in this library
+  const [existingClaimsRes, existingPayRes] = await Promise.all([
+    admin
+      .from("payment_claims")
+      .select("id, student_id, amount, utr_ref, note, status, created_at, expires_at")
+      .eq("library_id", student.library_id)
+      .in("status", ["pending", "approved"]),
+    admin
+      .from("payments")
+      .select("id, utr_ref")
+      .eq("library_id", student.library_id)
+      .not("utr_ref", "is", null),
+  ]);
 
-  if (existingPending) {
+  const activeClaims = (existingClaimsRes.data ?? []).filter((c) => {
+    const expired = isClaimExpired({
+      status: c.status === "approved" ? "approved" : "pending",
+      createdAt: c.created_at,
+      expiresAt: (c as { expires_at?: string | null }).expires_at ?? undefined,
+    });
+    return !expired;
+  });
+
+  // Check if this student already has a non-expired pending claim
+  const myPending = activeClaims.find(
+    (c) => c.student_id === student!.id && c.status === "pending"
+  );
+  if (myPending) {
     return NextResponse.json(
       {
         error: "duplicate_pending",
         claim: {
-          id: existingPending.id,
-          amount: Number(existingPending.amount) || 0,
-          utrRef: existingPending.utr_ref ?? undefined,
-          note: existingPending.note ?? undefined,
-          status: existingPending.status,
-          createdAt: existingPending.created_at,
+          id: myPending.id,
+          amount: Number(myPending.amount) || 0,
+          utrRef: myPending.utr_ref ?? undefined,
+          note: myPending.note ?? undefined,
+          status: myPending.status,
+          createdAt: myPending.created_at,
+          expiresAt: getClaimExpiryISO({
+            createdAt: myPending.created_at,
+            expiresAt:
+              (myPending as { expires_at?: string | null }).expires_at ??
+              undefined,
+          }),
         },
       },
       { status: 409 }
     );
   }
 
-  const { data: inserted, error: insertErr } = await admin
+  // Check duplicate UTR across active/approved claims
+  const dupClaim = activeClaims.find(
+    (c) => normalizeUtr(c.utr_ref) === normalizedUtr
+  );
+  if (dupClaim) {
+    return NextResponse.json({ error: "duplicate_utr" }, { status: 409 });
+  }
+
+  // Check duplicate UTR across recorded payments
+  const dupPayment = (existingPayRes.data ?? []).find(
+    (p) => normalizeUtr(p.utr_ref) === normalizedUtr
+  );
+  if (dupPayment) {
+    return NextResponse.json({ error: "duplicate_utr" }, { status: 409 });
+  }
+
+  const expiresAt = new Date(Date.now() + CLAIM_EXPIRY_MS).toISOString();
+  let inserted: {
+    id: string;
+    amount: number;
+    utr_ref: string | null;
+    note: string | null;
+    status: string;
+    created_at: string;
+    expires_at?: string | null;
+  } | null = null;
+
+  const { data: insFull, error: insertErr } = await admin
     .from("payment_claims")
     .insert({
       library_id: student.library_id,
       student_id: student.id,
       amount,
-      utr_ref: utrRef,
+      utr_ref: normalizedUtr,
       note,
       status: "pending",
+      expires_at: expiresAt,
     })
-    .select("id, amount, utr_ref, note, status, created_at")
+    .select("id, amount, utr_ref, note, status, created_at, expires_at")
     .single();
 
-  if (insertErr) {
-    // Handle race condition hitting partial unique index
-    if (insertErr.code === "23505") {
-      return NextResponse.json({ error: "duplicate_pending" }, { status: 409 });
+  if (insertErr && insertErr.message?.toLowerCase().includes("column")) {
+    // Graceful fallback if migration 0013 hasn't been applied yet
+    const { data: insFallback, error: fbInsertErr } = await admin
+      .from("payment_claims")
+      .insert({
+        library_id: student.library_id,
+        student_id: student.id,
+        amount,
+        utr_ref: normalizedUtr,
+        note,
+        status: "pending",
+      })
+      .select("id, amount, utr_ref, note, status, created_at")
+      .single();
+    if (fbInsertErr) {
+      if (fbInsertErr.code === "23505") {
+        return NextResponse.json(
+          { error: "duplicate_pending" },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json({ error: "insert_failed" }, { status: 500 });
     }
+    inserted = insFallback;
+  } else if (insertErr) {
+    if (insertErr.code === "23505") {
+      const msg = insertErr.message?.toLowerCase() ?? "";
+      return NextResponse.json(
+        { error: msg.includes("utr") ? "duplicate_utr" : "duplicate_pending" },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ error: "insert_failed" }, { status: 500 });
+  } else {
+    inserted = insFull;
+  }
+
+  if (!inserted) {
     return NextResponse.json({ error: "insert_failed" }, { status: 500 });
   }
 
@@ -113,10 +247,9 @@ export async function POST(
       .eq("library_id", student.library_id);
 
     if (subs && subs.length > 0) {
-      const utrPart = utrRef ? ` · UTR ${utrRef}` : "";
       await sendPushToSubscriptions(admin, subs, {
         title: "Payment Claim to Verify",
-        body: `${student.name} claimed ${formatINR(amount)}${utrPart}. Tap to verify & approve.`,
+        body: `${student.name} claimed ${formatINR(amount)} · UTR ${normalizedUtr}. Match in UPI app before approving.`,
         url: "/app?tab=fees",
         tag: `seatsetu-claim-${student.library_id}`,
       });
@@ -133,6 +266,10 @@ export async function POST(
         note: inserted.note ?? undefined,
         status: inserted.status,
         createdAt: inserted.created_at,
+        expiresAt: getClaimExpiryISO({
+          createdAt: inserted.created_at,
+          expiresAt: inserted.expires_at ?? expiresAt,
+        }),
       },
     },
     { status: 201 }

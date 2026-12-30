@@ -37,6 +37,7 @@ import { addMonths, formatMonthLabel, todayISO } from "@/lib/date";
 import {
   computePaymentCycleUpdate,
   generateNextReceiptNo,
+  getEffectiveClaimStatus,
   getStudentBalanceSummary,
 } from "@/lib/payments";
 import {
@@ -75,6 +76,7 @@ import { ReportsView } from "./ReportsView";
 import { SeatMapView } from "./SeatMapView";
 import { SettingsView } from "./SettingsView";
 import { StudentFormModal } from "./StudentFormModal";
+import { StudentImportModal } from "./StudentImportModal";
 import { StudentsView } from "./StudentsView";
 import { WaitingListView } from "./WaitingListView";
 
@@ -123,6 +125,11 @@ export interface DemoAppSupabaseHandlers {
     status: "approved" | "rejected",
     opts?: { paymentId?: string; rejectReason?: string }
   ) => Promise<void>;
+  onToggleClaimsDisabled?: (
+    studentId: string,
+    disabled: boolean
+  ) => Promise<void>;
+  onBulkImportStudents?: (students: Student[]) => Promise<Student[]>;
   onAddWaiting: (entry: WaitingEntry) => Promise<WaitingEntry>;
   onRemoveWaiting: (id: string) => Promise<void>;
   onUpdateJoinRequestStatus?: (
@@ -228,6 +235,7 @@ export function DemoApp({
   const [demoViewAs, setDemoViewAs] = useState<string>("owner");
 
   const [studentModalOpen, setStudentModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [prefillStudent, setPrefillStudent] = useState<{
     name?: string;
@@ -792,6 +800,69 @@ export function DemoApp({
     showToast(t.fees.claimRejectedToast(claim.studentName));
   }
 
+  function handleToggleClaimsDisabled(student: Student, disabled: boolean) {
+    const toastMsg = disabled
+      ? lang === "hinglish"
+        ? `${student.name} ke liye online claim band kar diye gaye.`
+        : `Payment claims disabled for ${student.name}.`
+      : lang === "hinglish"
+      ? `${student.name} ke liye online claim dobara chalu ho gaye.`
+      : `Payment claims re-enabled for ${student.name}.`;
+
+    if (isLive && supabaseHandlers?.onToggleClaimsDisabled) {
+      supabaseHandlers
+        .onToggleClaimsDisabled(student.id, disabled)
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === student.id ? { ...s, claimsDisabled: disabled } : s
+                  ),
+                }
+              : prev
+          );
+          showToast(toastMsg);
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === student.id ? { ...s, claimsDisabled: disabled } : s
+      ),
+    }));
+    showToast(toastMsg);
+  }
+
+  async function handleBulkImportStudents(imported: Student[]) {
+    if (imported.length === 0) return;
+    const toastMsg =
+      lang === "hinglish"
+        ? `${imported.length} students import ho gaye.`
+        : `Imported ${imported.length} students.`;
+
+    if (isLive && supabaseHandlers?.onBulkImportStudents) {
+      const saved = await supabaseHandlers.onBulkImportStudents(imported);
+      setState((prev) =>
+        prev ? { ...prev, students: [...saved, ...prev.students] } : prev
+      );
+      showToast(toastMsg);
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      students: [...imported, ...prev.students],
+    }));
+    showToast(toastMsg);
+  }
+
   function handleAddWaiting(entry: Omit<WaitingEntry, "id">) {
     const payload: WaitingEntry = { ...entry, id: generateId("wl") };
 
@@ -1325,7 +1396,9 @@ export function DemoApp({
     ? (state.joinRequests ?? []).filter((r) => r.status === "pending").length
     : 0;
   const pendingClaimsCount = canFees
-    ? (state.paymentClaims ?? []).filter((c) => c.status === "pending").length
+    ? (state.paymentClaims ?? []).filter(
+        (c) => getEffectiveClaimStatus(c) === "pending"
+      ).length
     : 0;
   const primaryMobileItems = visibleNavItems.filter((item) =>
     PRIMARY_MOBILE_TABS.includes(item.id)
@@ -1712,6 +1785,8 @@ export function DemoApp({
               }}
               onResetPortalToken={isOwner ? handleResetPortalToken : undefined}
               onCopyToast={showToast}
+              onOpenImport={canAdmission ? () => setImportModalOpen(true) : undefined}
+              onToggleClaimsDisabled={canFees ? handleToggleClaimsDisabled : undefined}
             />
           )}
 
@@ -1733,6 +1808,7 @@ export function DemoApp({
               onApplyDiscount={handleApplyDiscount}
               onApproveClaim={handleApproveClaim}
               onRejectClaim={handleRejectClaim}
+              onToggleClaimsDisabled={handleToggleClaimsDisabled}
             />
           )}
 
@@ -1873,6 +1949,7 @@ export function DemoApp({
               isDemo={!isLive}
               libraryId={libraryId}
               onUpdateSettings={handleUpdateSettings}
+              onOpenImport={isOwner ? () => setImportModalOpen(true) : undefined}
               onAddStaff={handleAddStaff}
               onUpdateStaff={handleUpdateStaff}
               onRemoveStaff={handleRemoveStaff}
@@ -2160,6 +2237,16 @@ export function DemoApp({
           </div>
         )}
       </Modal>
+
+      {/* Bulk Import Modal */}
+      <StudentImportModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        settings={state.settings}
+        existingStudents={state.students}
+        isDemo={!isLive}
+        onImport={handleBulkImportStudents}
+      />
 
       {/* Toast Notification */}
       {toast && (

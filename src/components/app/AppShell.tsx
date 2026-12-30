@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DemoApp, DemoAppSupabaseHandlers } from "@/components/demo/DemoApp";
+import { StudentImportPanel } from "@/components/demo/StudentImportPanel";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -11,6 +12,7 @@ import { IconAlert, IconArrowRight } from "@/components/Icons";
 import {
   addExpense,
   addWaitingEntry,
+  bulkInsertStudents,
   createLibraryFromOnboarding,
   deleteExpense,
   deleteJoinRequest,
@@ -30,6 +32,7 @@ import {
   updateJoinRequestStatus,
   updatePaymentClaimStatus,
   updateStaffMember,
+  updateStudentClaimsDisabled,
   updateStudentDiscount,
   upsertStudent,
 } from "@/lib/db";
@@ -51,7 +54,7 @@ import { TrialBanner } from "./TrialBanner";
 
 export function AppShell() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const configured = isSupabaseConfigured();
 
   const [loading, setLoading] = useState(configured);
@@ -71,6 +74,7 @@ export function AppShell() {
     null
   );
   const [planModalOpen, setPlanModalOpen] = useState(false);
+  const [showOnboardingImport, setShowOnboardingImport] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const subscriptionSummary = useMemo(
@@ -257,6 +261,7 @@ export function AppShell() {
       ]);
       setState(created.state);
       setSubscription(created.subscription);
+      setShowOnboardingImport(true);
     },
     [userId, t.appShell.sessionExpired]
   );
@@ -284,6 +289,10 @@ export function AppShell() {
         updateStudentDiscount(supabase, libraryId, studentId, update),
       onUpdateClaimStatus: (claimId, status, opts) =>
         updatePaymentClaimStatus(supabase, libraryId, claimId, status, opts),
+      onToggleClaimsDisabled: (studentId, disabled) =>
+        updateStudentClaimsDisabled(supabase, libraryId, studentId, disabled),
+      onBulkImportStudents: (students) =>
+        bulkInsertStudents(supabase, libraryId, students),
       onAddWaiting: (entry) => addWaitingEntry(supabase, libraryId, entry),
       onRemoveWaiting: (id) => removeWaitingEntry(supabase, libraryId, id),
       onUpdateJoinRequestStatus: (requestId, status, decidedStudentId) =>
@@ -428,6 +437,69 @@ export function AppShell() {
         onLogout={handleLogout}
         onComplete={handleOnboardingComplete}
       />
+    );
+  }
+
+  if (showOnboardingImport && libraryId && state) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] px-4 py-8 text-[#1C1917]">
+        <div className="mx-auto max-w-2xl space-y-5">
+          <div className="flex items-center justify-between">
+            <Logo compact />
+            <LanguageToggle compact />
+          </div>
+          <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5 shadow-xs sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-800">
+                  {lang === "hinglish"
+                    ? "Step 2 / 2 (Optional)"
+                    : "Step 2 of 2 (Optional)"}
+                </p>
+                <h1 className="font-display mt-1 text-xl font-semibold text-[#1C1917] sm:text-2xl">
+                  {lang === "hinglish"
+                    ? "Purane students import karein?"
+                    : "Import existing students?"}
+                </h1>
+                <p className="mt-1 text-xs text-[#57534E]">
+                  {lang === "hinglish"
+                    ? "Agar aapke paas pehle se 50–100 students ka data hai toh ek saath import karein — ya abhi skip karke baad me karein."
+                    : "Already have 50–100 students? Import them in one shot now, or skip and do it later from Students/Settings."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowOnboardingImport(false)}
+                className="min-h-[36px] rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
+              >
+                {lang === "hinglish" ? "Skip karein" : "Skip for now"}
+              </button>
+            </div>
+            <StudentImportPanel
+              settings={state.settings}
+              existingStudents={state.students}
+              isDemo={false}
+              cancelLabel={
+                lang === "hinglish" ? "Skip karein" : "Skip for now"
+              }
+              onCancel={() => setShowOnboardingImport(false)}
+              onImport={async (students) => {
+                const supabase = getSupabaseClient();
+                if (!supabase) return;
+                const saved = await bulkInsertStudents(
+                  supabase,
+                  libraryId,
+                  students
+                );
+                setState((prev) =>
+                  prev ? { ...prev, students: [...saved, ...prev.students] } : prev
+                );
+                setShowOnboardingImport(false);
+              }}
+            />
+          </div>
+        </div>
+      </div>
     );
   }
 

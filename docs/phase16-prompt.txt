@@ -1,0 +1,21 @@
+SeatSetu Phase 16 implement karo: payment claim sakht + purane students ka bulk import. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. Live features intact, EN/Hinglish dono.
+
+GURU KA DOUBT: "I have paid" par bacha bina pay kiye jhootha claim na bhej de. Do bache ek saath 1000-1000 pay karein toh owner ko kaise pata chalega kisne kiya, jhootha claim kaise rukega?
+GURU KA POINT 2: Library pehli baar aayegi toh uske paas pehle se 50-100 students ka data hoga, naye monthly 4-5 hi aate hain. Purana data daalne ka automation chahiye, ek-ek karke nahi.
+
+A. CLAIM SAKHT KARO:
+- UTR/reference number claim me ZARURI karo (bina UTR claim nahi). Amount aur time auto record.
+- Owner approve screen par saaf checklist dikhao: student naam, seat, amount, UTR, claim time — aur note "Apne UPI/bank app me ye UTR aur amount match karke hi approve karein". Portal UPI pay button ke note me student naam + seat pehle se jata hai, ye bhi checklist me batao taaki bank history me pehchan sake.
+- Ek hi UTR se dusra claim block karo (duplicate UTR check).
+- Reject par reason; ek student ke 2 claim reject ho jayein toh owner ko option dikhe "Is student ke claim band karo" (portal par I have paid band, owner dobara chalu kar sake).
+- Claim 7 din me expire, student ko portal par status dikhe.
+
+B. BULK IMPORT PURANE STUDENTS:
+- Settings/Students me "Purane students import karo": CSV/Excel file upload + copy-paste table dono. Template download (Naam, Mobile, Shift, Seat number, Fee, Due date, Exam). Preview table: sahi rows green, galti wali rows laal wajah ke saath (mobile galat, seat bhari hui, shift nahi mila), sirf sahi rows import hon.
+- Seat auto-assign option: seat number na diya ho toh smart assign se khaali seat mile. Duplicate mobile par warning, dobara import na ho.
+- Onboarding wizard me import ka step jodo (skip kar sakta hai).
+- Demo me sample import try karne ka data/button.
+- Migration zarurat ho toh 0013.
+
+Rules: nayi dependency nahi (CSV parse khud likho, xlsx ke liye sirf CSV support kaafi hai template CSV me do); secrets nahi; types types.ts; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push/migration mat karo, Muse karega.

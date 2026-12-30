@@ -29,7 +29,17 @@ import {
 } from "@/lib/date";
 import { GoalTrackerCard } from "@/components/portal/GoalTrackerCard";
 import { getStreakMotivation } from "@/lib/goals";
-import { formatClaimTimeIST, getStudentBalanceSummary } from "@/lib/payments";
+import {
+  CLAIM_EXPIRY_DAYS,
+  CLAIM_EXPIRY_MS,
+  formatClaimTimeIST,
+  getClaimExpiryISO,
+  getEffectiveClaimStatus,
+  getStudentBalanceSummary,
+  isDuplicateUtr,
+  isValidUtr,
+  normalizeUtr,
+} from "@/lib/payments";
 import {
   formatStudentSeatLabel,
   getShiftLabel,
@@ -130,6 +140,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             discountAmount: bal.discountAmount,
             discountReason: bal.discountReason,
             balanceDue: bal.balanceDue,
+            claimsDisabled: Boolean(student.claimsDisabled),
           },
           payments: myPayments.map((p) => ({
             id: p.id,
@@ -144,17 +155,21 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             isPartial: p.isPartial,
             utrRef: p.utrRef,
           })),
-          claims: myClaims.map((c) => ({
-            id: c.id,
-            amount: c.amount,
-            utrRef: c.utrRef,
-            note: c.note,
-            status: c.status,
-            rejectReason: c.rejectReason,
-            paymentId: c.paymentId,
-            createdAt: c.createdAt,
-            decidedAt: c.decidedAt,
-          })),
+          claims: myClaims.map((c) => {
+            const expiresAt = getClaimExpiryISO(c);
+            return {
+              id: c.id,
+              amount: c.amount,
+              utrRef: c.utrRef,
+              note: c.note,
+              status: getEffectiveClaimStatus({ ...c, expiresAt }),
+              rejectReason: c.rejectReason,
+              paymentId: c.paymentId,
+              createdAt: c.createdAt,
+              decidedAt: c.decidedAt,
+              expiresAt,
+            };
+          }),
           studyStats: {
             todayMinutes: stats.todayMinutes,
             weekMinutes: stats.weekMinutes,
@@ -218,6 +233,15 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
     e.preventDefault();
     if (!data) return;
 
+    if (data.student.claimsDisabled) {
+      setClaimError(
+        lang === "hinglish"
+          ? "Owner ne aapke liye online payment claim band kar diye hain. Kripya seedha owner se milein."
+          : "Online payment claims are currently disabled for your account. Please contact your library owner."
+      );
+      return;
+    }
+
     const amount = Math.round(Number(claimAmount));
     if (!Number.isFinite(amount) || amount <= 0) {
       setClaimError(
@@ -228,7 +252,27 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
       return;
     }
 
-    const existingPending = data.claims.find((c) => c.status === "pending");
+    const normalizedUtr = normalizeUtr(claimUtr);
+    if (!normalizedUtr) {
+      setClaimError(
+        lang === "hinglish"
+          ? "UTR / Reference number zaruri hai. UPI app ke payment details se copy karke daalein."
+          : "UTR / Reference number is required. Copy it from your UPI app payment details."
+      );
+      return;
+    }
+    if (!isValidUtr(normalizedUtr)) {
+      setClaimError(
+        lang === "hinglish"
+          ? "Sahi UTR / Reference number daalein (kam se kam 6 characters)."
+          : "Please enter a valid UTR / Reference number (at least 6 characters)."
+      );
+      return;
+    }
+
+    const existingPending = data.claims.find(
+      (c) => getEffectiveClaimStatus(c) === "pending"
+    );
     if (existingPending) {
       setClaimError(
         lang === "hinglish"
@@ -249,6 +293,17 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         setClaimError("Student not found.");
         return;
       }
+      if (isDuplicateUtr(normalizedUtr, state.paymentClaims, state.payments)) {
+        setClaimSubmitting(false);
+        setClaimError(
+          lang === "hinglish"
+            ? "Ye UTR number pehle se istemaal ho chuka hai. Sahi UTR daalein."
+            : "This UTR number has already been used for another claim or payment."
+        );
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + CLAIM_EXPIRY_MS).toISOString();
       const newClaim = {
         id: generateId("claim"),
         studentId: student.id,
@@ -256,10 +311,11 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         seatLabel: data.student.seatLabel,
         shift: student.shift,
         amount,
-        utrRef: claimUtr.trim() || undefined,
+        utrRef: normalizedUtr,
         note: claimNote.trim() || undefined,
         status: "pending" as const,
-        createdAt: new Date().toISOString(),
+        createdAt: nowIso,
+        expiresAt,
       };
       saveState({
         ...state,
@@ -281,7 +337,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             amount,
-            utrRef: claimUtr.trim() || undefined,
+            utrRef: normalizedUtr,
             note: claimNote.trim() || undefined,
           }),
         }
@@ -291,6 +347,35 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         error?: string;
         claim?: StudentPortalData["claims"][number];
       };
+      if (res.status === 409 && json.error === "duplicate_utr") {
+        setClaimError(
+          lang === "hinglish"
+            ? "Ye UTR number pehle se istemaal ho chuka hai. Apna naya UTR daalein."
+            : "This UTR number has already been used for another claim or payment."
+        );
+        return;
+      }
+      if (res.status === 403 && json.error === "claims_disabled") {
+        setClaimError(
+          lang === "hinglish"
+            ? "Owner ne aapke liye online payment claim band kar diye hain. Kripya seedha owner se milein."
+            : "Online payment claims are disabled for your account. Please contact your library owner."
+        );
+        setData((prev) =>
+          prev
+            ? { ...prev, student: { ...prev.student, claimsDisabled: true } }
+            : prev
+        );
+        return;
+      }
+      if (res.status === 400 && (json.error === "utr_required" || json.error === "invalid_utr")) {
+        setClaimError(
+          lang === "hinglish"
+            ? "Sahi UTR / Reference number daalna zaruri hai (6–64 characters)."
+            : "A valid UTR / Reference number is required (6–64 characters)."
+        );
+        return;
+      }
       if (res.status === 409 && json.claim) {
         setData((prev) =>
           prev
@@ -380,14 +465,20 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         pn: data.libraryName,
         am: String(payableAmount),
         cu: "INR",
-        tn: `Library Fee - ${data.student.name}`.slice(0, 60),
+        tn: `Fee - ${data.student.name} - Seat ${data.student.seatLabel}`.slice(0, 60),
       }).toString()}`
     : null;
 
-  const pendingClaim = data.claims.find((c) => c.status === "pending");
+  const pendingClaim = data.claims.find(
+    (c) => getEffectiveClaimStatus(c) === "pending"
+  );
   const latestRejectedClaim = !pendingClaim
-    ? data.claims.find((c) => c.status === "rejected")
+    ? data.claims.find((c) => getEffectiveClaimStatus(c) === "rejected")
     : undefined;
+  const latestExpiredClaim =
+    !pendingClaim && !latestRejectedClaim
+      ? data.claims.find((c) => getEffectiveClaimStatus(c) === "expired")
+      : undefined;
 
   const receiptViewData: ReceiptViewData | null = selectedReceipt
     ? {
@@ -582,7 +673,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             )}
           </div>
 
-          {/* Pending Claim Status OR "I have paid" button */}
+          {/* Pending Claim Status OR Claims Disabled OR "I have paid" button */}
           <div className="mt-3">
             {pendingClaim ? (
               <div className="rounded-xl border border-[#F3DFB6] bg-white p-3.5 text-xs">
@@ -598,14 +689,36 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
                 </div>
                 <p className="mt-1 text-[#57534E]">
                   {lang === "hinglish"
-                    ? "Owner apne UPI/bank app me check karke approve karenge. Tab receipt yahan dikhegi."
-                    : "Your owner will verify this in their UPI/bank app and approve it. Your receipt will appear here once approved."}
+                    ? "Owner apne UPI/bank app me UTR aur amount match karke approve karenge. Tab receipt yahan dikhegi."
+                    : "Your owner will match this UTR & amount in their UPI/bank app and approve it. Your receipt will appear here once approved."}
                 </p>
                 <p className="mt-1 text-[11px] text-[#78716C]">
                   {pendingClaim.utrRef
                     ? `UTR: ${pendingClaim.utrRef} · `
                     : ""}
                   {formatClaimTimeIST(pendingClaim.createdAt)}
+                </p>
+                <p className="mt-1 text-[10px] font-medium text-[#92400E]">
+                  {lang === "hinglish"
+                    ? `Ye claim ${CLAIM_EXPIRY_DAYS} din me expire ho jayega (${formatClaimTimeIST(
+                        getClaimExpiryISO(pendingClaim)
+                      )}).`
+                    : `Expires in ${CLAIM_EXPIRY_DAYS} days (${formatClaimTimeIST(
+                        getClaimExpiryISO(pendingClaim)
+                      )}).`}
+                </p>
+              </div>
+            ) : data.student.claimsDisabled ? (
+              <div className="rounded-xl border border-rose-200 bg-white px-3.5 py-3 text-xs text-[#881337]">
+                <p className="font-semibold">
+                  {lang === "hinglish"
+                    ? "Online claim abhi band hai"
+                    : "Online payment claims disabled"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#57534E]">
+                  {lang === "hinglish"
+                    ? "Payment ke baad seedha library owner ko dikhayein ya call karein. Owner isse dobara chalu kar sakte hain."
+                    : "Please show your payment directly to the library owner or call them. The owner can re-enable claims anytime."}
                 </p>
               </div>
             ) : (
@@ -634,9 +747,25 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
                 </p>
                 {latestRejectedClaim.rejectReason && (
                   <p className="mt-0.5 text-[11px]">
+                    {lang === "hinglish" ? "Wajah: " : "Reason: "}
                     {latestRejectedClaim.rejectReason}
                   </p>
                 )}
+              </div>
+            )}
+
+            {latestExpiredClaim && (
+              <div className="mt-2 rounded-xl border border-[#E7E2D9] bg-white px-3.5 py-2.5 text-xs text-[#57534E]">
+                <p className="font-semibold text-[#1C1917]">
+                  {lang === "hinglish"
+                    ? `Pichhla claim (${formatINR(latestExpiredClaim.amount)}) ${CLAIM_EXPIRY_DAYS} din baad expire ho gaya`
+                    : `Previous claim (${formatINR(latestExpiredClaim.amount)}) expired after ${CLAIM_EXPIRY_DAYS} days`}
+                </p>
+                <p className="mt-0.5 text-[11px]">
+                  {lang === "hinglish"
+                    ? "Agar aapne pay kiya hai to sahi UTR ke saath naya claim bhej sakte hain."
+                    : "If you have paid, you can submit a new claim with the correct UTR."}
+                </p>
               </div>
             )}
           </div>
@@ -896,21 +1025,28 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {lang === "hinglish"
-                ? "UTR / Reference number (optional par helpful)"
-                : "UTR / Reference number (optional, recommended)"}
+                ? "UTR / Reference number *"
+                : "UTR / Reference number *"}
             </label>
             <input
               type="text"
+              required
+              minLength={6}
               value={claimUtr}
               onChange={(e) => setClaimUtr(e.target.value)}
               placeholder={
                 lang === "hinglish"
-                  ? "e.g. 436512349876"
-                  : "e.g. 12-digit UPI UTR"
+                  ? "12-digit UPI UTR daalna zaruri hai"
+                  : "Required — e.g. 12-digit UPI UTR"
               }
               maxLength={64}
-              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 font-mono text-xs outline-none focus:border-teal-700"
+              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 font-mono text-xs uppercase outline-none focus:border-teal-700"
             />
+            <p className="mt-1 text-[10px] text-[#78716C]">
+              {lang === "hinglish"
+                ? "PhonePe / GPay / Paytm ke payment receipt se UTR copy karein. Amount aur time auto record hoga."
+                : "Copy UTR from PhonePe / GPay / Paytm payment details. Amount & time are recorded automatically."}
+            </p>
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">

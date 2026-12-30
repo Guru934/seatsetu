@@ -10,6 +10,7 @@ import {
   IconRefresh,
   IconSearch,
   IconTrash,
+  IconUpload,
   IconWhatsApp,
 } from "@/components/Icons";
 import {
@@ -40,6 +41,8 @@ interface StudentsViewProps {
   onMarkPaid: (student: Student) => void;
   onResetPortalToken?: (student: Student) => void;
   onCopyToast?: (msg: string) => void;
+  onOpenImport?: () => void;
+  onToggleClaimsDisabled?: (student: Student, disabled: boolean) => void;
 }
 
 export function StudentsView({
@@ -52,6 +55,8 @@ export function StudentsView({
   onMarkPaid,
   onResetPortalToken,
   onCopyToast,
+  onOpenImport,
+  onToggleClaimsDisabled,
 }: StudentsViewProps) {
   const { t, lang } = useLanguage();
   const { settings, students } = state;
@@ -133,14 +138,26 @@ export function StudentsView({
           </p>
         </div>
         {canAdmission && (
-          <button
-            type="button"
-            onClick={onAddStudent}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-          >
-            <IconPlus className="h-4 w-4" />
-            {t.students.addStudent}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-teal-700 bg-[#EEF6F4] px-3.5 text-xs font-semibold text-[#115E59] transition hover:bg-[#DCECE9] sm:text-sm"
+              >
+                <IconUpload className="h-4 w-4" />
+                {lang === "hinglish" ? "Import karein" : "Import"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAddStudent}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+            >
+              <IconPlus className="h-4 w-4" />
+              {t.students.addStudent}
+            </button>
+          </div>
         )}
       </div>
 

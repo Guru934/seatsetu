@@ -1,4 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
+import { generatePortalToken } from "./attendance";
 import { resolveMonthlyDueDate, todayISO } from "./date";
 import { normalizePermissions } from "./permissions";
 import { makeSeatId } from "./seat-utils";
@@ -116,6 +117,7 @@ interface StudentRow {
   paid_towards_due?: number | null;
   discount_amount?: number | null;
   discount_reason?: string | null;
+  claims_disabled?: boolean | null;
 }
 
 interface AttendanceDbRow {
@@ -176,6 +178,7 @@ interface PaymentClaimRow {
   payment_id: string | null;
   created_at: string;
   decided_at: string | null;
+  expires_at?: string | null;
 }
 
 interface WaitingRow {
@@ -286,6 +289,7 @@ function mapStudent(row: StudentRow): Student {
     discountAmount:
       typeof row.discount_amount === "number" ? row.discount_amount : 0,
     discountReason: row.discount_reason ?? undefined,
+    claimsDisabled: Boolean(row.claims_disabled),
   };
 }
 
@@ -449,7 +453,9 @@ function mapPaymentClaim(
 ): PaymentClaim {
   const st = studentMap.get(row.student_id);
   const status: PaymentClaimStatus =
-    row.status === "approved" || row.status === "rejected"
+    row.status === "approved" ||
+    row.status === "rejected" ||
+    row.status === "expired"
       ? row.status
       : "pending";
   return {
@@ -465,6 +471,7 @@ function mapPaymentClaim(
     paymentId: row.payment_id ?? undefined,
     createdAt: row.created_at,
     decidedAt: row.decided_at ?? undefined,
+    expiresAt: row.expires_at ?? undefined,
   };
 }
 
@@ -1215,6 +1222,62 @@ export async function updatePaymentClaimStatus(
     .eq("id", claimId);
 
   if (error) throw error;
+}
+
+/**
+ * Enables or disables online payment claims ("I have paid") for a specific student.
+ */
+export async function updateStudentClaimsDisabled(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string,
+  disabled: boolean
+): Promise<void> {
+  const { error } = await supabase
+    .from("students")
+    .update({ claims_disabled: disabled })
+    .eq("library_id", libraryId)
+    .eq("id", studentId);
+
+  if (error) throw error;
+}
+
+/**
+ * Bulk inserts multiple students into a library (used by CSV/table bulk import).
+ */
+export async function bulkInsertStudents(
+  supabase: SupabaseClient,
+  libraryId: string,
+  students: Student[]
+): Promise<Student[]> {
+  if (students.length === 0) return [];
+  const rows = students.map((s) => ({
+    id: isUuid(s.id) ? s.id : makeUuid(),
+    library_id: libraryId,
+    block_id: s.blockId,
+    seat_number: s.seatNumber,
+    shift_id: s.shift,
+    name: s.name.trim(),
+    phone: s.phone.trim(),
+    monthly_fee: Math.max(0, Math.round(s.monthlyFee)),
+    join_date: s.joinDate,
+    due_date: s.feeDueDate,
+    exam_target: s.examTarget || "Other",
+    exam_name: s.examName?.trim() || null,
+    exam_date: s.examDate?.trim() || null,
+    gender: s.gender ?? null,
+    notes: s.notes?.trim() || null,
+    portal_token: s.portalToken || generatePortalToken(),
+    status: "active",
+  }));
+
+  const { data, error } = await supabase
+    .from("students")
+    .insert(rows)
+    .select("*");
+
+  if (error) throw error;
+  return ((data ?? []) as StudentRow[]).map(mapStudent);
 }
 
 /**

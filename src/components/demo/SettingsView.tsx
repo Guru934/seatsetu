@@ -8,6 +8,7 @@ import {
   IconPlus,
   IconSparkle,
   IconTrash,
+  IconUpload,
 } from "@/components/Icons";
 import { WEEKDAY_NAMES } from "@/lib/attendance";
 import { SubscriptionSummary } from "@/lib/subscription";
@@ -57,6 +58,7 @@ interface SettingsViewProps {
   subscriptionPlan?: SubscriptionPlan;
   subscriptionSummary?: SubscriptionSummary | null;
   onOpenPlanPicker?: () => void;
+  onOpenImport?: () => void;
 }
 
 const DEFAULT_SHIFT_PRESETS: Record<Shift, ShiftConfig> = {
@@ -94,6 +96,7 @@ export function SettingsView({
   subscriptionPlan,
   subscriptionSummary,
   onOpenPlanPicker,
+  onOpenImport,
 }: SettingsViewProps) {
   const { t, lang } = useLanguage();
   const { settings, students } = state;
@@ -874,6 +877,36 @@ export function SettingsView({
           </div>
         </form>
       </section>
+
+      {/* Bulk Import Existing Students Card */}
+      {onOpenImport && (
+        <section className="rounded-2xl border border-[#E7E2D9] bg-white p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[#1C1917]">
+                {lang === "hinglish"
+                  ? "Purane students import karein"
+                  : "Import Existing Students"}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#57534E]">
+                {lang === "hinglish"
+                  ? "CSV file upload karein ya Excel se copy-paste karke 50–100 purane students ek saath daalein."
+                  : "Upload a CSV or paste from Excel to add 50–100 existing students at once."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              <IconUpload className="h-4 w-4" />
+              {lang === "hinglish"
+                ? "Purane students import karo"
+                : "Bulk Import Students"}
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

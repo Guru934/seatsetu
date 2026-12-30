@@ -4,7 +4,109 @@ import {
   formatStudentSeatLabel,
   getShiftLabel,
 } from "./seat-utils";
-import { Language, LibrarySettings, PaymentRecord, Student } from "./types";
+import {
+  Language,
+  LibrarySettings,
+  PaymentClaim,
+  PaymentClaimStatus,
+  PaymentRecord,
+  Student,
+} from "./types";
+
+export const CLAIM_EXPIRY_DAYS = 7;
+export const CLAIM_EXPIRY_MS = CLAIM_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+export const CLAIM_DISABLE_REJECT_THRESHOLD = 2;
+
+/**
+ * Normalizes a UTR / transaction reference for duplicate checks.
+ */
+export function normalizeUtr(utr?: string | null): string {
+  return (utr ?? "").trim().replace(/\s+/g, "").toUpperCase();
+}
+
+/**
+ * Validates that a UTR / reference number is non-empty and reasonable length (6-64 chars).
+ */
+export function isValidUtr(utr?: string | null): boolean {
+  const clean = normalizeUtr(utr);
+  if (clean.length < 6 || clean.length > 64) return false;
+  return /^[A-Z0-9._\-/]+$/.test(clean);
+}
+
+/**
+ * Returns the ISO expiry timestamp for a payment claim (explicit expiresAt or createdAt + 7 days).
+ */
+export function getClaimExpiryISO(
+  claim: Pick<PaymentClaim, "createdAt" | "expiresAt">
+): string {
+  if (claim.expiresAt) return claim.expiresAt;
+  const created = new Date(claim.createdAt).getTime();
+  if (Number.isNaN(created)) return new Date(Date.now() + CLAIM_EXPIRY_MS).toISOString();
+  return new Date(created + CLAIM_EXPIRY_MS).toISOString();
+}
+
+/**
+ * Returns true if a pending claim is past its 7-day expiry window.
+ */
+export function isClaimExpired(
+  claim: Pick<PaymentClaim, "status" | "createdAt" | "expiresAt">,
+  nowMs = Date.now()
+): boolean {
+  if (claim.status === "expired") return true;
+  if (claim.status !== "pending") return false;
+  const exp = new Date(getClaimExpiryISO(claim)).getTime();
+  return !Number.isNaN(exp) && nowMs > exp;
+}
+
+/**
+ * Resolves effective claim status, treating overdue pending claims as 'expired'.
+ */
+export function getEffectiveClaimStatus(
+  claim: Pick<PaymentClaim, "status" | "createdAt" | "expiresAt">,
+  nowMs = Date.now()
+): PaymentClaimStatus {
+  if (isClaimExpired(claim, nowMs)) return "expired";
+  return claim.status;
+}
+
+/**
+ * Counts how many claims for a student have been rejected by the owner.
+ */
+export function getStudentRejectedClaimCount(
+  claims: Pick<PaymentClaim, "studentId" | "status">[] | undefined,
+  studentId: string
+): number {
+  if (!claims || claims.length === 0) return 0;
+  return claims.filter((c) => c.studentId === studentId && c.status === "rejected")
+    .length;
+}
+
+/**
+ * Checks if a normalized UTR is already used by any pending/approved claim or recorded payment.
+ */
+export function isDuplicateUtr(
+  utr: string,
+  claims: Pick<PaymentClaim, "utrRef" | "status" | "createdAt" | "expiresAt">[] | undefined,
+  payments: Pick<PaymentRecord, "utrRef">[] | undefined
+): boolean {
+  const norm = normalizeUtr(utr);
+  if (!norm) return false;
+  if (
+    claims?.some((c) => {
+      const eff = getEffectiveClaimStatus(c);
+      return (
+        (eff === "pending" || eff === "approved") &&
+        normalizeUtr(c.utrRef) === norm
+      );
+    })
+  ) {
+    return true;
+  }
+  if (payments?.some((p) => normalizeUtr(p.utrRef) === norm)) {
+    return true;
+  }
+  return false;
+}
 
 export interface StudentBalanceSummary {
   monthlyFee: number;
