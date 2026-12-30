@@ -9,6 +9,7 @@ import {
   LibrarySettings,
   PaymentClaim,
   PaymentRecord,
+  StaffMember,
   Student,
   WaitingEntry,
 } from "./types";
@@ -717,14 +718,52 @@ export function createSeedState(): AppState {
     }
   }
 
+  const staff: StaffMember[] = [
+    {
+      id: "staff-1",
+      email: "anjali.verma@example.com",
+      name: "Anjali Verma",
+      permissions: {
+        admission: true,
+        fees: true,
+        attendance: true,
+        reports: false,
+      },
+      status: "active",
+      createdAt: new Date(now - 20 * 24 * 60 * 60 * 1000).toISOString(),
+      acceptedAt: new Date(now - 19 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "staff-2",
+      email: "deepak.kumar@example.com",
+      name: "Deepak Kumar",
+      permissions: {
+        admission: false,
+        fees: false,
+        attendance: true,
+        reports: false,
+      },
+      status: "active",
+      createdAt: new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString(),
+      acceptedAt: new Date(now - 6 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+  ];
+
+  // Attach light audit collector names to seeded payments
+  const auditedPayments = payments.map((p, idx) => ({
+    ...p,
+    collectedByName: idx % 3 === 1 ? "Anjali Verma" : "Rajesh Sharma",
+  }));
+
   return {
     settings: createDefaultSettings(),
     students,
     leftStudents,
-    payments,
+    payments: auditedPayments,
     paymentClaims,
     waitingList,
     joinRequests,
     attendance,
+    staff,
   };
 }

@@ -40,6 +40,7 @@ import {
 
 interface FeesViewProps {
   state: AppState;
+  canViewReports?: boolean;
   onMarkPaid: (
     student: Student,
     method: PaymentMethod,
@@ -58,6 +59,7 @@ type DueFilter = "all" | "overdue" | "expiring" | "week" | "partial";
 
 export function FeesView({
   state,
+  canViewReports = true,
   onMarkPaid,
   onApplyDiscount,
   onApproveClaim,
@@ -208,6 +210,7 @@ export function FeesView({
         discountAmount: selectedPayment.discountAmount,
         utrRef: selectedPayment.utrRef,
         note: selectedPayment.note,
+        collectedByName: selectedPayment.collectedByName,
       }
     : null;
 
@@ -384,10 +387,12 @@ export function FeesView({
             {t.fees.collectedCard}
           </p>
           <p className="font-display mt-1 text-2xl font-semibold text-[#115E59]">
-            {formatINR(thisMonthCollection)}
+            {canViewReports ? formatINR(thisMonthCollection) : t.staff.amountHidden}
           </p>
           <p className="mt-0.5 text-xs text-[#134E4A]">
-            {t.fees.collectedLogged(thisMonthPaymentsCount)}
+            {canViewReports
+              ? t.fees.collectedLogged(thisMonthPaymentsCount)
+              : t.staff.restrictedNote}
           </p>
         </div>
       </div>
@@ -589,6 +594,9 @@ export function FeesView({
                       · {getShiftLabel(settings, pay.shift)} ·{" "}
                       {formatDateShort(pay.paidDate)} · {pay.monthLabel}
                       {pay.utrRef ? ` · UTR ${pay.utrRef}` : ""}
+                      {pay.collectedByName
+                        ? ` · ${t.staff.receivedBy}: ${pay.collectedByName}`
+                        : ""}
                     </p>
                     {pay.note && (
                       <p className="mt-0.5 text-[11px] text-[#78716C]">

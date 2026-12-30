@@ -26,6 +26,8 @@ import {
   SHIFT_LABELS,
   Shift,
   ShiftConfig,
+  StaffMember,
+  StaffPermissions,
   Student,
   SubscriptionPlan,
 } from "@/lib/types";
@@ -34,6 +36,7 @@ import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
 import { NotificationsCard } from "./NotificationsCard";
 import { QrPosterCard } from "./QrPosterCard";
+import { StaffManagementCard } from "./StaffManagementCard";
 import { WhatsAppTemplateCard } from "./WhatsAppTemplateCard";
 
 interface SettingsViewProps {
@@ -41,6 +44,16 @@ interface SettingsViewProps {
   isDemo?: boolean;
   libraryId?: string;
   onUpdateSettings: (next: LibrarySettings, toastMessage?: string) => void;
+  onAddStaff?: (input: {
+    name: string;
+    email: string;
+    permissions: StaffPermissions;
+  }) => void;
+  onUpdateStaff?: (
+    staffId: string,
+    patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
+  ) => void;
+  onRemoveStaff?: (staff: StaffMember) => void;
   subscriptionPlan?: SubscriptionPlan;
   subscriptionSummary?: SubscriptionSummary | null;
   onOpenPlanPicker?: () => void;
@@ -75,6 +88,9 @@ export function SettingsView({
   isDemo = false,
   libraryId,
   onUpdateSettings,
+  onAddStaff,
+  onUpdateStaff,
+  onRemoveStaff,
   subscriptionPlan,
   subscriptionSummary,
   onOpenPlanPicker,
@@ -522,6 +538,16 @@ export function SettingsView({
 
       {/* Notifications & PWA Install */}
       <NotificationsCard isDemo={isDemo} libraryId={libraryId} />
+
+      {/* Staff & Permissions (Owner-only) */}
+      {onAddStaff && onUpdateStaff && onRemoveStaff && (
+        <StaffManagementCard
+          staff={state.staff ?? []}
+          onAddStaff={onAddStaff}
+          onUpdateStaff={onUpdateStaff}
+          onRemoveStaff={onRemoveStaff}
+        />
+      )}
 
       {/* QR Poster for student self-registration */}
       <QrPosterCard settings={settings} isDemo={isDemo} />

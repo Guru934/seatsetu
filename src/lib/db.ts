@@ -1,7 +1,9 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { resolveMonthlyDueDate, todayISO } from "./date";
+import { normalizePermissions } from "./permissions";
 import { makeSeatId } from "./seat-utils";
 import {
+  AccessibleLibrarySummary,
   AppState,
   AttendanceRecord,
   AttendanceSource,
@@ -11,6 +13,7 @@ import {
   Gender,
   JoinRequest,
   JoinRequestStatus,
+  LibraryAccessRole,
   LibrarySettings,
   PaymentClaim,
   PaymentClaimStatus,
@@ -20,6 +23,9 @@ import {
   SeatRow,
   Shift,
   ShiftConfig,
+  StaffMember,
+  StaffPermissions,
+  StaffStatus,
   Student,
   SubscriptionInfo,
   SubscriptionPlan,
@@ -137,6 +143,20 @@ interface PaymentRow {
   discount_amount?: number | null;
   is_partial?: boolean | null;
   utr_ref?: string | null;
+  collected_by_name?: string | null;
+  collected_by_id?: string | null;
+}
+
+interface StaffDbRow {
+  id: string;
+  library_id: string;
+  user_id: string | null;
+  email: string;
+  name: string;
+  permissions: unknown;
+  status: string;
+  created_at: string;
+  accepted_at: string | null;
 }
 
 interface PaymentClaimRow {
@@ -312,7 +332,104 @@ function mapPayment(row: PaymentRow): PaymentRecord {
       typeof row.discount_amount === "number" ? row.discount_amount : undefined,
     isPartial: Boolean(row.is_partial),
     utrRef: row.utr_ref ?? undefined,
+    collectedByName: row.collected_by_name ?? undefined,
+    collectedById: row.collected_by_id ?? undefined,
   };
+}
+
+function mapStaffMember(row: StaffDbRow): StaffMember {
+  const status: StaffStatus =
+    row.status === "active" || row.status === "disabled"
+      ? row.status
+      : "invited";
+  return {
+    id: row.id,
+    libraryId: row.library_id,
+    userId: row.user_id ?? undefined,
+    email: row.email,
+    name: row.name,
+    permissions: normalizePermissions(row.permissions),
+    status,
+    createdAt: row.created_at,
+    acceptedAt: row.accepted_at ?? undefined,
+  };
+}
+
+export async function loadLibraryStaff(
+  supabase: SupabaseClient,
+  libraryId: string
+): Promise<StaffMember[]> {
+  const { data, error } = await supabase
+    .from("library_staff")
+    .select("*")
+    .eq("library_id", libraryId)
+    .order("created_at", { ascending: true });
+  if (error) {
+    // Gracefully handle case where migration 0010 hasn't been applied yet
+    return [];
+  }
+  return ((data ?? []) as StaffDbRow[]).map(mapStaffMember);
+}
+
+export async function inviteStaffMember(
+  supabase: SupabaseClient,
+  libraryId: string,
+  invitedBy: string,
+  input: { name: string; email: string; permissions: StaffPermissions }
+): Promise<StaffMember> {
+  const { data, error } = await supabase
+    .from("library_staff")
+    .insert({
+      library_id: libraryId,
+      email: input.email.trim().toLowerCase(),
+      name: input.name.trim(),
+      permissions: input.permissions,
+      status: "invited",
+      invited_by: invitedBy,
+    })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapStaffMember(data as StaffDbRow);
+}
+
+export async function updateStaffMember(
+  supabase: SupabaseClient,
+  libraryId: string,
+  staffId: string,
+  patch: {
+    name?: string;
+    permissions?: StaffPermissions;
+    status?: StaffStatus;
+  }
+): Promise<StaffMember> {
+  const payload: Record<string, unknown> = {};
+  if (patch.name !== undefined) payload.name = patch.name.trim();
+  if (patch.permissions !== undefined) payload.permissions = patch.permissions;
+  if (patch.status !== undefined) payload.status = patch.status;
+
+  const { data, error } = await supabase
+    .from("library_staff")
+    .update(payload)
+    .eq("library_id", libraryId)
+    .eq("id", staffId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapStaffMember(data as StaffDbRow);
+}
+
+export async function removeStaffMember(
+  supabase: SupabaseClient,
+  libraryId: string,
+  staffId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("library_staff")
+    .delete()
+    .eq("library_id", libraryId)
+    .eq("id", staffId);
+  if (error) throw error;
 }
 
 function mapPaymentClaim(
@@ -455,30 +572,132 @@ const SHIFT_ORDER: Record<string, number> = {
 
 export interface LoadedLibrary {
   libraryId: string;
+  role: LibraryAccessRole;
+  staffRecord?: StaffMember;
   state: AppState;
   subscription: SubscriptionInfo | null;
 }
 
+export interface AccessibleLibrariesResult {
+  libraries: AccessibleLibrarySummary[];
+  hasDisabledStaffRecord: boolean;
+}
+
 /**
- * Loads the logged-in owner's first library and all related rows.
- * Returns null if the owner hasn't completed onboarding yet.
+ * Claims any pending staff invites matching the current user's verified JWT email,
+ * then returns all libraries the user owns or is an active staff member of.
  */
-export async function loadLibraryState(
+export async function loadAccessibleLibraries(
   supabase: SupabaseClient,
   userId: string
+): Promise<AccessibleLibrariesResult> {
+  // Attempt to auto-link invited staff rows matching user's email (ignore if 0010 not applied yet)
+  try {
+    await supabase.rpc("claim_staff_invites");
+  } catch {
+    // ignore gracefully before migration 0010 is applied
+  }
+
+  const [ownedRes, staffRes] = await Promise.all([
+    supabase
+      .from("libraries")
+      .select("id, name, area, city")
+      .eq("owner_id", userId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("library_staff")
+      .select("id, library_id, user_id, email, name, permissions, status, created_at, accepted_at")
+      .eq("user_id", userId),
+  ]);
+
+  if (ownedRes.error) throw ownedRes.error;
+
+  const ownedRows = (ownedRes.data ?? []) as {
+    id: string;
+    name: string;
+    area: string;
+    city: string | null;
+  }[];
+
+  const ownedIds = new Set(ownedRows.map((l) => l.id));
+  const libraries: AccessibleLibrarySummary[] = ownedRows.map((l) => ({
+    id: l.id,
+    name: l.name,
+    area: l.area,
+    city: l.city ?? "Patna",
+    role: "owner",
+  }));
+
+  let hasDisabledStaffRecord = false;
+
+  if (!staffRes.error && Array.isArray(staffRes.data)) {
+    const staffMembers = (staffRes.data as StaffDbRow[]).map(mapStaffMember);
+    hasDisabledStaffRecord = staffMembers.some((s) => s.status === "disabled");
+
+    const activeStaff = staffMembers.filter(
+      (s) => s.status === "active" && s.libraryId && !ownedIds.has(s.libraryId)
+    );
+
+    if (activeStaff.length > 0) {
+      const staffLibIds = activeStaff
+        .map((s) => s.libraryId)
+        .filter((id): id is string => Boolean(id));
+      const { data: staffLibs } = await supabase
+        .from("libraries")
+        .select("id, name, area, city")
+        .in("id", staffLibIds);
+
+      const staffLibMap = new Map(
+        (
+          (staffLibs ?? []) as {
+            id: string;
+            name: string;
+            area: string;
+            city: string | null;
+          }[]
+        ).map((l) => [l.id, l])
+      );
+
+      for (const sm of activeStaff) {
+        if (!sm.libraryId) continue;
+        const lib = staffLibMap.get(sm.libraryId);
+        if (!lib) continue;
+        libraries.push({
+          id: lib.id,
+          name: lib.name,
+          area: lib.area,
+          city: lib.city ?? "Patna",
+          role: "staff",
+          staffRecord: sm,
+        });
+      }
+    }
+  }
+
+  return { libraries, hasDisabledStaffRecord };
+}
+
+/**
+ * Loads a specific library by ID for an owner or active staff member.
+ * Tables blocked by RLS for a staff member's permissions resolve cleanly to [].
+ */
+export async function loadLibraryStateById(
+  supabase: SupabaseClient,
+  libraryId: string,
+  role: LibraryAccessRole,
+  staffRecord?: StaffMember
 ): Promise<LoadedLibrary | null> {
-  const { data: libraries, error: libErr } = await supabase
+  const { data: libData, error: libErr } = await supabase
     .from("libraries")
     .select("*")
-    .eq("owner_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(1);
+    .eq("id", libraryId)
+    .maybeSingle();
 
   if (libErr) throw libErr;
-  if (!libraries || libraries.length === 0) return null;
+  if (!libData) return null;
 
-  const library = libraries[0] as LibraryRow;
-  const libraryId = library.id;
+  const library = libData as LibraryRow;
+  const isOwner = role === "owner";
 
   const [
     blocksRes,
@@ -489,6 +708,7 @@ export async function loadLibraryState(
     subscription,
     joinRequests,
     attendance,
+    staffList,
   ] = await Promise.all([
     supabase
       .from("blocks")
@@ -515,13 +735,12 @@ export async function loadLibraryState(
     loadSubscription(supabase, libraryId),
     loadJoinRequests(supabase, libraryId),
     loadAttendance(supabase, libraryId),
+    isOwner ? loadLibraryStaff(supabase, libraryId) : Promise.resolve([]),
   ]);
 
   if (blocksRes.error) throw blocksRes.error;
   if (shiftsRes.error) throw shiftsRes.error;
   if (studentsRes.error) throw studentsRes.error;
-  if (paymentsRes.error) throw paymentsRes.error;
-  if (waitingRes.error) throw waitingRes.error;
 
   const blocks = ((blocksRes.data ?? []) as BlockRow[]).map(mapBlock);
   const shifts = ((shiftsRes.data ?? []) as ShiftRow[])
@@ -551,6 +770,13 @@ export async function loadLibraryState(
     .filter((r) => r.status === "inactive")
     .map(mapStudent);
 
+  const payments = paymentsRes.error
+    ? []
+    : ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment);
+  const waitingList = waitingRes.error
+    ? []
+    : ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting);
+
   const paymentClaims = await loadPaymentClaims(supabase, libraryId, [
     ...activeStudents,
     ...leftStudents,
@@ -558,18 +784,35 @@ export async function loadLibraryState(
 
   return {
     libraryId,
+    role,
+    staffRecord,
     subscription,
     state: {
       settings,
       students: activeStudents,
       leftStudents,
-      payments: ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment),
+      payments,
       paymentClaims,
-      waitingList: ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting),
+      waitingList,
       joinRequests,
       attendance,
+      staff: staffList,
     },
   };
+}
+
+/**
+ * Loads the logged-in owner's first library and all related rows.
+ * Returns null if the owner hasn't completed onboarding yet.
+ */
+export async function loadLibraryState(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<LoadedLibrary | null> {
+  const { libraries } = await loadAccessibleLibraries(supabase, userId);
+  if (libraries.length === 0) return null;
+  const first = libraries[0];
+  return loadLibraryStateById(supabase, first.id, first.role, first.staffRecord);
 }
 
 export interface OnboardingInput {
@@ -659,6 +902,7 @@ export async function createLibraryFromOnboarding(
 
   return {
     libraryId: library.id,
+    role: "owner",
     subscription,
     state: {
       settings: {
@@ -674,6 +918,7 @@ export async function createLibraryFromOnboarding(
       students: [],
       payments: [],
       waitingList: [],
+      staff: [],
     },
   };
 }
@@ -887,6 +1132,11 @@ export async function recordPayment(
       discount_amount: payment.discountAmount ?? 0,
       is_partial: Boolean(payment.isPartial),
       utr_ref: payment.utrRef?.trim() || null,
+      collected_by_name: payment.collectedByName?.trim() || null,
+      collected_by_id:
+        payment.collectedById && isUuid(payment.collectedById)
+          ? payment.collectedById
+          : null,
     })
     .select("*")
     .single();

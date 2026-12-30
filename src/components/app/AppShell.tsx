@@ -13,22 +13,34 @@ import {
   createLibraryFromOnboarding,
   deleteJoinRequest,
   deleteStudent,
-  loadLibraryState,
+  inviteStaffMember,
+  loadAccessibleLibraries,
+  loadLibraryStateById,
   OnboardingInput,
   recordManualCheckIn,
   recordManualCheckOut,
   recordPayment,
+  removeStaffMember,
   removeWaitingEntry,
   resetStudentPortalToken,
   saveSettings,
   updateJoinRequestStatus,
   updatePaymentClaimStatus,
+  updateStaffMember,
   updateStudentDiscount,
   upsertStudent,
 } from "@/lib/db";
+import { buildActorFromRole } from "@/lib/permissions";
 import { getSubscriptionSummary } from "@/lib/subscription";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
-import { AppState, SubscriptionInfo } from "@/lib/types";
+import {
+  AccessibleLibrarySummary,
+  AppState,
+  CurrentActor,
+  LibraryAccessRole,
+  StaffMember,
+  SubscriptionInfo,
+} from "@/lib/types";
 import { OnboardingWizard } from "./OnboardingWizard";
 import { PaywallView } from "./PaywallView";
 import { PlanPickerModal } from "./PlanPicker";
@@ -42,7 +54,15 @@ export function AppShell() {
   const [loading, setLoading] = useState(configured);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
+  const [accessibleLibraries, setAccessibleLibraries] = useState<
+    AccessibleLibrarySummary[]
+  >([]);
+  const [hasDisabledStaff, setHasDisabledStaff] = useState(false);
   const [libraryId, setLibraryId] = useState<string | null>(null);
+  const [role, setRole] = useState<LibraryAccessRole>("owner");
+  const [staffRecord, setStaffRecord] = useState<StaffMember | undefined>(
+    undefined
+  );
   const [state, setState] = useState<AppState | null>(null);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(
     null
@@ -55,30 +75,109 @@ export function AppShell() {
     [subscription]
   );
 
-  const loadForUser = useCallback(async (uid: string) => {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const loaded = await loadLibraryState(supabase, uid);
+  const currentActor = useMemo<CurrentActor>(
+    () =>
+      buildActorFromRole(role, {
+        userId: userId ?? undefined,
+        name:
+          role === "owner"
+            ? state?.settings.ownerName || userEmail?.split("@")[0] || "Owner"
+            : staffRecord?.name || userEmail?.split("@")[0] || "Staff",
+        email: userEmail,
+        staff: staffRecord,
+      }),
+    [role, userId, state?.settings.ownerName, userEmail, staffRecord]
+  );
+
+  const loadSelectedLibrary = useCallback(
+    async (entry: AccessibleLibrarySummary) => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const loaded = await loadLibraryStateById(
+        supabase,
+        entry.id,
+        entry.role,
+        entry.staffRecord
+      );
       if (loaded) {
         setLibraryId(loaded.libraryId);
+        setRole(loaded.role);
+        setStaffRecord(loaded.staffRecord);
         setState(loaded.state);
         setSubscription(loaded.subscription);
+        try {
+          window.localStorage.setItem("seatsetu_active_library_id", entry.id);
+        } catch {
+          // ignore
+        }
       } else {
         setLibraryId(null);
         setState(null);
         setSubscription(null);
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : t.appShell.loadErrorTitle
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [t.appShell.loadErrorTitle]);
+    },
+    []
+  );
+
+  const loadForUser = useCallback(
+    async (uid: string) => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      setError(null);
+      setLoading(true);
+      try {
+        const { libraries, hasDisabledStaffRecord } =
+          await loadAccessibleLibraries(supabase, uid);
+        setAccessibleLibraries(libraries);
+        setHasDisabledStaff(hasDisabledStaffRecord);
+
+        if (libraries.length === 0) {
+          setLibraryId(null);
+          setState(null);
+          setSubscription(null);
+          return;
+        }
+
+        let preferredId: string | null = null;
+        try {
+          preferredId = window.localStorage.getItem(
+            "seatsetu_active_library_id"
+          );
+        } catch {
+          preferredId = null;
+        }
+        const target =
+          libraries.find((l) => l.id === preferredId) ?? libraries[0];
+        await loadSelectedLibrary(target);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : t.appShell.loadErrorTitle
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t.appShell.loadErrorTitle, loadSelectedLibrary]
+  );
+
+  const handleSwitchLibrary = useCallback(
+    async (nextLibraryId: string) => {
+      const target = accessibleLibraries.find((l) => l.id === nextLibraryId);
+      if (!target || target.id === libraryId) return;
+      setError(null);
+      setLoading(true);
+      try {
+        await loadSelectedLibrary(target);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : t.appShell.loadErrorTitle
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessibleLibraries, libraryId, loadSelectedLibrary, t.appShell.loadErrorTitle]
+  );
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -141,6 +240,18 @@ export function AppShell() {
         input
       );
       setLibraryId(created.libraryId);
+      setRole("owner");
+      setStaffRecord(undefined);
+      setAccessibleLibraries((prev) => [
+        ...prev,
+        {
+          id: created.libraryId,
+          name: created.state.settings.libraryName,
+          area: created.state.settings.area,
+          city: created.state.settings.city ?? "Patna",
+          role: "owner",
+        },
+      ]);
       setState(created.state);
       setSubscription(created.subscription);
     },
@@ -188,8 +299,16 @@ export function AppShell() {
         recordManualCheckOut(supabase, libraryId, attendanceId),
       onResetPortalToken: (studentId) =>
         resetStudentPortalToken(supabase, libraryId, studentId),
+      onAddStaff: (input) =>
+        userId
+          ? inviteStaffMember(supabase, libraryId, userId, input)
+          : Promise.reject(new Error(t.appShell.sessionExpired)),
+      onUpdateStaff: (staffId, patch) =>
+        updateStaffMember(supabase, libraryId, staffId, patch),
+      onRemoveStaff: (staffId) =>
+        removeStaffMember(supabase, libraryId, staffId),
     };
-  }, [libraryId]);
+  }, [libraryId, userId, t.appShell.sessionExpired]);
 
   if (!configured) {
     return (
@@ -272,6 +391,30 @@ export function AppShell() {
   }
 
   if (!libraryId || !state) {
+    if (hasDisabledStaff) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4">
+          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-xs">
+            <IconAlert className="mx-auto h-8 w-8 text-rose-700" />
+            <h1 className="mt-3 text-base font-semibold text-[#1C1917]">
+              {t.staff.disabledAccountTitle}
+            </h1>
+            <p className="mt-2 text-xs text-[#57534E]">
+              {t.staff.disabledAccountDesc}
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="min-h-[40px] rounded-xl border border-[#D6CFC2] px-4 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
+              >
+                {t.common.logout}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <OnboardingWizard
         userEmail={userEmail}
@@ -282,6 +425,30 @@ export function AppShell() {
   }
 
   if (subscriptionSummary?.status === "expired") {
+    if (role === "staff") {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#F3DFB6] bg-white p-6 text-center shadow-xs">
+            <IconAlert className="mx-auto h-8 w-8 text-[#B45309]" />
+            <h1 className="mt-3 text-base font-semibold text-[#1C1917]">
+              {t.staff.expiredStaffTitle}
+            </h1>
+            <p className="mt-2 text-xs text-[#57534E]">
+              {t.staff.expiredStaffDesc}
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="min-h-[40px] rounded-xl border border-[#D6CFC2] px-4 text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
+              >
+                {t.common.logout}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
       <PaywallView
         libraryName={state.settings.libraryName}
@@ -294,31 +461,40 @@ export function AppShell() {
 
   return (
     <>
-      {subscriptionSummary && subscriptionSummary.status === "trial" && (
-        <TrialBanner
-          summary={subscriptionSummary}
-          onOpenPlanPicker={() => setPlanModalOpen(true)}
-        />
-      )}
+      {role === "owner" &&
+        subscriptionSummary &&
+        subscriptionSummary.status === "trial" && (
+          <TrialBanner
+            summary={subscriptionSummary}
+            onOpenPlanPicker={() => setPlanModalOpen(true)}
+          />
+        )}
       <DemoApp
         mode="supabase"
         libraryId={libraryId}
         initialState={state}
         userEmail={userEmail}
+        actor={currentActor}
+        accessibleLibraries={accessibleLibraries}
+        onSwitchLibrary={handleSwitchLibrary}
         onLogout={handleLogout}
         supabaseHandlers={supabaseHandlers}
         subscriptionPlan={subscription?.plan}
         subscriptionSummary={subscriptionSummary}
-        onOpenPlanPicker={() => setPlanModalOpen(true)}
+        onOpenPlanPicker={
+          role === "owner" ? () => setPlanModalOpen(true) : undefined
+        }
       />
-      <PlanPickerModal
-        open={planModalOpen}
-        onClose={() => setPlanModalOpen(false)}
-        libraryName={state.settings.libraryName}
-        userEmail={userEmail}
-        currentPlan={subscription?.plan}
-        summary={subscriptionSummary}
-      />
+      {role === "owner" && (
+        <PlanPickerModal
+          open={planModalOpen}
+          onClose={() => setPlanModalOpen(false)}
+          libraryName={state.settings.libraryName}
+          userEmail={userEmail}
+          currentPlan={subscription?.plan}
+          summary={subscriptionSummary}
+        />
+      )}
     </>
   );
 }

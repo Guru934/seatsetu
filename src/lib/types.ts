@@ -145,6 +145,55 @@ export interface PaymentRecord {
   discountAmount?: number;
   isPartial?: boolean;
   utrRef?: string;
+  collectedByName?: string; // owner or staff name who recorded the payment
+  collectedById?: string; // auth.uid of collector (live mode)
+}
+
+export type StaffPermissionKey =
+  | "admission"
+  | "fees"
+  | "attendance"
+  | "reports";
+
+export interface StaffPermissions {
+  admission: boolean;
+  fees: boolean;
+  attendance: boolean;
+  reports: boolean;
+}
+
+export type StaffStatus = "invited" | "active" | "disabled";
+
+export type LibraryAccessRole = "owner" | "staff";
+
+export interface StaffMember {
+  id: string;
+  libraryId?: string;
+  userId?: string;
+  email: string;
+  name: string;
+  permissions: StaffPermissions;
+  status: StaffStatus;
+  createdAt: string; // ISO timestamp
+  acceptedAt?: string;
+}
+
+export interface CurrentActor {
+  role: LibraryAccessRole;
+  userId?: string;
+  staffId?: string;
+  name: string;
+  email?: string;
+  permissions: StaffPermissions;
+}
+
+export interface AccessibleLibrarySummary {
+  id: string;
+  name: string;
+  area: string;
+  city: string;
+  role: LibraryAccessRole;
+  staffRecord?: StaffMember;
 }
 
 export interface PaymentClaim {
@@ -245,6 +294,7 @@ export interface StudentPortalData {
     discountAmount?: number;
     isPartial?: boolean;
     utrRef?: string;
+    collectedByName?: string;
   }[];
   claims: {
     id: string;
@@ -284,6 +334,7 @@ export interface AppState {
   waitingList: WaitingEntry[];
   joinRequests?: JoinRequest[];
   attendance?: AttendanceRecord[];
+  staff?: StaffMember[];
 }
 
 export type BillingCycle = "monthly" | "yearly";

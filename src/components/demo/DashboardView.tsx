@@ -45,6 +45,9 @@ import { AlertsCard } from "./AlertsCard";
 interface DashboardViewProps {
   state: AppState;
   subscriptionSummary?: SubscriptionSummary | null;
+  canAdmission?: boolean;
+  canFees?: boolean;
+  canReports?: boolean;
   onNavigate: (
     tab:
       | "dashboard"
@@ -69,6 +72,9 @@ interface DashboardViewProps {
 export function DashboardView({
   state,
   subscriptionSummary,
+  canAdmission = true,
+  canFees = true,
+  canReports = true,
   onNavigate,
   onMarkPaid,
   onOpenAddStudent,
@@ -158,14 +164,16 @@ export function DashboardView({
             {settings.city ? `, ${settings.city}` : ""}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenAddStudent}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-        >
-          <IconPlus className="h-4 w-4" />
-          {t.dashboard.addStudent}
-        </button>
+        {canAdmission && (
+          <button
+            type="button"
+            onClick={onOpenAddStudent}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+          >
+            <IconPlus className="h-4 w-4" />
+            {t.dashboard.addStudent}
+          </button>
+        )}
       </div>
 
       {/* KPI Cards */}
@@ -220,7 +228,7 @@ export function DashboardView({
             {dueThisWeek.length}
           </p>
           <p className="mt-1 text-xs text-[#92400E]">
-            {formatINR(dueThisWeekAmount)}
+            {canFees || canReports ? formatINR(dueThisWeekAmount) : t.staff.amountHidden}
             {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
           </p>
         </div>
@@ -231,10 +239,12 @@ export function DashboardView({
             <IconRupee className="h-4 w-4 text-teal-100" />
           </div>
           <p className="font-display mt-2 text-2xl font-semibold">
-            {formatINR(thisMonthCollection)}
+            {canReports ? formatINR(thisMonthCollection) : t.staff.amountHidden}
           </p>
           <p className="mt-1 text-xs text-teal-100">
-            {t.dashboard.paymentsReceived(thisMonthPayments.length)}
+            {canReports
+              ? t.dashboard.paymentsReceived(thisMonthPayments.length)
+              : t.staff.restrictedNote}
           </p>
         </div>
       </div>
@@ -575,24 +585,26 @@ export function DashboardView({
                         </span>
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <a
-                        href={getWhatsAppReminderUrl(student, settings)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
-                      >
-                        <IconWhatsApp className="h-3.5 w-3.5" />
-                        {t.dashboard.remind}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => onMarkPaid(student)}
-                        className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
-                      >
-                        {t.dashboard.markPaid}
-                      </button>
-                    </div>
+                    {canFees && (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <a
+                          href={getWhatsAppReminderUrl(student, settings)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#EFFAF5] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                        >
+                          <IconWhatsApp className="h-3.5 w-3.5" />
+                          {t.dashboard.remind}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => onMarkPaid(student)}
+                          className="min-h-[38px] rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white transition hover:bg-teal-800"
+                        >
+                          {t.dashboard.markPaid}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -614,7 +626,11 @@ export function DashboardView({
                 {t.dashboard.history}
               </button>
             </div>
-            {recentPayments.length === 0 ? (
+            {!canReports ? (
+              <p className="mt-4 rounded-xl bg-[#FAF7F2] px-3 py-4 text-center text-xs text-[#57534E]">
+                {t.staff.restrictedNote}
+              </p>
+            ) : recentPayments.length === 0 ? (
               <p className="mt-4 text-sm text-[#57534E]">
                 {t.dashboard.noPayments}
               </p>

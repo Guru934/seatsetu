@@ -154,6 +154,9 @@ export function loadState(): AppState {
       attendance: Array.isArray(parsed.attendance)
         ? parsed.attendance
         : createSeedState().attendance,
+      staff: Array.isArray(parsed.staff)
+        ? parsed.staff
+        : createSeedState().staff,
     };
   } catch {
     return createSeedState();

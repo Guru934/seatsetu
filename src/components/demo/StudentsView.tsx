@@ -31,6 +31,8 @@ import { AppState, Shift, Student } from "@/lib/types";
 
 interface StudentsViewProps {
   state: AppState;
+  canAdmission?: boolean;
+  canFees?: boolean;
   onAddStudent: () => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
@@ -41,6 +43,8 @@ interface StudentsViewProps {
 
 export function StudentsView({
   state,
+  canAdmission = true,
+  canFees = true,
   onAddStudent,
   onEditStudent,
   onDeleteStudent,
@@ -112,14 +116,16 @@ export function StudentsView({
             {t.students.subtitle(students.length)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onAddStudent}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-        >
-          <IconPlus className="h-4 w-4" />
-          {t.students.addStudent}
-        </button>
+        {canAdmission && (
+          <button
+            type="button"
+            onClick={onAddStudent}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+          >
+            <IconPlus className="h-4 w-4" />
+            {t.students.addStudent}
+          </button>
+        )}
       </div>
 
       {/* Search + Shift Filter */}
@@ -367,24 +373,28 @@ export function StudentsView({
                             >
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
-                            <button
-                              type="button"
-                              onClick={() => onEditStudent(student)}
-                              title={t.students.editAria}
-                              aria-label={t.students.editAria}
-                              className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
-                            >
-                              <IconEdit className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteStudent(student)}
-                              title={t.students.deleteAria}
-                              aria-label={t.students.deleteAria}
-                              className="rounded-lg border border-rose-200 bg-white p-2 text-rose-700 transition hover:bg-[#FDF0F2]"
-                            >
-                              <IconTrash className="h-4 w-4" />
-                            </button>
+                            {canAdmission && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onEditStudent(student)}
+                                  title={t.students.editAria}
+                                  aria-label={t.students.editAria}
+                                  className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                                >
+                                  <IconEdit className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteStudent(student)}
+                                  title={t.students.deleteAria}
+                                  aria-label={t.students.deleteAria}
+                                  className="rounded-lg border border-rose-200 bg-white p-2 text-rose-700 transition hover:bg-[#FDF0F2]"
+                                >
+                                  <IconTrash className="h-4 w-4" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -460,13 +470,15 @@ export function StudentsView({
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E2D9] pt-3">
-                    <button
-                      type="button"
-                      onClick={() => onMarkPaid(student)}
-                      className="min-h-[42px] flex-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white"
-                    >
-                      {t.students.markPaid}
-                    </button>
+                    {canFees && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkPaid(student)}
+                        className="min-h-[42px] flex-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white"
+                      >
+                        {t.students.markPaid}
+                      </button>
+                    )}
                     {student.portalToken && (
                       <button
                         type="button"
@@ -486,22 +498,26 @@ export function StudentsView({
                     >
                       <IconWhatsApp className="h-4 w-4" />
                     </a>
-                    <button
-                      type="button"
-                      onClick={() => onEditStudent(student)}
-                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#44403C]"
-                      aria-label={t.students.editAria}
-                    >
-                      <IconEdit className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteStudent(student)}
-                      className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700"
-                      aria-label={t.students.deleteAria}
-                    >
-                      <IconTrash className="h-4 w-4" />
-                    </button>
+                    {canAdmission && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onEditStudent(student)}
+                          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#D6CFC2] bg-white text-[#44403C]"
+                          aria-label={t.students.editAria}
+                        >
+                          <IconEdit className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteStudent(student)}
+                          className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-700"
+                          aria-label={t.students.deleteAria}
+                        >
+                          <IconTrash className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

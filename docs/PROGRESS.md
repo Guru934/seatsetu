@@ -5,6 +5,29 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 13 complete: staff login + owner-granted permissions (agy)
+- **1. Staff Invite, Login & RLS (`0010_phase13_staff.sql`)**:
+  - Created `supabase/migrations/0010_phase13_staff.sql` (**NOT applied** — Muse to apply): adds `public.library_staff` table (`id`, `library_id`, `user_id`, `email`, `name`, `permissions` jsonb, `status` `'invited' | 'active' | 'disabled'`, `invited_by`, timestamps), unique index `(library_id, lower(email))`, email-normalizing trigger, and audit columns `collected_by_name` / `collected_by_id` on `public.payments`.
+  - Added `SECURITY DEFINER` helpers: `is_library_owner`, `is_library_member`, `has_library_permission`, and `claim_staff_invites()` (matches `auth.jwt() ->> 'email'` so a user signing up/logging in with email or Google auto-links to their invited library).
+  - Updated RLS policies on `libraries`, `blocks`, `shifts`, `subscriptions`, `students`, `payments`, `payment_claims`, `waiting_list`, `join_requests`, `attendance`, and `library_staff`. Owner always retains full access; Settings, plan/billing, staff management, and library delete remain strictly owner-only.
+- **2. Permissions & UI Guards (`src/lib/permissions.ts`, `StaffManagementCard.tsx`)**:
+  - Added `StaffPermissionKey` (`admission`, `fees`, `attendance`, `reports`) and helpers in `src/lib/permissions.ts`.
+  - Added owner-only `src/components/demo/StaffManagementCard.tsx` inside `SettingsView.tsx` to invite staff by email + name + permission checkboxes, edit permissions, disable/re-enable, or remove staff.
+  - Updated `AppShell.tsx` to call `loadAccessibleLibraries` (auto-claiming invites via RPC), open staff libraries directly without forcing onboarding, show a simple Library Switcher when a user has multiple libraries, show calm disabled/expired notices for staff, and hide billing/PlanPicker from staff.
+  - Updated `DemoApp.tsx` to filter sidebar, tablet rail, mobile bottom nav, and More sheet by permissions, redirect unauthorized active tab to Dashboard, and pass `canAdmission`/`canFees`/`canReports` to `DashboardView.tsx`, `StudentsView.tsx`, and `FeesView.tsx` (hiding ₹ collection totals when `reports` is unchecked).
+- **3. Light Payment Audit**:
+  - Attached `collectedByName` (and `collectedById` in live mode) when recording payments or approving claims.
+  - Displayed collector name ("Received by" / "Kisne liya") in `FeesView.tsx` payment history rows, `ReceiptModal.tsx`, and `/api/portal/[token]`.
+- **4. Demo Staff Preview**:
+  - Seeded 2 demo staff members in `src/lib/seed.ts` (`Anjali Verma`: Admission + Fees + Attendance, NO Reports; `Deepak Kumar`: Attendance only) + backfilled `collectedByName` on sample payments.
+  - Added compact **View as** dropdown in demo top bar (+ subtle preview banner) so Guru can test staff views immediately without signing up.
+- **Dependencies**: none added. Live features (attendance, portal, receipts/part payment/claim, ₹499 plan, PWA/push, Google login, UPI `gpslabs@slc`, EN/Hinglish) intact. All new strings added in both EN & Hinglish i18n.
+- **Files touched**: `supabase/migrations/0010_phase13_staff.sql` (new), `src/lib/types.ts`, `src/lib/permissions.ts` (new), `src/lib/i18n.ts`, `src/lib/db.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/app/api/portal/[token]/route.ts`, `src/components/ReceiptModal.tsx`, `src/components/demo/StaffManagementCard.tsx` (new), `src/components/demo/SettingsView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). No deploy, push, or migration apply performed.
+- **Next**: Muse applies `supabase/migrations/0010_phase13_staff.sql`, verifies staff invite/login/RLS/permissions & demo View-as toggle, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 12 complete: numbered receipts + part payments + payment claim verify (agy)
 - **1. Numbered Receipts (`0009_phase12_receipts_claims.sql`, `ReceiptModal.tsx`)**:
   - Created `supabase/migrations/0009_phase12_receipts_claims.sql` (**NOT applied** — Muse to apply): adds `receipt_no`, `note`, `due_date_snapshot`, `discount_amount`, `is_partial`, and `utr_ref` to `public.payments`; backfills existing payments sequentially per library per year (`SS-2026-001`, ...); adds `trg_assign_payment_receipt_no` trigger with `pg_advisory_xact_lock` for collision-free sequential numbering and unique index `(library_id, receipt_no)`.

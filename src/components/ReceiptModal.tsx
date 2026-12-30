@@ -21,6 +21,7 @@ export interface ReceiptViewData {
   discountAmount?: number;
   utrRef?: string;
   note?: string;
+  collectedByName?: string;
 }
 
 interface ReceiptModalProps {
@@ -140,6 +141,14 @@ export function ReceiptModal({
                     {t.fees.receiptNote}
                   </dt>
                   <dd className="mt-0.5 text-[#1C1917]">{receipt.note}</dd>
+                </div>
+              )}
+              {receipt.collectedByName && (
+                <div className="flex items-start justify-between gap-3 border-t border-dashed border-[#D6CFC2] pt-2">
+                  <dt className="text-[#57534E]">{t.staff.receivedBy}</dt>
+                  <dd className="text-right font-medium text-[#1C1917]">
+                    {receipt.collectedByName}
+                  </dd>
                 </div>
               )}
             </dl>

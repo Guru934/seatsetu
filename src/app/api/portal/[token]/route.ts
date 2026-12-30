@@ -67,7 +67,7 @@ export async function GET(
     admin
       .from("payments")
       .select(
-        "id, receipt_no, amount, paid_on, month_label, method, note, due_date_snapshot, discount_amount, is_partial, utr_ref"
+        "id, receipt_no, amount, paid_on, month_label, method, note, due_date_snapshot, discount_amount, is_partial, utr_ref, collected_by_name"
       )
       .eq("library_id", student.library_id)
       .eq("student_id", student.id)
@@ -175,6 +175,7 @@ export async function GET(
         typeof p.discount_amount === "number" ? p.discount_amount : undefined,
       isPartial: Boolean(p.is_partial),
       utrRef: p.utr_ref ?? undefined,
+      collectedByName: p.collected_by_name ?? undefined,
     })),
     claims: claimsRes.error
       ? []

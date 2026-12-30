@@ -38,12 +38,20 @@ import {
   generateNextReceiptNo,
   getStudentBalanceSummary,
 } from "@/lib/payments";
+import {
+  buildActorFromRole,
+  hasPermission,
+  isOwnerActor,
+  STAFF_PERMISSION_KEYS,
+} from "@/lib/permissions";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
 import { generateId, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
+  AccessibleLibrarySummary,
   AppState,
   AttendanceRecord,
+  CurrentActor,
   JoinRequest,
   JoinRequestStatus,
   LibrarySettings,
@@ -51,6 +59,8 @@ import {
   PaymentMethod,
   PaymentRecord,
   Shift,
+  StaffMember,
+  StaffPermissions,
   Student,
   SubscriptionPlan,
   WaitingEntry,
@@ -126,6 +136,16 @@ export interface DemoAppSupabaseHandlers {
   ) => Promise<AttendanceRecord>;
   onCheckOut?: (attendanceId: string) => Promise<AttendanceRecord>;
   onResetPortalToken?: (studentId: string) => Promise<string>;
+  onAddStaff?: (input: {
+    name: string;
+    email: string;
+    permissions: StaffPermissions;
+  }) => Promise<StaffMember>;
+  onUpdateStaff?: (
+    staffId: string,
+    patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
+  ) => Promise<StaffMember>;
+  onRemoveStaff?: (staffId: string) => Promise<void>;
 }
 
 export interface DemoAppProps {
@@ -133,6 +153,9 @@ export interface DemoAppProps {
   libraryId?: string;
   initialState?: AppState;
   userEmail?: string;
+  actor?: CurrentActor;
+  accessibleLibraries?: AccessibleLibrarySummary[];
+  onSwitchLibrary?: (libraryId: string) => void;
   onLogout?: () => void;
   supabaseHandlers?: DemoAppSupabaseHandlers;
   subscriptionPlan?: SubscriptionPlan;
@@ -145,6 +168,9 @@ export function DemoApp({
   libraryId,
   initialState,
   userEmail,
+  actor,
+  accessibleLibraries,
+  onSwitchLibrary,
   onLogout,
   supabaseHandlers,
   subscriptionPlan,
@@ -194,6 +220,7 @@ export function DemoApp({
     isLive && initialState ? initialState : null
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [demoViewAs, setDemoViewAs] = useState<string>("owner");
 
   const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
@@ -411,6 +438,17 @@ export function DemoApp({
     showToast(t.appShell.seatNowFree(label));
   }
 
+  const handleApproveClaimPaymentCollector = {
+    collectedByName: !isLive
+      ? demoViewAs === "owner"
+        ? state?.settings.ownerName || "Owner"
+        : state?.staff?.find((s) => s.id === demoViewAs)?.name || "Staff"
+      : actor?.name || state?.settings.ownerName || "Owner",
+    collectedById: isLive ? actor?.userId : undefined,
+  };
+  const collectorName = handleApproveClaimPaymentCollector.collectedByName;
+  const collectorId = handleApproveClaimPaymentCollector.collectedById;
+
   function handleMarkPaid(
     student: Student,
     method: PaymentMethod = "UPI",
@@ -445,6 +483,8 @@ export function DemoApp({
       discountAmount: !cycle.isPartial ? bal.discountAmount : undefined,
       isPartial: cycle.isPartial,
       utrRef: opts?.utrRef?.trim() || undefined,
+      collectedByName: collectorName,
+      collectedById: collectorId,
     };
 
     const cycleUpdate = {
@@ -610,6 +650,8 @@ export function DemoApp({
       discountAmount: !cycle.isPartial ? bal.discountAmount : undefined,
       isPartial: cycle.isPartial,
       utrRef: claim.utrRef,
+      collectedByName: collectorName,
+      collectedById: collectorId,
     };
 
     const cycleUpdate = {
@@ -1076,9 +1118,182 @@ export function DemoApp({
     const ok = window.confirm(t.appShell.resetConfirm);
     if (!ok) return;
     setState(resetState());
+    setDemoViewAs("owner");
     setMoreOpen(false);
     showToast(t.appShell.resetSuccess);
   }
+
+  function handleAddStaff(input: {
+    name: string;
+    email: string;
+    permissions: StaffPermissions;
+  }) {
+    if (isLive && supabaseHandlers?.onAddStaff) {
+      supabaseHandlers
+        .onAddStaff(input)
+        .then((created) => {
+          setState((prev) =>
+            prev ? { ...prev, staff: [...(prev.staff ?? []), created] } : prev
+          );
+          showToast(t.staff.toastAdded(created.name));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    const demoStaff: StaffMember = {
+      id: generateId("staff"),
+      name: input.name,
+      email: input.email.trim().toLowerCase(),
+      permissions: input.permissions,
+      status: "invited",
+      createdAt: new Date().toISOString(),
+    };
+    updateState((prev) => ({
+      ...prev,
+      staff: [...(prev.staff ?? []), demoStaff],
+    }));
+    showToast(t.staff.toastAdded(demoStaff.name));
+  }
+
+  function handleUpdateStaff(
+    staffId: string,
+    patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
+  ) {
+    const existing = state?.staff?.find((s) => s.id === staffId);
+    const name = existing?.name ?? "Staff";
+
+    if (isLive && supabaseHandlers?.onUpdateStaff) {
+      supabaseHandlers
+        .onUpdateStaff(staffId, patch)
+        .then((updated) => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  staff: (prev.staff ?? []).map((s) =>
+                    s.id === staffId ? updated : s
+                  ),
+                }
+              : prev
+          );
+          if (patch.status === "disabled") showToast(t.staff.toastDisabled(name));
+          else if (patch.status === "active") showToast(t.staff.toastEnabled(name));
+          else showToast(t.staff.toastUpdated(name));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      staff: (prev.staff ?? []).map((s) =>
+        s.id === staffId ? { ...s, ...patch } : s
+      ),
+    }));
+    if (patch.status === "disabled") showToast(t.staff.toastDisabled(name));
+    else if (patch.status === "active") showToast(t.staff.toastEnabled(name));
+    else showToast(t.staff.toastUpdated(name));
+    if (patch.status === "disabled" && demoViewAs === staffId) {
+      setDemoViewAs("owner");
+    }
+  }
+
+  function handleRemoveStaff(staff: StaffMember) {
+    const ok = window.confirm(t.staff.removeConfirm(staff.name));
+    if (!ok) return;
+
+    if (isLive && supabaseHandlers?.onRemoveStaff) {
+      supabaseHandlers
+        .onRemoveStaff(staff.id)
+        .then(() => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  staff: (prev.staff ?? []).filter((s) => s.id !== staff.id),
+                }
+              : prev
+          );
+          showToast(t.staff.toastRemoved(staff.name));
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    updateState((prev) => ({
+      ...prev,
+      staff: (prev.staff ?? []).filter((s) => s.id !== staff.id),
+    }));
+    if (demoViewAs === staff.id) {
+      setDemoViewAs("owner");
+    }
+    showToast(t.staff.toastRemoved(staff.name));
+  }
+
+  const activeDemoStaff = !isLive
+    ? (state?.staff ?? []).filter((s) => s.status === "active")
+    : [];
+
+  const effectiveActor: CurrentActor = isLive
+    ? actor ??
+      buildActorFromRole("owner", {
+        name: state?.settings.ownerName || "Owner",
+        email: userEmail,
+      })
+    : (() => {
+        if (demoViewAs === "owner") {
+          return buildActorFromRole("owner", {
+            name: state?.settings.ownerName || "Owner",
+          });
+        }
+        const selected = activeDemoStaff.find((s) => s.id === demoViewAs);
+        if (!selected) {
+          return buildActorFromRole("owner", {
+            name: state?.settings.ownerName || "Owner",
+          });
+        }
+        return buildActorFromRole("staff", { staff: selected });
+      })();
+
+  const isOwner = isOwnerActor(effectiveActor);
+  const canAdmission = hasPermission(effectiveActor, "admission");
+  const canFees = hasPermission(effectiveActor, "fees");
+  const canAttendance = hasPermission(effectiveActor, "attendance");
+  const canReports = hasPermission(effectiveActor, "reports");
+
+  const isTabAllowed = (id: TabId): boolean => {
+    switch (id) {
+      case "dashboard":
+      case "seats":
+      case "students":
+        return true;
+      case "attendance":
+        return canAttendance;
+      case "fees":
+        return canFees;
+      case "requests":
+      case "waiting":
+        return canAdmission;
+      case "reports":
+        return canReports;
+      case "settings":
+        return isOwner;
+    }
+  };
+
+  useEffect(() => {
+    if (!isTabAllowed(tab)) {
+      setTab("dashboard");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwner, canAdmission, canFees, canAttendance, canReports, tab]);
 
   if (!state) {
     return (
@@ -1093,19 +1308,35 @@ export function DemoApp({
     );
   }
 
-  const isMoreTabActive = MORE_SHEET_TABS.includes(tab);
-  const pendingJoinCount = (state.joinRequests ?? []).filter(
-    (r) => r.status === "pending"
-  ).length;
-  const pendingClaimsCount = (state.paymentClaims ?? []).filter(
-    (c) => c.status === "pending"
-  ).length;
-  const primaryMobileItems = navItems.filter((item) =>
+  const visibleNavItems = navItems.filter((item) => isTabAllowed(item.id));
+  const visibleMoreSheetTabs = MORE_SHEET_TABS.filter((id) => isTabAllowed(id));
+  const isMoreTabActive = visibleMoreSheetTabs.includes(tab);
+  const pendingJoinCount = canAdmission
+    ? (state.joinRequests ?? []).filter((r) => r.status === "pending").length
+    : 0;
+  const pendingClaimsCount = canFees
+    ? (state.paymentClaims ?? []).filter((c) => c.status === "pending").length
+    : 0;
+  const primaryMobileItems = visibleNavItems.filter((item) =>
     PRIMARY_MOBILE_TABS.includes(item.id)
   );
-  const moreSheetItems = navItems.filter((item) =>
+  const moreSheetItems = visibleNavItems.filter((item) =>
     MORE_SHEET_TABS.includes(item.id)
   );
+
+  const staffPermSummary = !isOwner
+    ? STAFF_PERMISSION_KEYS.filter((k) => effectiveActor.permissions[k])
+        .map((k) =>
+          k === "admission"
+            ? t.staff.permAdmission
+            : k === "fees"
+            ? t.staff.permFees
+            : k === "attendance"
+            ? t.staff.permAttendance
+            : t.staff.permReports
+        )
+        .join(", ")
+    : "";
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] text-[#1C1917]">
@@ -1116,7 +1347,7 @@ export function DemoApp({
         </Link>
 
         <nav className="flex flex-1 flex-col items-center gap-1.5 px-1.5" aria-label="Primary navigation">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -1152,7 +1383,7 @@ export function DemoApp({
         </nav>
 
         <div className="flex flex-col items-center gap-2 border-t border-[#E7E2D9] pt-3">
-          {isLive && onOpenPlanPicker && (
+          {isLive && isOwner && onOpenPlanPicker && (
             <button
               type="button"
               onClick={onOpenPlanPicker}
@@ -1198,7 +1429,7 @@ export function DemoApp({
         </div>
 
         <nav className="flex-1 space-y-1 p-3" aria-label="Sidebar navigation">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -1253,12 +1484,29 @@ export function DemoApp({
             </p>
             <p className="mt-1.5 truncate text-[11px] font-medium text-teal-800">
               {isLive
-                ? `${t.nav.cloudSync}${userEmail ? ` · ${userEmail}` : ""}`
+                ? `${isOwner ? t.staff.roleOwner : t.staff.roleStaff}${userEmail ? ` · ${userEmail}` : ""}`
                 : t.nav.demoSavedLocally}
             </p>
+            {isLive &&
+              accessibleLibraries &&
+              accessibleLibraries.length > 1 &&
+              onSwitchLibrary && (
+                <select
+                  aria-label={t.staff.switchLibraryLabel}
+                  value={libraryId ?? ""}
+                  onChange={(e) => onSwitchLibrary(e.target.value)}
+                  className="mt-2 min-h-[34px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2 text-[11px] font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+                >
+                  {accessibleLibraries.map((lib) => (
+                    <option key={lib.id} value={lib.id}>
+                      {lib.name} ({lib.role === "owner" ? t.staff.roleOwner : t.staff.roleStaff})
+                    </option>
+                  ))}
+                </select>
+              )}
           </div>
 
-          {isLive && onOpenPlanPicker && (
+          {isLive && isOwner && onOpenPlanPicker && (
             <button
               type="button"
               onClick={onOpenPlanPicker}
@@ -1338,6 +1586,23 @@ export function DemoApp({
 
           {/* Right Controls */}
           <div className="flex shrink-0 items-center gap-2">
+            {!isLive && activeDemoStaff.length > 0 && (
+              <select
+                aria-label={t.staff.viewAsLabel}
+                value={demoViewAs}
+                onChange={(e) => setDemoViewAs(e.target.value)}
+                className="min-h-[34px] max-w-[138px] rounded-lg border border-[#D6CFC2] bg-white px-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700 sm:max-w-none"
+              >
+                <option value="owner">
+                  {t.staff.roleOwner}
+                </option>
+                {activeDemoStaff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({t.staff.roleStaff})
+                  </option>
+                ))}
+              </select>
+            )}
             <LanguageToggle compact />
             <Link
               href="/"
@@ -1348,16 +1613,31 @@ export function DemoApp({
           </div>
         </header>
 
+        {/* Staff Preview / Active Staff Banner */}
+        {!isOwner && (
+          <div className="border-b border-[#CCE3DF] bg-[#EEF6F4] px-4 py-1.5 text-center text-xs font-semibold text-[#115E59] sm:px-6">
+            {isLive
+              ? `${effectiveActor.name} (${t.staff.roleStaff}) · ${staffPermSummary || "Seat Map only"}`
+              : t.staff.demoRoleBanner(effectiveActor.name, staffPermSummary)}
+          </div>
+        )}
+
         {/* Active View */}
         <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 lg:pt-6">
           {tab === "dashboard" && (
             <DashboardView
               state={state}
               subscriptionSummary={subscriptionSummary}
-              onNavigate={setTab}
+              canAdmission={canAdmission}
+              canFees={canFees}
+              canReports={canReports}
+              onNavigate={(nextTab) => {
+                if (isTabAllowed(nextTab)) setTab(nextTab);
+              }}
               onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
               onAssignWaitingMatch={handleAssignWaitingToSeat}
               onOpenAddStudent={() => {
+                if (!canAdmission) return;
                 setEditingStudent(null);
                 setPendingWaitingId(null);
                 setPrefillStudent(null);
@@ -1372,14 +1652,23 @@ export function DemoApp({
               onAssignNewToSeat={handleAssignNewToSeat}
               onAssignWaitingToSeat={handleAssignWaitingToSeat}
               onEditStudent={(st) => {
+                if (!canAdmission) return;
                 setEditingStudent(st);
                 setPrefillStudent(null);
                 setPendingWaitingId(null);
                 setStudentModalOpen(true);
               }}
-              onDeleteStudent={handleDeleteStudent}
-              onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
-              onOpenSettings={() => setTab("settings")}
+              onDeleteStudent={(st) => {
+                if (!canAdmission) return;
+                handleDeleteStudent(st);
+              }}
+              onMarkPaid={(st) => {
+                if (!canFees) return;
+                handleMarkPaid(st, "UPI");
+              }}
+              onOpenSettings={() => {
+                if (isOwner) setTab("settings");
+              }}
               onUpdateSettings={handleUpdateSettings}
             />
           )}
@@ -1387,26 +1676,36 @@ export function DemoApp({
           {tab === "students" && (
             <StudentsView
               state={state}
+              canAdmission={canAdmission}
+              canFees={canFees}
               onAddStudent={() => {
+                if (!canAdmission) return;
                 setEditingStudent(null);
                 setPendingWaitingId(null);
                 setPrefillStudent(null);
                 setStudentModalOpen(true);
               }}
               onEditStudent={(st) => {
+                if (!canAdmission) return;
                 setEditingStudent(st);
                 setPrefillStudent(null);
                 setPendingWaitingId(null);
                 setStudentModalOpen(true);
               }}
-              onDeleteStudent={handleDeleteStudent}
-              onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
-              onResetPortalToken={handleResetPortalToken}
+              onDeleteStudent={(st) => {
+                if (!canAdmission) return;
+                handleDeleteStudent(st);
+              }}
+              onMarkPaid={(st) => {
+                if (!canFees) return;
+                handleMarkPaid(st, "UPI");
+              }}
+              onResetPortalToken={isOwner ? handleResetPortalToken : undefined}
               onCopyToast={showToast}
             />
           )}
 
-          {tab === "attendance" && (
+          {tab === "attendance" && canAttendance && (
             <AttendanceView
               state={state}
               libraryId={libraryId}
@@ -1416,9 +1715,10 @@ export function DemoApp({
             />
           )}
 
-          {tab === "fees" && (
+          {tab === "fees" && canFees && (
             <FeesView
               state={state}
+              canViewReports={canReports}
               onMarkPaid={handleMarkPaid}
               onApplyDiscount={handleApplyDiscount}
               onApproveClaim={handleApproveClaim}
@@ -1426,7 +1726,7 @@ export function DemoApp({
             />
           )}
 
-          {tab === "waiting" && (
+          {tab === "waiting" && canAdmission && (
             <WaitingListView
               state={state}
               onAddWaiting={handleAddWaiting}
@@ -1435,7 +1735,7 @@ export function DemoApp({
             />
           )}
 
-          {tab === "requests" && (
+          {tab === "requests" && canAdmission && (
             <JoinRequestsView
               state={state}
               isDemo={!isLive}
@@ -1443,18 +1743,23 @@ export function DemoApp({
               onRejectRequest={(r) => handleSetJoinRequestStatus(r, "rejected")}
               onBlockRequest={(r) => handleSetJoinRequestStatus(r, "blocked")}
               onDeleteRequest={handleDeleteJoinRequest}
-              onOpenSettings={() => setTab("settings")}
+              onOpenSettings={() => {
+                if (isOwner) setTab("settings");
+              }}
             />
           )}
 
-          {tab === "reports" && <ReportsView state={state} />}
+          {tab === "reports" && canReports && <ReportsView state={state} />}
 
-          {tab === "settings" && (
+          {tab === "settings" && isOwner && (
             <SettingsView
               state={state}
               isDemo={!isLive}
               libraryId={libraryId}
               onUpdateSettings={handleUpdateSettings}
+              onAddStaff={handleAddStaff}
+              onUpdateStaff={handleUpdateStaff}
+              onRemoveStaff={handleRemoveStaff}
               subscriptionPlan={subscriptionPlan}
               subscriptionSummary={subscriptionSummary}
               onOpenPlanPicker={onOpenPlanPicker}
@@ -1566,7 +1871,7 @@ export function DemoApp({
               );
             })}
 
-            {isLive && onOpenPlanPicker && (
+            {isLive && isOwner && onOpenPlanPicker && (
               <button
                 type="button"
                 onClick={() => {

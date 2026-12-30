@@ -1,0 +1,24 @@
+SeatSetu Phase 13 implement karo: staff login + owner-granted permissions. Pehle AGENTS.md, docs/PROGRESS.md latest, docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live features (attendance, portal, receipts/part payment/claim, ek plan Rs499, PWA/push, Google login, UPI gpslabs@slc, EN/Hinglish) intact. Nayi strings dono language i18n se.
+
+GURU KA DESIGN: Owner na ho toh staff uske behalf par kaam kar sake. Owner decide karega staff kya-kya kar sakta hai.
+
+1. STAFF INVITE + LOGIN:
+- Migration 0010: library_staff table (library, user email/id, naam, permissions jsonb, status invited/active/disabled), RLS aisi ki staff sirf usi library ka data dekhe jisme woh hai, aur sirf permission wale kaam kare. Owner hamesha full access.
+- Owner Settings me staff add kare email se + permissions choose kare; staff usi email se signup/login (email ya Google) kare toh library auto jud jaye. Staff ko apni library banane par majboor mat karo — login par staff library khule. Ek user owner bhi ho sakta hai aur kahin staff bhi; library switcher simple rakho agar zarurat pade.
+- Owner staff ko disable/remove kar sake, permissions badal sake.
+
+2. PERMISSIONS (owner checkbox se de):
+- Admission: students add/edit, join requests approve/reject, waiting list
+- Fees: payment lena, part payment, claim approve/reject, receipts dekhna
+- Attendance: manual mark, attendance dekhna
+- Reports: reports/collections dekhna (na ho toh amounts chhupein jahan mumkin)
+- Settings, plan/billing, staff management, library delete — SIRF owner, staff ko kabhi nahi.
+- UI me bina permission wale button/section chhupein ya disabled with note; backend RLS bhi roke, sirf UI chhupana kaafi nahi.
+
+3. AUDIT HALKA:
+- Payment/receipt par kisne liya (owner/staff naam) dikhe jahan asaan ho.
+
+4. DEMO: demo mode me staff view toggle/seed taaki Guru bina signup kiye dekh sake staff ko kya dikhta hai.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; har button kaam kare; mobile-first; owner ka existing flow bilkul na toote.
+Khatam par tsc + build PASS, PROGRESS dated entry + ROADMAP update. Deploy/push/migration mat karo, Muse karega.
