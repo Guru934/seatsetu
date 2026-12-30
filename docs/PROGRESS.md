@@ -5,6 +5,51 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 11.5 complete: static print-friendly attendance QR + portal-first flow (agy)
+- **Static Print-Friendly Entrance QR**:
+  - Removed daily rotation completely (`src/app/api/attendance/daily-token/route.ts` deleted; `computeDailyAttendanceToken`/`verifyDailyAttendanceToken`/`getDemoDailyToken` removed).
+  - Replaced with permanent per-library static code derived from `libraries.attendance_secret` in `src/lib/attendance-server.ts` (`computeStaticAttendanceCode`, `verifyStaticAttendanceCode`, `generateAttendanceSecret`).
+  - Added `GET/POST /api/attendance/code` (owner auth-guarded): `GET` returns the static code for `/attend/[joinCode]?c=<code>`; `POST` regenerates `attendance_secret` from Settings if misused (immediately invalidating the old printed poster).
+  - Updated `AttendanceQrCard.tsx` (now also mounted inside `SettingsView.tsx` with `showRegenerate`) with **Print Once · Static** badge, clear **Regenerate Code** confirmation, and explicit UI note that the poster only needs reprinting if regenerated.
+- **Practical Light Cheat Protection (No GPS)**:
+  - `POST /api/attendance/check` and `/attend/[code]` demo mode validate static code, match registered 10-digit mobile number (or portal token), prevent duplicate check-out within 5 min (`too_soon_checkout`) and duplicate check-in after completing check-out today (`already_checked_out`), and run soft IST shift-timing check (`evaluateShiftTimingFlag`, ±90 min grace).
+  - Added `flagged` & `flag_reason` columns to `public.attendance` in `supabase/migrations/0008_phase11_attendance_portal.sql` (**NOT applied** — Muse to apply), mapped in `src/lib/db.ts`, and surfaced as an amber **Review** badge in `AttendanceView.tsx` and a gentle warning on `/attend/[code]`.
+- **Portal-First UX & Optional Attendance Copy**:
+  - Admission & approval flow now ensures a `portalToken` is created (`demo-token-*` in demo mode) and immediately offers a ready **Send Portal Link on WhatsApp** button (`JoinRequestsView.tsx` confirmation & portal button + post-admission modal in `DemoApp.tsx`).
+  - Added dismissible **"Add to Home Screen"** hint card on `StudentPortalPage.tsx`.
+  - Updated `AttendanceView.tsx`, `AttendCheckInPage.tsx`, and `src/lib/i18n.ts` (EN & Hinglish) to clearly state attendance is **optional** (only students who scan build study hours & streaks, auto-updated on their personal portal) and weekly WhatsApp reports are optional one-tap actions (removed nagging report-day banner).
+- **Demo Seed & Store**:
+  - Added `attendanceCode` default in `src/lib/seed.ts` and `src/lib/store.ts` + one sample flagged session (`st-14` today) to showcase owner review badge.
+- **Verification**: `grep` confirms 0 leftover `daily-token`/`dailyToken` references; `rm -rf .next/types && npx next typegen && npx tsc --noEmit && npm run build` PASS (0 errors). No deploy, push, or migration apply performed.
+- **Files touched**: `supabase/migrations/0008_phase11_attendance_portal.sql`, `src/lib/types.ts`, `src/lib/attendance.ts`, `src/lib/attendance-server.ts`, `src/lib/join-utils.ts`, `src/lib/db.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/i18n.ts`, `src/app/api/attendance/daily-token/route.ts` (deleted), `src/app/api/attendance/code/route.ts` (new), `src/app/api/attendance/qr-info/route.ts`, `src/app/api/attendance/check/route.ts`, `src/components/demo/AttendanceQrCard.tsx`, `src/components/demo/AttendanceView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/JoinRequestsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/attend/AttendCheckInPage.tsx`, `src/components/portal/StudentPortalPage.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse applies `supabase/migrations/0008_phase11_attendance_portal.sql`, verifies static QR poster/regenerate, duplicate & shift-flag checks, and portal-first admission WhatsApp flow, then deploys & pushes.
+
+---
+
+## 2026-12-30 — Phase 11 complete: single-plan pricing, daily QR attendance, study hours/streak, student portal (agy)
+- **Single-Plan Pricing**:
+  - Updated `src/lib/billing.ts`: single plan **SeatSetu** (`id: "standard"`) — **₹499/month** launch offer (`₹599` crossed out), **₹4,990/year** (2 months free), 14-day free trial. `PAYMENT_UPI_ID = "gpslabs@slc"` preserved unchanged. Added `getPlanDisplayName` so legacy `basic`/`pro` rows remain valid and display cleanly.
+  - Updated `src/components/LandingView.tsx`: single centered pricing card with **Launch Offer** badge, ₹599 strikethrough, ₹499/mo big, yearly option note, all features list, 14-day trial CTA.
+  - Updated `src/components/app/PlanPicker.tsx` (Monthly/Yearly toggle + UPI pay link), `src/components/app/TrialBanner.tsx` (`₹499/mo · ₹4,990/yr`), `src/components/demo/SettingsView.tsx` (single-plan badge), and `src/components/admin/AdminDashboard.tsx` / `src/lib/admin.ts` (`+1m (₹499)`, `+1y (₹4990)`, `Trial +7d`, legacy Basic/Pro badge support).
+- **Daily Rotating QR Attendance & Study Hours/Streak**:
+  - Created migration `supabase/migrations/0008_phase11_attendance_portal.sql` (**NOT applied** — Muse to apply): widens `subscriptions_plan_check` to include `'standard'`; adds `libraries.attendance_secret` (auto-generated), `libraries.report_day` (0–6), `libraries.kiosk_pin` (optional 4–6 digits); adds `students.portal_token` (unique random, backfilled & triggered); creates `public.attendance` table with indexes and **owner-only RLS (NO anon access)**.
+  - Added `src/lib/attendance.ts` (IST date helpers, session duration, today/week/month hours, consecutive streak calculation, deterministic demo token, manual `wa.me` weekly report & portal link builders — **zero auto WhatsApp API**).
+  - Added `src/lib/attendance-server.ts` (HMAC daily token rotating automatically at midnight IST).
+  - Added server API routes: `GET /api/attendance/daily-token` (owner auth-guarded), `GET /api/attendance/qr-info` (validates rotating token, returns library name/area/city/date only), `POST /api/attendance/check` (validates token + phone/portalToken, toggles check-in/out for that single student inside that library only).
+  - Added Owner UI: `src/components/demo/AttendanceView.tsx` (Today & Live inside list with Check Out, Manual Mark search for no-phone students, Hours & Streaks leaderboard with one-tap `wa.me` Weekly Report, Daily Entrance QR poster via `AttendanceQrCard.tsx`). Wired new **Attendance** tab into `DemoApp.tsx`, compact Today's Attendance card on `DashboardView.tsx`, and Weekly Report Day + optional Kiosk PIN in `SettingsView.tsx`.
+  - Added public check-in page `/attend/[code]` (`src/app/attend/[code]/page.tsx`, `src/components/attend/AttendCheckInPage.tsx`) supporting both live Supabase and `nalanda-demo` modes, EN/Hinglish toggle, and friendly expired-QR errors.
+  - Seeded `portalToken` on all demo students and 7 days of realistic attendance records in `src/lib/seed.ts` (+ localStorage compatibility in `src/lib/store.ts`).
+- **Student Portal (`/me/[token]`)**:
+  - Added `GET /api/portal/[token]` (strictly looks up single active student by `portal_token`, returning only that student's seat + table, shift, library info, owner UPI, fee due date, payment receipts, study hours, streak, and recent attendance).
+  - Added public page `/me/[token]` (`src/app/me/[token]/page.tsx`, `src/components/portal/StudentPortalPage.tsx`) with UPI pay button, receipts, study hours/streak, recent attendance, and EN/Hinglish toggle (works in both live and `demo-token-*` demo modes).
+  - Added Copy Link, Send via WhatsApp (`wa.me`), and Reset Portal Token actions in `src/components/demo/StudentsView.tsx` (+ `resetStudentPortalToken` in `src/lib/db.ts` and `AppShell.tsx`).
+- **Dependencies**: none added.
+- **Files touched**: `supabase/migrations/0008_phase11_attendance_portal.sql` (new), `src/lib/types.ts`, `src/lib/billing.ts`, `src/lib/admin.ts`, `src/lib/attendance.ts` (new), `src/lib/attendance-server.ts` (new), `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/db.ts`, `src/lib/i18n.ts`, `src/app/api/attendance/daily-token/route.ts` (new), `src/app/api/attendance/qr-info/route.ts` (new), `src/app/api/attendance/check/route.ts` (new), `src/app/api/portal/[token]/route.ts` (new), `src/app/attend/[code]/page.tsx` (new), `src/app/me/[token]/page.tsx` (new), `src/components/attend/AttendCheckInPage.tsx` (new), `src/components/portal/StudentPortalPage.tsx` (new), `src/components/demo/AttendanceQrCard.tsx` (new), `src/components/demo/AttendanceView.tsx` (new), `src/components/LandingView.tsx`, `src/components/app/PlanPicker.tsx`, `src/components/app/TrialBanner.tsx`, `src/components/app/AppShell.tsx`, `src/components/admin/AdminDashboard.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/SettingsView.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). New routes: `/api/attendance/check`, `/api/attendance/daily-token`, `/api/attendance/qr-info`, `/api/portal/[token]`, `/attend/[code]`, `/me/[token]`.
+- **Next**: Muse applies `supabase/migrations/0008_phase11_attendance_portal.sql`, visually verifies single-plan pricing, Attendance QR check-in, Study Hours/Streak WhatsApp report, and `/me/[token]` portal, then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 10 complete: PWA install + Web Push notifications + pending badge fix (agy)
 - **PWA Install**:
   - Added Next.js web app manifest `src/app/manifest.ts` (`/manifest.webmanifest`): `name: "SeatSetu — Study Library Manager"`, `short_name: "SeatSetu"`, `display: "standalone"`, `start_url: "/app"`, `scope: "/"`, `theme_color: "#0f766e"`, `background_color: "#FAF7F2"`.

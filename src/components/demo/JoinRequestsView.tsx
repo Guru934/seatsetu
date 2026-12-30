@@ -18,6 +18,11 @@ import {
   getSeatAssignmentWarnings,
   suggestSeats,
 } from "@/lib/auto-assign";
+import {
+  buildPortalLinkWhatsAppUrl,
+  generatePortalToken,
+  getPortalUrl,
+} from "@/lib/attendance";
 import { addMonths, formatDateShort, todayISO } from "@/lib/date";
 import {
   formatRelativeTimeShort,
@@ -47,6 +52,7 @@ type RequestFilter = "pending" | "approved" | "rejected";
 
 interface JoinRequestsViewProps {
   state: AppState;
+  isDemo?: boolean;
   onApproveRequest: (
     request: JoinRequest,
     studentData: Omit<Student, "id">
@@ -59,6 +65,7 @@ interface JoinRequestsViewProps {
 
 export function JoinRequestsView({
   state,
+  isDemo = false,
   onApproveRequest,
   onRejectRequest,
   onBlockRequest,
@@ -84,6 +91,7 @@ export function JoinRequestsView({
     seatLabel: string;
     shift: Shift;
     monthlyFee: number;
+    portalToken?: string;
   } | null>(null);
 
   const counts = useMemo(
@@ -173,6 +181,8 @@ export function JoinRequestsView({
     if (!parsed) return;
     const feeNum = Math.max(0, Math.round(Number(monthlyFee) || 0));
     const finalJoinDate = joinDate || todayISO();
+    const rawTok = generatePortalToken();
+    const portalToken = isDemo ? `demo-token-${rawTok.slice(0, 12)}` : rawTok;
     const studentData: Omit<Student, "id"> = {
       name: approvingReq.name,
       phone: approvingReq.phone,
@@ -186,6 +196,7 @@ export function JoinRequestsView({
       examTarget: approvingReq.examTarget,
       gender: gender || undefined,
       notes: approvingReq.notes,
+      portalToken,
     };
     const seatLabel = formatStudentSeatLabel(
       settings,
@@ -202,6 +213,7 @@ export function JoinRequestsView({
       seatLabel,
       shift: selectedShift,
       monthlyFee: feeNum,
+      portalToken,
     });
   }
 
@@ -478,6 +490,9 @@ export function JoinRequestsView({
                 monthlyFee: approvedSummary.monthlyFee,
                 settings,
                 lang,
+                portalUrl: approvedSummary.portalToken
+                  ? getPortalUrl(approvedSummary.portalToken)
+                  : undefined,
               })}
               target="_blank"
               rel="noopener noreferrer"
@@ -486,6 +501,38 @@ export function JoinRequestsView({
               <IconWhatsApp className="h-4.5 w-4.5" />
               {t.joinRequests.sendConfirmWa}
             </a>
+
+            {approvedSummary.portalToken && (
+              <a
+                href={buildPortalLinkWhatsAppUrl(
+                  {
+                    id: "new",
+                    name: approvedSummary.name,
+                    phone: approvedSummary.phone,
+                    blockId: "",
+                    seatNumber: 0,
+                    seatId: "",
+                    shift: approvedSummary.shift,
+                    monthlyFee: approvedSummary.monthlyFee,
+                    joinDate: todayISO(),
+                    feeDueDate: todayISO(),
+                    examTarget: "Other",
+                    portalToken: approvedSummary.portalToken,
+                  },
+                  getPortalUrl(approvedSummary.portalToken),
+                  settings,
+                  lang
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+              >
+                <IconWhatsApp className="h-4 w-4" />
+                {lang === "hinglish"
+                  ? "Sirf Portal Link WhatsApp karein"
+                  : "Send Student Portal Link"}
+              </a>
+            )}
 
             <button
               type="button"

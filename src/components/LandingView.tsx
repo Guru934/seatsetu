@@ -291,27 +291,38 @@ export function LandingView() {
           </p>
         </div>
 
-        <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
-          {/* Basic */}
-          <div className="flex flex-col rounded-2xl border border-[#E7E2D9] bg-white p-6 sm:p-8">
-            <h3 className="text-lg font-semibold text-[#1C1917]">Basic</h3>
+        <div className="mx-auto mt-12 max-w-xl">
+          <div className="relative flex flex-col rounded-2xl border-2 border-teal-700 bg-white p-6 shadow-[0_12px_36px_rgba(15,118,110,0.09)] sm:p-8">
+            <span className="absolute -top-3 right-6 rounded-full bg-[#B45309] px-3 py-0.5 text-[11px] font-semibold text-white">
+              {lang === "hinglish" ? "Launch Offer" : "Launch Offer"}
+            </span>
+
+            <h3 className="text-xl font-semibold text-[#1C1917]">SeatSetu</h3>
             <p className="mt-1 text-sm text-[#57534E]">
-              {t.landing.basicTagline}
+              {lang === "hinglish"
+                ? "Ek hi simple plan — har library ke liye saare features unlocked."
+                : "One simple plan — every feature unlocked for your library."}
             </p>
-            <div className="mt-6 flex items-baseline gap-1">
-              <span className="font-display text-4xl font-semibold tracking-tight text-[#1C1917]">
+
+            <div className="mt-6 flex flex-wrap items-baseline gap-2.5">
+              <span className="text-lg font-medium text-[#78716C] line-through">
+                ₹599
+              </span>
+              <span className="font-display text-5xl font-semibold tracking-tight text-[#1C1917]">
                 ₹499
               </span>
               <span className="text-sm font-medium text-[#57534E]">
                 {t.common.monthUnit}
               </span>
             </div>
-            <p className="mt-1.5 text-xs font-medium text-teal-800">
-              {t.landing.trialNote}
+            <p className="mt-2 text-xs font-semibold text-[#065F46]">
+              {lang === "hinglish"
+                ? "Yearly plan: ₹4,990/saal (2 mahine free) · 14 din free trial"
+                : "Yearly option: ₹4,990/year (2 months free) · 14-day free trial"}
             </p>
 
-            <ul className="mt-7 flex-1 space-y-3 text-sm text-[#44403C]">
-              {t.landing.basicFeatures.map((line) => (
+            <ul className="mt-7 grid gap-3 text-sm text-[#44403C] sm:grid-cols-2">
+              {t.billing.singlePlanFeatures.map((line) => (
                 <li key={line} className="flex items-start gap-2.5">
                   <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
                   <span>{line}</span>
@@ -321,56 +332,17 @@ export function LandingView() {
 
             <Link
               href="/login"
-              className="mt-8 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-teal-700 bg-white px-4 text-sm font-semibold text-teal-800 transition hover:bg-[#EEF6F4]"
-            >
-              {t.landing.basicCta}
-            </Link>
-            <Link
-              href="/demo"
-              className="mt-3 block text-center text-xs font-semibold text-[#57534E] transition hover:text-teal-800 hover:underline"
-            >
-              {t.landing.tryDemoLink} →
-            </Link>
-          </div>
-
-          {/* Pro */}
-          <div className="relative flex flex-col rounded-2xl border-2 border-teal-700 bg-white p-6 shadow-[0_8px_28px_rgba(15,118,110,0.08)] sm:p-8">
-            <span className="absolute -top-3 right-6 rounded-full bg-[#B45309] px-3 py-0.5 text-[11px] font-semibold text-white">
-              {t.common.popular}
-            </span>
-            <h3 className="text-lg font-semibold text-[#1C1917]">Pro</h3>
-            <p className="mt-1 text-sm text-[#57534E]">{t.landing.proTagline}</p>
-            <div className="mt-6 flex items-baseline gap-1">
-              <span className="font-display text-4xl font-semibold tracking-tight text-[#1C1917]">
-                ₹999
-              </span>
-              <span className="text-sm font-medium text-[#57534E]">
-                {t.common.monthUnit}
-              </span>
-            </div>
-            <p className="mt-1.5 text-xs font-medium text-teal-800">
-              {t.landing.trialNote}
-            </p>
-
-            <ul className="mt-7 flex-1 space-y-3 text-sm text-[#44403C]">
-              {t.landing.proFeatures.map((line) => (
-                <li key={line} className="flex items-start gap-2.5">
-                  <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href="/login"
-              className="mt-8 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="mt-8 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               {t.landing.proCta}
               <IconArrowRight className="h-4 w-4" />
             </Link>
+            <p className="mt-2.5 text-center text-xs text-[#57534E]">
+              {t.landing.trialNote}
+            </p>
             <Link
               href="/demo"
-              className="mt-3 block text-center text-xs font-semibold text-[#57534E] transition hover:text-teal-800 hover:underline"
+              className="mt-2 block text-center text-xs font-semibold text-teal-800 transition hover:underline"
             >
               {t.landing.tryDemoLink} →
             </Link>

@@ -1,0 +1,27 @@
+SeatSetu Phase 11 implement karo: QR attendance + study hours/streak + student portal + single-plan pricing. Pehle AGENTS.md, docs/PROGRESS.md (latest), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live site, Google login, UPI gpslabs@slc, EN/Hinglish, PWA/push, QR join, auto-assign — sab intact. Nayi strings dono language me i18n se.
+
+GURU KE DECISIONS:
+- WhatsApp auto-message API NAHI karna (lafda hai). Manual tap karke WhatsApp reminder bhejna hi sahi hai — woh option aur behtar/asaaan rakho, auto API ka koi code mat banao.
+- Pricing: EK hi plan, sab features, Rs499/month. Regular price Rs599 dikha kar launch offer Rs499 (asli offer). Yearly Rs4,990. Basic/Pro do plan khatam.
+- Attendance student ko pasand aaye isliye incentive: study hours + streak ki weekly report. Phone na ho toh staff manual mark.
+
+1. SINGLE-PLAN PRICING:
+- billing.ts: ek plan "SeatSetu" Rs499/month, regular Rs599, yearly Rs4,990 (yearly option paywall/plan picker me). PAYMENT_UPI_ID gpslabs@slc waisa hi.
+- Landing pricing section: ek hi card, "Launch offer" badge, Rs599 kata hua, Rs499 bada, sab features list, 14-day free trial. Plan picker/paywall/trial banner/admin activate — sab ek plan par. Purane basic/pro subscriptions tootne na payein (purani value valid rahe, naya activation ek plan se ho; migration zarurat ho toh 0008, warna code mapping).
+- Admin dashboard plan status sahi dikhe.
+
+2. QR ATTENDANCE:
+- Migration 0008 (ya agla number): attendance table (student, library, check_in, check_out, date, source qr/manual), students.portal_token (unique, random), zarurat par settings.
+- Owner ke liye entrance QR: Settings/Attendance page par bada QR poster (print), code roz rotate ho (daily token) taaki photo se ghar baithe cheat na ho. Student scan kare toh page khule: mobile number daale (ya portal token link se pehchana jaye), check-in/check-out toggle, confirmation screen study hours ke saath. Galat/expired code par friendly error. Anon sirf attendance action kar sake, koi data read na kar sake (RLS/server route validation).
+- Staff manual mark: attendance page par student search karke present/absent/in-out mark, phone na hone walon ke liye. Kiosk PIN mode optional agar asaan ho.
+- Owner views: aaj kaun andar hai (live list), aaj ki attendance, student-wise study hours (aaj/hafta/mahina), streak (lagatar din), absent list. Dashboard par chhota attendance card.
+- Weekly report: owner ek tap me student ko WhatsApp par ready message bheje (manual wa.me, auto API nahi): is hafte ke ghante, streak, seat, due date agar paas ho. Settings me report din choose karne ka option sirf reminder ke liye (owner ko push/in-app alert us din).
+- Demo data: kuch din ki attendance seed taaki hours/streak demo me dikhe.
+
+3. STUDENT PORTAL:
+- Har student ka personal link /me/[token]: seat + table, shift, library naam, fee due date + amount, UPI pay button (owner ke UPI par, library settings wala), receipt/payment history, study hours + streak, attendance history chhoti list. Bina login, token hi pehchan; token reset owner kar sake. Dusre student ka data kabhi na dikhe.
+- Owner student card se portal link WhatsApp par bheje / copy kare.
+- EN/Hinglish toggle portal par bhi.
+
+Rules: nayi dependency nahi; secrets nahi; types types.ts; logic lib me; file badi ho toh split; har button kaam kare.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (pricing change, attendance flow/security, portal, migration, files, build) + ROADMAP update. Deploy/push/migration-apply mat karo, Muse karega.

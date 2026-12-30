@@ -3,12 +3,18 @@
 import React, { useMemo, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
+  IconCopy,
   IconEdit,
   IconPlus,
+  IconRefresh,
   IconSearch,
   IconTrash,
   IconWhatsApp,
 } from "@/components/Icons";
+import {
+  buildPortalLinkWhatsAppUrl,
+  getPortalUrl,
+} from "@/lib/attendance";
 import {
   daysUntil,
   formatDateShort,
@@ -28,6 +34,8 @@ interface StudentsViewProps {
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
   onMarkPaid: (student: Student) => void;
+  onResetPortalToken?: (student: Student) => void;
+  onCopyToast?: (msg: string) => void;
 }
 
 export function StudentsView({
@@ -36,9 +44,25 @@ export function StudentsView({
   onEditStudent,
   onDeleteStudent,
   onMarkPaid,
+  onResetPortalToken,
+  onCopyToast,
 }: StudentsViewProps) {
   const { t, lang } = useLanguage();
   const { settings, students } = state;
+
+  async function handleCopyPortal(student: Student) {
+    if (!student.portalToken) return;
+    try {
+      await navigator.clipboard.writeText(getPortalUrl(student.portalToken));
+      onCopyToast?.(
+        lang === "hinglish"
+          ? `${student.name} ka portal link copy ho gaya.`
+          : `Portal link copied for ${student.name}.`
+      );
+    } catch {
+      // ignore clipboard errors
+    }
+  }
   const [query, setQuery] = useState("");
   const [shiftFilter, setShiftFilter] = useState<"all" | Shift>("all");
   const [onlyOverdue, setOnlyOverdue] = useState(false);
@@ -265,13 +289,64 @@ export function StudentsView({
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1.5">
+                            {student.portalToken && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyPortal(student)}
+                                  title={
+                                    lang === "hinglish"
+                                      ? "Portal link copy"
+                                      : "Copy portal link"
+                                  }
+                                  aria-label="Copy portal link"
+                                  className="rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] p-2 text-[#115E59] transition hover:bg-[#dcece9]"
+                                >
+                                  <IconCopy className="h-4 w-4" />
+                                </button>
+                                <a
+                                  href={buildPortalLinkWhatsAppUrl(
+                                    student,
+                                    getPortalUrl(student.portalToken),
+                                    settings,
+                                    lang
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={
+                                    lang === "hinglish"
+                                      ? "Portal link WhatsApp bhejein"
+                                      : "Send portal link on WhatsApp"
+                                  }
+                                  aria-label="Send portal link on WhatsApp"
+                                  className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-2 text-[#065F46] transition hover:bg-emerald-100"
+                                >
+                                  <IconWhatsApp className="h-4 w-4" />
+                                </a>
+                                {onResetPortalToken && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onResetPortalToken(student)}
+                                    title={
+                                      lang === "hinglish"
+                                        ? "Portal link reset"
+                                        : "Reset portal link"
+                                    }
+                                    aria-label="Reset portal link"
+                                    className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#57534E] transition hover:bg-[#FAF7F2]"
+                                  >
+                                    <IconRefresh className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </>
+                            )}
                             <a
                               href={getWhatsAppReminderUrl(student, settings)}
                               target="_blank"
                               rel="noopener noreferrer"
                               title={t.students.waAria}
                               aria-label={t.students.waAria}
-                              className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-2 text-[#065F46] transition hover:bg-emerald-100"
+                              className="rounded-lg border border-amber-200 bg-[#FEF6E4] p-2 text-[#92400E] transition hover:bg-amber-100"
                             >
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
@@ -358,7 +433,7 @@ export function StudentsView({
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2 border-t border-[#E7E2D9] pt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E7E2D9] pt-3">
                     <button
                       type="button"
                       onClick={() => onMarkPaid(student)}
@@ -366,6 +441,16 @@ export function StudentsView({
                     >
                       {t.students.markPaid}
                     </button>
+                    {student.portalToken && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPortal(student)}
+                        className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] text-[#115E59]"
+                        aria-label="Copy portal link"
+                      >
+                        <IconCopy className="h-4 w-4" />
+                      </button>
+                    )}
                     <a
                       href={getWhatsAppReminderUrl(student, settings)}
                       target="_blank"

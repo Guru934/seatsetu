@@ -91,6 +91,9 @@ export interface LibrarySettings {
   upiId: string;
   whatsappTemplate?: string;
   joinCode?: string; // unique public code for QR student self-registration
+  reportDay?: number; // 0 = Sunday .. 6 = Saturday (weekly report reminder day)
+  kioskPin?: string; // optional 4-6 digit PIN for staff/kiosk attendance mode
+  attendanceCode?: string; // static entrance QR code (demo mode; live mode uses server API)
   blocks: Block[];
   shifts: ShiftConfig[];
 }
@@ -116,6 +119,7 @@ export interface Student {
   examTarget: ExamTarget;
   gender?: Gender; // optional
   notes?: string;
+  portalToken?: string; // unique random token for /me/[token] student portal
 }
 
 export interface PaymentRecord {
@@ -169,6 +173,60 @@ export interface PublicLibraryInfo {
   shifts: ShiftConfig[];
 }
 
+export type AttendanceSource = "qr" | "manual" | "kiosk";
+
+export interface AttendanceRecord {
+  id: string;
+  studentId: string;
+  attendanceDate: string; // YYYY-MM-DD (IST)
+  checkIn: string; // ISO timestamptz
+  checkOut: string | null; // ISO timestamptz | null when currently inside
+  source: AttendanceSource;
+  flagged?: boolean; // true if scan happened far outside student's shift timing
+  flagReason?: string | null; // e.g. "outside_shift"
+}
+
+export interface StudentPortalData {
+  libraryName: string;
+  area: string;
+  city: string;
+  ownerPhone: string;
+  upiId: string;
+  student: {
+    name: string;
+    seatLabel: string;
+    shiftName: string;
+    shiftTiming: string;
+    examTarget: ExamTarget;
+    monthlyFee: number;
+    feeDueDate: string;
+    joinDate: string;
+  };
+  payments: {
+    id: string;
+    amount: number;
+    paidDate: string;
+    monthLabel: string;
+    method: PaymentMethod;
+  }[];
+  studyStats: {
+    todayMinutes: number;
+    weekMinutes: number;
+    monthMinutes: number;
+    streakDays: number;
+    isInsideNow: boolean;
+    activeCheckIn: string | null;
+  };
+  recentAttendance: {
+    id: string;
+    date: string;
+    checkIn: string;
+    checkOut: string | null;
+    durationMinutes: number;
+    source: AttendanceSource;
+  }[];
+}
+
 export interface AppState {
   settings: LibrarySettings;
   students: Student[];
@@ -176,9 +234,12 @@ export interface AppState {
   payments: PaymentRecord[];
   waitingList: WaitingEntry[];
   joinRequests?: JoinRequest[];
+  attendance?: AttendanceRecord[];
 }
 
-export type SubscriptionPlan = "trial" | "basic" | "pro";
+export type BillingCycle = "monthly" | "yearly";
+
+export type SubscriptionPlan = "trial" | "standard" | "basic" | "pro";
 
 export type SubscriptionStatus = "trial" | "active" | "expired";
 

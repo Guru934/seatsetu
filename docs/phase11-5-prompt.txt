@@ -1,0 +1,11 @@
+SeatSetu Phase 11.5 chhota fix implement karo: attendance QR static print-friendly + portal-first. Pehle AGENTS.md aur docs/PROGRESS.md latest Phase 11 entry padho. Kaam sirf ~/Projects/seatsetu. Phase 11 abhi deploy nahi hua hai, usi ke upar ye correction hai.
+
+GURU KA POINT (bilkul sahi hai): Daily badalta QR print par nahi chal sakta — library me TV/screen laga nahi hota, owner roz print nahi karega. Ek hi static QR poster lagega. Attendance optional hai: jisko lagana hai woh lagayega, jisko nahi woh nahi. Student portal personal link par uski saari details (seat, due date, UPI, study hours, attendance, streak) auto dikhengi, owner ko kuch bhejne ka jhanjhat nahi.
+
+Changes:
+1. Entrance QR STATIC karo: ek permanent attendance code per library, print poster ek baar lage. Daily rotation hatao (daily-token route/logic saaf karo). Owner chahe toh Settings se code regenerate kar sake (mahine me ek baar misuse ho toh), purana poster tabhi badalna padega — ye note UI me saaf likho.
+2. Cheat protection halka aur practical: check-in par student ka mobile number match ho, ek din me duplicate check-in/out roko, shift time ke bahut bahar ho toh warning/owner review flag. Location/GPS zabardasti mat karo.
+3. Portal-first: student portal link admission/approve ke time ek baar WhatsApp par bhejne ka ready button, portal par "Add to Home Screen" hint, study hours/streak/attendance wahi auto update. Weekly report bhejna owner ke liye optional ek-tap rakho, default bojh mat banao.
+4. Attendance UI copy me saaf likho: optional hai, jo student scan karega usi ke hours/streak banege.
+5. Demo data/seed is static model se match kare. EN/Hinglish strings dono.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push/migration mat karo, Muse karega.

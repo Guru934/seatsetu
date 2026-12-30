@@ -30,17 +30,23 @@ export function getJoinConfirmationWhatsAppUrl(params: {
   monthlyFee: number;
   settings: LibrarySettings;
   lang: Language;
+  portalUrl?: string;
 }): string {
   const phone = cleanPhoneForWhatsApp(params.studentPhone);
   const shiftName = getShiftLabel(params.settings, params.shift);
+  const portalLine = params.portalUrl
+    ? params.lang === "hinglish"
+      ? `\n\nAapka personal Student Portal (seat, fee, UPI, study hours & attendance): ${params.portalUrl}`
+      : `\n\nYour personal Student Portal (seat, fee, UPI, study hours & attendance): ${params.portalUrl}`
+    : "";
   const message =
     params.lang === "hinglish"
       ? `Namaste ${params.studentName} ji! ${params.settings.libraryName} me aapki seat request approve ho gayi hai. Seat: ${params.seatLabel} (${shiftName}), Monthly fee: ₹${params.monthlyFee}.${
           params.settings.upiId ? ` UPI: ${params.settings.upiId}.` : ""
-        } Swagat hai!`
+        } Swagat hai!${portalLine}`
       : `Hello ${params.studentName}! Your seat request at ${params.settings.libraryName} has been approved. Seat: ${params.seatLabel} (${shiftName}), Monthly fee: ₹${params.monthlyFee}.${
           params.settings.upiId ? ` UPI: ${params.settings.upiId}.` : ""
-        } Welcome!`;
+        } Welcome!${portalLine}`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 

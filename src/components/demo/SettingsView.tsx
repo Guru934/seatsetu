@@ -9,6 +9,7 @@ import {
   IconSparkle,
   IconTrash,
 } from "@/components/Icons";
+import { WEEKDAY_NAMES } from "@/lib/attendance";
 import { SubscriptionSummary } from "@/lib/subscription";
 import { getNextAvailableSeatStart } from "@/lib/layout";
 import {
@@ -28,6 +29,7 @@ import {
   Student,
   SubscriptionPlan,
 } from "@/lib/types";
+import { AttendanceQrCard } from "./AttendanceQrCard";
 import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
 import { NotificationsCard } from "./NotificationsCard";
@@ -77,7 +79,7 @@ export function SettingsView({
   subscriptionSummary,
   onOpenPlanPicker,
 }: SettingsViewProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { settings, students } = state;
 
   const [libraryName, setLibraryName] = useState(settings.libraryName);
@@ -86,6 +88,8 @@ export function SettingsView({
   const [ownerName, setOwnerName] = useState(settings.ownerName ?? "");
   const [ownerPhone, setOwnerPhone] = useState(settings.ownerPhone);
   const [upiId, setUpiId] = useState(settings.upiId);
+  const [reportDay, setReportDay] = useState(settings.reportDay ?? 0);
+  const [kioskPin, setKioskPin] = useState(settings.kioskPin ?? "");
   const [profileSaved, setProfileSaved] = useState(false);
 
   const [showAddBlock, setShowAddBlock] = useState(false);
@@ -109,6 +113,8 @@ export function SettingsView({
     setOwnerName(settings.ownerName ?? "");
     setOwnerPhone(settings.ownerPhone);
     setUpiId(settings.upiId);
+    setReportDay(settings.reportDay ?? 0);
+    setKioskPin(settings.kioskPin ?? "");
     setShiftDrafts(settings.shifts);
   }, [settings]);
 
@@ -129,6 +135,8 @@ export function SettingsView({
         ownerName: ownerName.trim() || undefined,
         ownerPhone: ownerPhone.replace(/\D/g, "").slice(-10),
         upiId: upiId.trim(),
+        reportDay,
+        kioskPin: kioskPin.replace(/\D/g, "").slice(0, 6) || undefined,
       },
       t.settings.profileSavedToast
     );
@@ -351,10 +359,10 @@ export function SettingsView({
                       : "bg-teal-700 text-white"
                   }`}
                 >
-                  {subscriptionPlan === "pro"
-                    ? t.settings.planPro
-                    : subscriptionPlan === "basic"
-                    ? t.settings.planBasic
+                  {subscriptionPlan === "standard" ||
+                  subscriptionPlan === "pro" ||
+                  subscriptionPlan === "basic"
+                    ? "SeatSetu"
                     : t.settings.planFreeTrial}
                 </span>
               </div>
@@ -457,6 +465,43 @@ export function SettingsView({
             </div>
           </div>
 
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {lang === "hinglish"
+                  ? "Weekly Report Reminder Day"
+                  : "Weekly Report Reminder Day"}
+              </label>
+              <select
+                value={reportDay}
+                onChange={(e) => setReportDay(Number(e.target.value))}
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              >
+                {WEEKDAY_NAMES[lang].map((name, idx) => (
+                  <option key={name} value={idx}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {lang === "hinglish"
+                  ? "Optional Kiosk PIN (4–6 digits)"
+                  : "Optional Kiosk PIN (4–6 digits)"}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={kioskPin}
+                onChange={(e) => setKioskPin(e.target.value.replace(/\D/g, ""))}
+                placeholder="1234"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              />
+            </div>
+          </div>
+
           <div className="flex justify-end pt-1">
             <button
               type="submit"
@@ -480,6 +525,15 @@ export function SettingsView({
 
       {/* QR Poster for student self-registration */}
       <QrPosterCard settings={settings} isDemo={isDemo} />
+
+      {/* Static Attendance QR Poster + optional regenerate */}
+      <AttendanceQrCard
+        settings={settings}
+        libraryId={libraryId}
+        isDemo={isDemo}
+        onUpdateSettings={onUpdateSettings}
+        showRegenerate
+      />
 
       {/* WhatsApp Reminder Template */}
       <WhatsAppTemplateCard

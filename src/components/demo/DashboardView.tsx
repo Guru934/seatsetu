@@ -14,6 +14,10 @@ import {
   IconUsers,
   IconWhatsApp,
 } from "@/components/Icons";
+import {
+  computeStudentStudyStats,
+  formatStudyDuration,
+} from "@/lib/attendance";
 import { getBestWaitingMatch } from "@/lib/auto-assign";
 import {
   currentMonthPrefix,
@@ -45,6 +49,7 @@ interface DashboardViewProps {
       | "dashboard"
       | "seats"
       | "students"
+      | "attendance"
       | "fees"
       | "waiting"
       | "requests"
@@ -114,6 +119,24 @@ export function DashboardView({
     (occupiedSeats / Math.max(1, enabledSeats)) * 100
   );
   const greetingName = settings.ownerName?.split(" ")[0] || "Owner";
+
+  const attendanceRecords = state.attendance ?? [];
+  let insideNowCount = 0;
+  let presentTodayCount = 0;
+  let topStreak = 0;
+  let totalTodayMinutes = 0;
+  for (const s of students) {
+    const st = computeStudentStudyStats(s.id, attendanceRecords);
+    if (st.isInsideNow) insideNowCount += 1;
+    if (st.attendedToday) {
+      presentTodayCount += 1;
+      totalTodayMinutes += st.todayMinutes;
+    }
+    if (st.streakDays > topStreak) topStreak = st.streakDays;
+  }
+  const absentTodayCount = Math.max(0, students.length - presentTodayCount);
+  const avgTodayMinutes =
+    presentTodayCount > 0 ? Math.round(totalTodayMinutes / presentTodayCount) : 0;
 
   return (
     <div className="space-y-6">
@@ -218,6 +241,44 @@ export function DashboardView({
         subscriptionSummary={subscriptionSummary}
         onNavigate={onNavigate}
       />
+
+      {/* Compact Today's Attendance Card */}
+      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-semibold text-[#1C1917]">
+              {lang === "hinglish" ? "Aaj ki Attendance" : "Today's Attendance"}
+            </h2>
+            {topStreak > 0 && (
+              <span className="rounded-full bg-[#FEF6E4] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                {lang === "hinglish"
+                  ? `Top streak: ${topStreak} din`
+                  : `Top streak: ${topStreak}d`}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-[#57534E]">
+            <strong className="text-[#115E59]">{insideNowCount}</strong>{" "}
+            {lang === "hinglish" ? "andar" : "inside"} ·{" "}
+            <strong className="text-[#065F46]">{presentTodayCount}</strong>{" "}
+            {lang === "hinglish" ? "present" : "present"} ·{" "}
+            <strong className="text-[#1C1917]">{absentTodayCount}</strong>{" "}
+            {lang === "hinglish" ? "absent" : "absent"} ·{" "}
+            {lang === "hinglish" ? "avg" : "avg"}{" "}
+            <strong className="text-teal-800">
+              {formatStudyDuration(avgTodayMinutes)}
+            </strong>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate("attendance")}
+          className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3.5 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+        >
+          {lang === "hinglish" ? "Attendance Kholein" : "Open Attendance"}
+          <IconArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
 
       {/* Pending QR Join Requests & Smart Waiting Match */}
       {(pendingJoinCount > 0 || waitingMatch) && (

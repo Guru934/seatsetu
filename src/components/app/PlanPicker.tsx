@@ -5,19 +5,21 @@ import { IconCheck, IconWallet } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
+  BILLING_CYCLES,
+  getPlanDisplayName,
   getSubscriptionUpiUrl,
   PAYMENT_UPI_ID,
-  PLAN_PRICING,
+  SEATSETU_PLAN,
 } from "@/lib/billing";
 import { SubscriptionSummary } from "@/lib/subscription";
-import { SubscriptionPlan } from "@/lib/types";
+import { BillingCycle, SubscriptionPlan } from "@/lib/types";
 
 interface PlanPickerProps {
   libraryName: string;
   userEmail?: string;
   currentPlan?: SubscriptionPlan;
   summary?: SubscriptionSummary | null;
-  defaultSelectedPlan?: "basic" | "pro";
+  defaultCycle?: BillingCycle;
 }
 
 export function PlanPicker({
@@ -25,117 +27,129 @@ export function PlanPicker({
   userEmail,
   currentPlan,
   summary,
-  defaultSelectedPlan,
+  defaultCycle = "monthly",
 }: PlanPickerProps) {
-  const { t } = useLanguage();
-  const initialPlan: "basic" | "pro" =
-    defaultSelectedPlan ?? (currentPlan === "basic" ? "pro" : "pro");
-  const [selectedPlan, setSelectedPlan] = useState<"basic" | "pro">(
-    initialPlan
-  );
+  const { t, lang } = useLanguage();
+  const [cycle, setCycle] = useState<BillingCycle>(defaultCycle);
 
   const hasUpi = PAYMENT_UPI_ID.trim().length > 0;
-  const chosenPricing = PLAN_PRICING[selectedPlan];
-  const chosenUpiUrl = getSubscriptionUpiUrl(selectedPlan, libraryName);
+  const chosenCycle = BILLING_CYCLES[cycle];
+  const chosenUpiUrl = getSubscriptionUpiUrl(cycle, libraryName);
   const hasTrialDaysLeft =
     summary?.status === "trial" && (summary.daysRemaining ?? 0) > 0;
 
-  const planTagline: Record<"basic" | "pro", string> = {
-    basic: t.landing.basicTagline,
-    pro: t.landing.proTagline,
-  };
-
-  const planFeatures: Record<"basic" | "pro", string[]> = {
-    basic: t.billing.basicFeatures,
-    pro: t.billing.proFeatures,
-  };
+  const isYearly = cycle === "yearly";
+  const allFeatures = t.billing.singlePlanFeatures;
 
   return (
     <div>
-      <div className="grid gap-3.5 sm:grid-cols-2 sm:gap-4">
-        {(["basic", "pro"] as const).map((planKey) => {
-          const info = PLAN_PRICING[planKey];
-          const isSelected = selectedPlan === planKey;
-          const isCurrentPaid =
-            currentPlan === planKey && summary?.status === "active";
-
-          return (
-            <button
-              key={planKey}
-              type="button"
-              onClick={() => setSelectedPlan(planKey)}
-              aria-pressed={isSelected}
-              className={`flex flex-col rounded-2xl p-4 text-left transition sm:p-5 ${
-                isSelected
-                  ? "border-2 border-teal-700 bg-white ring-2 ring-teal-700/10"
-                  : "border border-[#E7E2D9] bg-[#FAF7F2]/60 hover:border-[#D6CFC2] hover:bg-white"
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <h3 className="text-base font-semibold text-[#1C1917]">
-                  {info.name}
-                </h3>
-                <div className="flex items-center gap-1.5">
-                  {isCurrentPaid && (
-                    <span className="rounded-full bg-[#EFFAF5] px-2 py-0.5 text-[10px] font-semibold text-[#065F46]">
-                      {t.common.current}
-                    </span>
-                  )}
-                  {planKey === "pro" && !isCurrentPaid && (
-                    <span className="rounded-full bg-[#B45309] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                      {t.common.popular}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <p className="mt-1 text-xs text-[#57534E]">
-                {planTagline[planKey]}
-              </p>
-
-              <div className="mt-3.5 flex items-baseline gap-1">
-                <span className="font-display text-3xl font-semibold text-[#1C1917]">
-                  ₹{info.price}
-                </span>
-                <span className="text-xs font-medium text-[#57534E]">
-                  {t.common.monthUnit}
-                </span>
-              </div>
-
-              <ul className="mt-4 flex-1 space-y-2 text-xs text-[#44403C]">
-                {planFeatures[planKey].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div
-                className={`mt-4 flex w-full items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                  isSelected
-                    ? "border-[#CCE3DF] bg-[#EEF6F4] text-teal-900"
-                    : "border-[#E7E2D9] bg-white text-[#57534E]"
-                }`}
-              >
-                {isSelected
-                  ? t.billing.selectedLabel(info.name, info.price)
-                  : t.billing.selectLabel(info.name)}
-              </div>
-            </button>
-          );
-        })}
+      {/* Billing Cycle Toggle */}
+      <div className="mb-4 flex items-center justify-center">
+        <div
+          className="inline-flex rounded-xl border border-[#E7E2D9] bg-[#F4EFE6] p-1"
+          role="group"
+          aria-label="Billing cycle"
+        >
+          <button
+            type="button"
+            onClick={() => setCycle("monthly")}
+            className={`min-h-[38px] rounded-lg px-4 text-xs font-semibold transition ${
+              !isYearly
+                ? "bg-white text-[#1C1917] shadow-xs"
+                : "text-[#57534E] hover:text-[#1C1917]"
+            }`}
+          >
+            {lang === "hinglish" ? "Monthly · ₹499" : "Monthly · ₹499"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setCycle("yearly")}
+            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition ${
+              isYearly
+                ? "bg-white text-[#1C1917] shadow-xs"
+                : "text-[#57534E] hover:text-[#1C1917]"
+            }`}
+          >
+            <span>{lang === "hinglish" ? "Yearly · ₹4,990" : "Yearly · ₹4,990"}</span>
+            <span className="rounded-full bg-[#EFFAF5] px-1.5 py-0.5 text-[10px] font-bold text-[#065F46]">
+              {lang === "hinglish" ? "2 mo free" : "Save ₹998"}
+            </span>
+          </button>
+        </div>
       </div>
 
+      {/* Single Plan Card */}
+      <div className="relative rounded-2xl border-2 border-teal-700 bg-white p-5 shadow-[0_8px_28px_rgba(15,118,110,0.08)] sm:p-6">
+        <span className="inline-flex items-center rounded-full bg-[#B45309] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+          {lang === "hinglish" ? "Launch Offer" : "Launch Offer"}
+        </span>
+
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-semibold text-[#1C1917]">
+              {SEATSETU_PLAN.name}
+            </h3>
+            <p className="mt-0.5 text-xs text-[#57534E]">
+              {lang === "hinglish"
+                ? "Ek hi plan — saare features, unlimited seats."
+                : "One simple plan — every feature unlocked, unlimited seats."}
+            </p>
+          </div>
+          {summary?.status === "active" && currentPlan && (
+            <span className="rounded-full bg-[#EFFAF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
+              {t.common.current}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-baseline gap-2">
+          <span className="text-base font-medium text-[#78716C] line-through">
+            ₹{chosenCycle.regularPrice.toLocaleString("en-IN")}
+          </span>
+          <span className="font-display text-4xl font-semibold tracking-tight text-[#1C1917]">
+            ₹{chosenCycle.price.toLocaleString("en-IN")}
+          </span>
+          <span className="text-xs font-medium text-[#57534E]">
+            {isYearly
+              ? lang === "hinglish"
+                ? "/saal"
+                : "/year"
+              : t.common.monthUnit}
+          </span>
+        </div>
+        {isYearly && (
+          <p className="mt-1 text-xs font-medium text-[#065F46]">
+            {lang === "hinglish"
+              ? "Sirf ₹416/mahina — 2 mahine free milte hain!"
+              : "Works out to ₹416/month — 2 months free!"}
+          </p>
+        )}
+
+        <ul className="mt-5 grid gap-2 text-xs text-[#44403C] sm:grid-cols-2">
+          {allFeatures.map((item) => (
+            <li key={item} className="flex items-start gap-2">
+              <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-700" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* UPI Payment Box */}
       <div className="mt-5 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] p-4 text-sm text-[#134E4A]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-semibold">
-              {chosenPricing.name} Plan — ₹{chosenPricing.price}
-              {t.common.monthUnit}
+              {SEATSETU_PLAN.name} ({chosenCycle.label}) — ₹
+              {chosenCycle.price.toLocaleString("en-IN")}
             </p>
             <p className="mt-0.5 text-xs text-[#115E59]">
               {hasTrialDaysLeft
                 ? t.billing.trialCarryOver(summary.daysRemaining)
+                : isYearly
+                ? lang === "hinglish"
+                  ? "Payment verify hote hi plan 12 mahine ke liye activate/extend ho jayega."
+                  : "Your plan activates or extends for 12 months once payment is verified."
                 : t.billing.verifyNote}
             </p>
           </div>
@@ -145,7 +159,7 @@ export function PlanPicker({
               className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
             >
               <IconWallet className="h-4 w-4" />
-              {t.billing.payWithUpi(chosenPricing.price)}
+              {t.billing.payWithUpi(chosenCycle.price)}
             </a>
           )}
         </div>
@@ -158,7 +172,7 @@ export function PlanPicker({
                 <code className="rounded bg-white px-1.5 py-0.5 font-semibold text-[#115E59]">
                   {PAYMENT_UPI_ID}
                 </code>{" "}
-                {t.billing.step1Amount(chosenPricing.price)}
+                {t.billing.step1Amount(chosenCycle.price)}
               </p>
               <p>{t.billing.step2(userEmail ?? "—", libraryName)}</p>
               <p>{t.billing.step3}</p>
@@ -198,7 +212,7 @@ export function PlanPickerModal({
   if (summary?.status === "trial") {
     subtitle = t.billing.planPickerSubtitleTrial(summary.daysRemaining);
   } else if (summary?.status === "active" && currentPlan) {
-    const label = currentPlan === "pro" ? "Pro" : "Basic";
+    const label = getPlanDisplayName(currentPlan);
     subtitle = t.billing.planPickerSubtitleActive(
       label,
       summary.daysRemaining,

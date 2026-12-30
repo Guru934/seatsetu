@@ -1,4 +1,5 @@
 import { DEMO_JOIN_CODE } from "./join-utils";
+import { getDemoStaticAttendanceCode } from "./attendance";
 import { resolveMonthlyDueDate } from "./date";
 import { createSeedState } from "./seed";
 import { AppState, Block, SeatRow, ShiftConfig } from "./types";
@@ -118,10 +119,18 @@ export function loadState(): AppState {
       settings: {
         ...parsed.settings,
         joinCode: parsed.settings.joinCode || DEMO_JOIN_CODE,
+        attendanceCode:
+          parsed.settings.attendanceCode ||
+          getDemoStaticAttendanceCode(parsed.settings.joinCode || DEMO_JOIN_CODE),
+        reportDay:
+          typeof parsed.settings.reportDay === "number"
+            ? parsed.settings.reportDay
+            : 0,
       },
       students: parsed.students.map((s) => ({
         ...s,
         feeDueDate: resolveMonthlyDueDate(s.joinDate, s.feeDueDate),
+        portalToken: s.portalToken || `demo-token-${s.id}`,
       })),
       leftStudents: Array.isArray(parsed.leftStudents)
         ? parsed.leftStudents
@@ -129,6 +138,9 @@ export function loadState(): AppState {
       joinRequests: Array.isArray(parsed.joinRequests)
         ? parsed.joinRequests
         : [],
+      attendance: Array.isArray(parsed.attendance)
+        ? parsed.attendance
+        : createSeedState().attendance,
     };
   } catch {
     return createSeedState();

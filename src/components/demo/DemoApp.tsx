@@ -11,6 +11,7 @@ import {
   IconBarChart,
   IconCheck,
   IconChevronRight,
+  IconClock,
   IconDashboard,
   IconGrid,
   IconHome,
@@ -23,13 +24,21 @@ import {
   IconSettings,
   IconSparkle,
   IconUsers,
+  IconWhatsApp,
 } from "@/components/Icons";
+import {
+  buildPortalLinkWhatsAppUrl,
+  generatePortalToken,
+  getISTDateISO,
+  getPortalUrl,
+} from "@/lib/attendance";
 import { addMonths, formatMonthLabel, todayISO } from "@/lib/date";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
 import { generateId, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
   AppState,
+  AttendanceRecord,
   JoinRequest,
   JoinRequestStatus,
   LibrarySettings,
@@ -40,6 +49,7 @@ import {
   SubscriptionPlan,
   WaitingEntry,
 } from "@/lib/types";
+import { AttendanceView } from "./AttendanceView";
 import { DashboardView } from "./DashboardView";
 import { FeesView } from "./FeesView";
 import { JoinRequestsView } from "./JoinRequestsView";
@@ -54,6 +64,7 @@ type TabId =
   | "dashboard"
   | "seats"
   | "students"
+  | "attendance"
   | "fees"
   | "waiting"
   | "requests"
@@ -61,7 +72,7 @@ type TabId =
   | "settings";
 
 const PRIMARY_MOBILE_TABS: TabId[] = ["dashboard", "seats", "students", "fees"];
-const MORE_SHEET_TABS: TabId[] = ["requests", "waiting", "reports", "settings"];
+const MORE_SHEET_TABS: TabId[] = ["attendance", "requests", "waiting", "reports", "settings"];
 
 export interface DemoAppSupabaseHandlers {
   onSaveSettings: (
@@ -83,6 +94,13 @@ export interface DemoAppSupabaseHandlers {
     decidedStudentId?: string
   ) => Promise<void>;
   onDeleteJoinRequest?: (requestId: string) => Promise<void>;
+  onCheckIn?: (
+    studentId: string,
+    attendanceDate: string,
+    source: "manual" | "kiosk"
+  ) => Promise<AttendanceRecord>;
+  onCheckOut?: (attendanceId: string) => Promise<AttendanceRecord>;
+  onResetPortalToken?: (studentId: string) => Promise<string>;
 }
 
 export interface DemoAppProps {
@@ -109,13 +127,14 @@ export function DemoApp({
   onOpenPlanPicker,
 }: DemoAppProps = {}) {
   const isLive = mode === "supabase";
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const searchParams = useSearchParams();
   const initialTabParam = searchParams.get("tab") as TabId | null;
   const validTabs: TabId[] = [
     "dashboard",
     "seats",
     "students",
+    "attendance",
     "fees",
     "waiting",
     "requests",
@@ -132,6 +151,7 @@ export function DemoApp({
     { id: "dashboard", label: t.nav.dashboard, shortLabel: t.nav.dashboardShort, icon: IconDashboard },
     { id: "seats", label: t.nav.seats, shortLabel: t.nav.seatsShort, icon: IconGrid },
     { id: "students", label: t.nav.students, shortLabel: t.nav.studentsShort, icon: IconUsers },
+    { id: "attendance", label: t.nav.attendance, shortLabel: t.nav.attendanceShort, icon: IconClock },
     { id: "fees", label: t.nav.fees, shortLabel: t.nav.feesShort, icon: IconRupee },
     { id: "requests", label: t.nav.joinRequests, shortLabel: t.nav.joinRequestsShort, icon: IconInbox },
     { id: "waiting", label: t.nav.waiting, shortLabel: t.nav.waitingShort, icon: IconList },
@@ -164,6 +184,8 @@ export function DemoApp({
     notes?: string;
   } | null>(null);
   const [pendingWaitingId, setPendingWaitingId] = useState<string | null>(null);
+  const [newStudentPortalPrompt, setNewStudentPortalPrompt] =
+    useState<Student | null>(null);
 
   useEffect(() => {
     if (isLive) {
@@ -230,6 +252,7 @@ export function DemoApp({
       const studentPayload: Student = {
         ...data,
         id: existingId ?? generateId("st"),
+        portalToken: data.portalToken || generatePortalToken(),
       };
       supabaseHandlers
         .onSaveStudent(studentPayload)
@@ -258,6 +281,9 @@ export function DemoApp({
               ? t.appShell.studentUpdated(data.name)
               : t.appShell.studentAssigned(data.name, label, shiftName)
           );
+          if (!existingId && savedStudent.portalToken) {
+            setNewStudentPortalPrompt(savedStudent);
+          }
         })
         .catch((err) => {
           showToast(
@@ -271,12 +297,20 @@ export function DemoApp({
       return;
     }
 
+    const demoStudent: Student = existingId
+      ? { ...data, id: existingId }
+      : {
+          ...data,
+          id: generateId("st"),
+          portalToken: data.portalToken?.startsWith("demo-token-")
+            ? data.portalToken
+            : `demo-token-${generatePortalToken().slice(0, 12)}`,
+        };
+
     updateState((prev) => {
       const students = existingId
-        ? prev.students.map((s) =>
-            s.id === existingId ? { ...data, id: existingId } : s
-          )
-        : [...prev.students, { ...data, id: generateId("st") }];
+        ? prev.students.map((s) => (s.id === existingId ? demoStudent : s))
+        : [...prev.students, demoStudent];
 
       const waitingList = waitingToRemove
         ? prev.waitingList.filter((w) => w.id !== waitingToRemove)
@@ -290,6 +324,9 @@ export function DemoApp({
         ? t.appShell.studentUpdated(data.name)
         : t.appShell.studentAssigned(data.name, label, shiftName)
     );
+    if (!existingId && demoStudent.portalToken) {
+      setNewStudentPortalPrompt(demoStudent);
+    }
     setEditingStudent(null);
     setPrefillStudent(null);
     setPendingWaitingId(null);
@@ -619,6 +656,109 @@ export function DemoApp({
     }));
   }
 
+  function handleCheckIn(student: Student, source: "manual" | "kiosk" = "manual") {
+    const today = getISTDateISO();
+    if (isLive && supabaseHandlers?.onCheckIn) {
+      supabaseHandlers
+        .onCheckIn(student.id, today, source)
+        .then((rec) => {
+          setState((prev) =>
+            prev ? { ...prev, attendance: [rec, ...(prev.attendance ?? [])] } : prev
+          );
+          showToast(`${student.name} checked in.`);
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    const rec: AttendanceRecord = {
+      id: generateId("att"),
+      studentId: student.id,
+      attendanceDate: today,
+      checkIn: new Date().toISOString(),
+      checkOut: null,
+      source,
+    };
+    updateState((prev) => ({
+      ...prev,
+      attendance: [rec, ...(prev.attendance ?? [])],
+    }));
+    showToast(`${student.name} checked in.`);
+  }
+
+  function handleCheckOut(record: AttendanceRecord) {
+    if (isLive && supabaseHandlers?.onCheckOut) {
+      supabaseHandlers
+        .onCheckOut(record.id)
+        .then((updated) => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  attendance: (prev.attendance ?? []).map((r) =>
+                    r.id === record.id ? updated : r
+                  ),
+                }
+              : prev
+          );
+          showToast("Checked out.");
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    updateState((prev) => ({
+      ...prev,
+      attendance: (prev.attendance ?? []).map((r) =>
+        r.id === record.id ? { ...r, checkOut: nowIso } : r
+      ),
+    }));
+    showToast("Checked out.");
+  }
+
+  function handleResetPortalToken(student: Student) {
+    const ok = window.confirm(
+      `Reset personal portal link for ${student.name}? The old link will stop working.`
+    );
+    if (!ok) return;
+
+    if (isLive && supabaseHandlers?.onResetPortalToken) {
+      supabaseHandlers
+        .onResetPortalToken(student.id)
+        .then((nextToken) => {
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === student.id ? { ...s, portalToken: nextToken } : s
+                  ),
+                }
+              : prev
+          );
+          showToast(`Portal link reset for ${student.name}.`);
+        })
+        .catch((err) => {
+          showToast(err instanceof Error ? err.message : t.admin.toastError);
+        });
+      return;
+    }
+
+    const nextToken = `demo-token-${generatePortalToken().slice(0, 12)}`;
+    updateState((prev) => ({
+      ...prev,
+      students: prev.students.map((s) =>
+        s.id === student.id ? { ...s, portalToken: nextToken } : s
+      ),
+    }));
+    showToast(`Portal link reset for ${student.name}.`);
+  }
+
   function handleAssignNewToSeat(
     blockId: string,
     seatNumber: number,
@@ -945,6 +1085,18 @@ export function DemoApp({
               }}
               onDeleteStudent={handleDeleteStudent}
               onMarkPaid={(st) => handleMarkPaid(st, "UPI")}
+              onResetPortalToken={handleResetPortalToken}
+              onCopyToast={showToast}
+            />
+          )}
+
+          {tab === "attendance" && (
+            <AttendanceView
+              state={state}
+              libraryId={libraryId}
+              isDemo={!isLive}
+              onCheckIn={handleCheckIn}
+              onCheckOut={handleCheckOut}
             />
           )}
 
@@ -964,6 +1116,7 @@ export function DemoApp({
           {tab === "requests" && (
             <JoinRequestsView
               state={state}
+              isDemo={!isLive}
               onApproveRequest={handleApproveJoinRequest}
               onRejectRequest={(r) => handleSetJoinRequestStatus(r, "rejected")}
               onBlockRequest={(r) => handleSetJoinRequestStatus(r, "blocked")}
@@ -1169,6 +1322,53 @@ export function DemoApp({
         initialValues={prefillStudent}
         onSave={handleSaveStudent}
       />
+
+      {/* Post-admission ready WhatsApp Portal Link modal */}
+      <Modal
+        open={newStudentPortalPrompt !== null}
+        onClose={() => setNewStudentPortalPrompt(null)}
+        title={
+          lang === "hinglish"
+            ? "Student Admission Ho Gaya!"
+            : "Student Added!"
+        }
+        subtitle={
+          newStudentPortalPrompt
+            ? lang === "hinglish"
+              ? `${newStudentPortalPrompt.name} ko unka personal portal link WhatsApp par ek baar bhej dein — seat, fee, UPI, study hours aur attendance wahi dikhenge.`
+              : `Send ${newStudentPortalPrompt.name} their personal portal link once on WhatsApp — seat, fee, UPI, study hours & attendance auto-update there.`
+            : ""
+        }
+      >
+        {newStudentPortalPrompt?.portalToken && (
+          <div className="space-y-3">
+            <a
+              href={buildPortalLinkWhatsAppUrl(
+                newStudentPortalPrompt,
+                getPortalUrl(newStudentPortalPrompt.portalToken),
+                state.settings,
+                lang
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setNewStudentPortalPrompt(null)}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <IconWhatsApp className="h-4.5 w-4.5" />
+              {lang === "hinglish"
+                ? "Portal Link WhatsApp par Bhejein"
+                : "Send Portal Link on WhatsApp"}
+            </a>
+            <button
+              type="button"
+              onClick={() => setNewStudentPortalPrompt(null)}
+              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white text-xs font-semibold text-[#44403C] hover:bg-[#FAF7F2]"
+            >
+              {lang === "hinglish" ? "Baad me" : "Later"}
+            </button>
+          </div>
+        )}
+      </Modal>
 
       {/* Toast Notification */}
       {toast && (

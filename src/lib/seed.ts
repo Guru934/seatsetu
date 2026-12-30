@@ -1,8 +1,10 @@
+import { getDemoStaticAttendanceCode, getISTDateISO } from "./attendance";
 import { addDays, formatMonthLabel, todayISO } from "./date";
 import { DEMO_JOIN_CODE } from "./join-utils";
 import { DEFAULT_WHATSAPP_TEMPLATE, makeSeatId } from "./seat-utils";
 import {
   AppState,
+  AttendanceRecord,
   JoinRequest,
   LibrarySettings,
   PaymentRecord,
@@ -22,6 +24,9 @@ export function createDefaultSettings(): LibrarySettings {
     upiId: "nalandalibrary@upi",
     whatsappTemplate: DEFAULT_WHATSAPP_TEMPLATE,
     joinCode: DEMO_JOIN_CODE,
+    attendanceCode: getDemoStaticAttendanceCode(DEMO_JOIN_CODE),
+    reportDay: 0, // Sunday
+    kioskPin: "1234",
     blocks: [
       {
         id: DEFAULT_BLOCK_ID,
@@ -78,12 +83,13 @@ export function createDefaultSettings(): LibrarySettings {
 }
 
 function seedStudent(
-  s: Omit<Student, "blockId" | "seatId">
+  s: Omit<Student, "blockId" | "seatId" | "portalToken">
 ): Student {
   return {
     ...s,
     blockId: DEFAULT_BLOCK_ID,
     seatId: makeSeatId(DEFAULT_BLOCK_ID, s.seatNumber),
+    portalToken: `demo-token-${s.id}`,
   };
 }
 
@@ -623,6 +629,47 @@ export function createSeedState(): AppState {
     },
   ];
 
+  const todayIST = getISTDateISO();
+  const makeISTTime = (dateISO: string, hour: number, minute: number) =>
+    new Date(`${dateISO}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:30`).toISOString();
+
+  const attendance: AttendanceRecord[] = [];
+  const streakProfiles: { id: string; days: number[]; startH: number; endH: number; insideToday?: boolean }[] = [
+    { id: "st-1", days: [0, 1, 2, 3, 4, 5, 6], startH: 6, endH: 12, insideToday: true },
+    { id: "st-2", days: [0, 1, 2, 4, 5], startH: 6, endH: 11, insideToday: false },
+    { id: "st-3", days: [0, 1, 2, 3, 4], startH: 7, endH: 12, insideToday: true },
+    { id: "st-4", days: [1, 2, 3, 5, 6], startH: 6, endH: 12, insideToday: false },
+    { id: "st-5", days: [0, 1, 2, 3], startH: 6, endH: 11, insideToday: true },
+    { id: "st-6", days: [0, 1, 2, 3, 4, 5], startH: 6, endH: 12, insideToday: false },
+    { id: "st-9", days: [0, 1, 2, 3, 4, 5, 6], startH: 12, endH: 18, insideToday: true },
+    { id: "st-10", days: [1, 2, 3, 4], startH: 13, endH: 18, insideToday: false },
+    { id: "st-14", days: [0, 2, 3, 5], startH: 12, endH: 17, insideToday: false },
+    { id: "st-17", days: [0, 1, 2, 3, 4, 5, 6], startH: 7, endH: 19, insideToday: true },
+    { id: "st-18", days: [0, 1, 2, 3, 4], startH: 8, endH: 18, insideToday: false },
+    { id: "st-19", days: [0, 1, 2, 3, 4, 5], startH: 7, endH: 17, insideToday: true },
+    { id: "st-20", days: [0, 1, 2, 4, 5, 6], startH: 8, endH: 18, insideToday: false },
+    { id: "st-21", days: [1, 2, 3, 4, 5], startH: 7, endH: 16, insideToday: false },
+  ];
+
+  let attCounter = 1;
+  for (const prof of streakProfiles) {
+    for (const dayAgo of prof.days) {
+      const dateStr = addDays(todayIST, -dayAgo);
+      const isLiveToday = dayAgo === 0 && prof.insideToday;
+      const isSampleFlagged = prof.id === "st-14" && dayAgo === 0;
+      attendance.push({
+        id: `att-${attCounter++}`,
+        studentId: prof.id,
+        attendanceDate: dateStr,
+        checkIn: makeISTTime(dateStr, prof.startH, (attCounter * 7) % 25),
+        checkOut: isLiveToday ? null : makeISTTime(dateStr, prof.endH, (attCounter * 11) % 30),
+        source: attCounter % 5 === 0 ? "manual" : "qr",
+        flagged: isSampleFlagged,
+        flagReason: isSampleFlagged ? "Outside shift (12:00–18:00)" : null,
+      });
+    }
+  }
+
   return {
     settings: createDefaultSettings(),
     students,
@@ -630,5 +677,6 @@ export function createSeedState(): AppState {
     payments,
     waitingList,
     joinRequests,
+    attendance,
   };
 }

@@ -15,8 +15,11 @@ import {
   deleteStudent,
   loadLibraryState,
   OnboardingInput,
+  recordManualCheckIn,
+  recordManualCheckOut,
   recordPayment,
   removeWaitingEntry,
+  resetStudentPortalToken,
   saveSettings,
   updateJoinRequestStatus,
   upsertStudent,
@@ -166,6 +169,12 @@ export function AppShell() {
         ),
       onDeleteJoinRequest: (requestId) =>
         deleteJoinRequest(supabase, libraryId, requestId),
+      onCheckIn: (studentId, attendanceDate, source) =>
+        recordManualCheckIn(supabase, libraryId, studentId, attendanceDate, source),
+      onCheckOut: (attendanceId) =>
+        recordManualCheckOut(supabase, libraryId, attendanceId),
+      onResetPortalToken: (studentId) =>
+        resetStudentPortalToken(supabase, libraryId, studentId),
     };
   }, [libraryId]);
 

@@ -3,6 +3,8 @@ import { resolveMonthlyDueDate, todayISO } from "./date";
 import { makeSeatId } from "./seat-utils";
 import {
   AppState,
+  AttendanceRecord,
+  AttendanceSource,
   Block,
   ExamTarget,
   ExtraSeat,
@@ -54,6 +56,8 @@ interface LibraryRow {
   upi_id: string;
   whatsapp_template?: string | null;
   join_code?: string | null;
+  report_day?: number | null;
+  kiosk_pin?: string | null;
 }
 
 interface BlockRow {
@@ -95,6 +99,19 @@ interface StudentRow {
   gender?: string | null;
   notes: string | null;
   status: string;
+  portal_token?: string | null;
+}
+
+interface AttendanceDbRow {
+  id: string;
+  library_id: string;
+  student_id: string;
+  attendance_date: string;
+  check_in: string;
+  check_out: string | null;
+  source: string;
+  flagged?: boolean | null;
+  flag_reason?: string | null;
 }
 
 interface PaymentRow {
@@ -207,7 +224,40 @@ function mapStudent(row: StudentRow): Student {
     examTarget: row.exam_target as ExamTarget,
     gender: mapGender(row.gender),
     notes: row.notes ?? undefined,
+    portalToken: row.portal_token ?? undefined,
   };
+}
+
+function mapAttendance(row: AttendanceDbRow): AttendanceRecord {
+  const source: AttendanceSource =
+    row.source === "manual" || row.source === "kiosk" ? row.source : "qr";
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    attendanceDate: row.attendance_date,
+    checkIn: row.check_in,
+    checkOut: row.check_out,
+    source,
+    flagged: Boolean(row.flagged),
+    flagReason: row.flag_reason ?? null,
+  };
+}
+
+export async function loadAttendance(
+  supabase: SupabaseClient,
+  libraryId: string
+): Promise<AttendanceRecord[]> {
+  const { data, error } = await supabase
+    .from("attendance")
+    .select("*")
+    .eq("library_id", libraryId)
+    .order("check_in", { ascending: false })
+    .limit(1000);
+  if (error) {
+    // Gracefully handle case where migration 0008 hasn't been applied yet
+    return [];
+  }
+  return ((data ?? []) as AttendanceDbRow[]).map(mapAttendance);
 }
 
 function mapPayment(row: PaymentRow): PaymentRecord {
@@ -283,7 +333,9 @@ export async function loadJoinRequests(
 
 function mapSubscription(row: SubscriptionRow): SubscriptionInfo {
   const plan: SubscriptionPlan =
-    row.plan === "basic" || row.plan === "pro" ? row.plan : "trial";
+    row.plan === "standard" || row.plan === "basic" || row.plan === "pro"
+      ? row.plan
+      : "trial";
   return {
     libraryId: row.library_id,
     plan,
@@ -353,6 +405,7 @@ export async function loadLibraryState(
     waitingRes,
     subscription,
     joinRequests,
+    attendance,
   ] = await Promise.all([
     supabase
       .from("blocks")
@@ -378,6 +431,7 @@ export async function loadLibraryState(
       .order("created_at", { ascending: true }),
     loadSubscription(supabase, libraryId),
     loadJoinRequests(supabase, libraryId),
+    loadAttendance(supabase, libraryId),
   ]);
 
   if (blocksRes.error) throw blocksRes.error;
@@ -400,6 +454,8 @@ export async function loadLibraryState(
     upiId: library.upi_id ?? "",
     whatsappTemplate: library.whatsapp_template ?? undefined,
     joinCode: library.join_code ?? undefined,
+    reportDay: typeof library.report_day === "number" ? library.report_day : 0,
+    kioskPin: library.kiosk_pin ?? undefined,
     blocks,
     shifts,
   };
@@ -422,6 +478,7 @@ export async function loadLibraryState(
       payments: ((paymentsRes.data ?? []) as PaymentRow[]).map(mapPayment),
       waitingList: ((waitingRes.data ?? []) as WaitingRow[]).map(mapWaiting),
       joinRequests,
+      attendance,
     },
   };
 }
@@ -553,6 +610,8 @@ export async function saveSettings(
       owner_phone: next.ownerPhone,
       upi_id: next.upiId,
       whatsapp_template: next.whatsappTemplate?.trim() || null,
+      report_day: typeof next.reportDay === "number" ? next.reportDay : 0,
+      kiosk_pin: next.kioskPin?.trim() ? next.kioskPin.trim() : null,
     })
     .eq("id", libraryId);
 
@@ -877,4 +936,60 @@ export async function submitPublicJoinRequest(
     ok: false,
     error: (obj.error as SubmitJoinRequestResult extends { ok: false; error: infer E } ? E : never) ?? "unknown",
   };
+}
+
+// --- Phase 11: Attendance & Student Portal Owner Helpers ---
+
+export async function recordManualCheckIn(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string,
+  attendanceDate: string,
+  source: AttendanceSource = "manual"
+): Promise<AttendanceRecord> {
+  const { data, error } = await supabase
+    .from("attendance")
+    .insert({
+      library_id: libraryId,
+      student_id: studentId,
+      attendance_date: attendanceDate,
+      check_in: new Date().toISOString(),
+      check_out: null,
+      source,
+    })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapAttendance(data as AttendanceDbRow);
+}
+
+export async function recordManualCheckOut(
+  supabase: SupabaseClient,
+  libraryId: string,
+  attendanceId: string
+): Promise<AttendanceRecord> {
+  const { data, error } = await supabase
+    .from("attendance")
+    .update({ check_out: new Date().toISOString() })
+    .eq("library_id", libraryId)
+    .eq("id", attendanceId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return mapAttendance(data as AttendanceDbRow);
+}
+
+export async function resetStudentPortalToken(
+  supabase: SupabaseClient,
+  libraryId: string,
+  studentId: string
+): Promise<string> {
+  const nextToken = makeUuid().replace(/-/g, "");
+  const { error } = await supabase
+    .from("students")
+    .update({ portal_token: nextToken })
+    .eq("library_id", libraryId)
+    .eq("id", studentId);
+  if (error) throw error;
+  return nextToken;
 }

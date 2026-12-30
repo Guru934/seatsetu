@@ -43,11 +43,11 @@ interface BlockAggRow {
   seat_count: number;
 }
 
-function addOneMonth(date: Date): Date {
+function addMonthsToDate(date: Date, months: number): Date {
   const result = new Date(date.getTime());
   const originalDay = result.getDate();
   result.setDate(1);
-  result.setMonth(result.getMonth() + 1);
+  result.setMonth(result.getMonth() + months);
   const lastDay = new Date(
     result.getFullYear(),
     result.getMonth() + 1,
@@ -58,12 +58,13 @@ function addOneMonth(date: Date): Date {
 }
 
 /**
- * Computes new paid period end = greatest(now, trial_ends_at, current_period_end) + 1 month.
+ * Computes new paid period end = greatest(now, trial_ends_at, current_period_end) + months.
  * Ensures remaining trial days are preserved and added to the paid period.
  */
 export function computeNextPeriodEnd(
   trialEndsAt: string | null,
   currentPeriodEnd: string | null,
+  months: number = 1,
   now: Date = new Date()
 ): Date {
   let maxMs = now.getTime();
@@ -75,7 +76,7 @@ export function computeNextPeriodEnd(
     const pMs = new Date(currentPeriodEnd).getTime();
     if (Number.isFinite(pMs) && pMs > maxMs) maxMs = pMs;
   }
-  return addOneMonth(new Date(maxMs));
+  return addMonthsToDate(new Date(maxMs), months);
 }
 
 /**
@@ -242,15 +243,19 @@ export async function loadAdminDashboard(
 export async function activateLibraryPlan(
   supabase: SupabaseClient,
   row: Pick<AdminLibraryRow, "id" | "trialEndsAt" | "currentPeriodEnd">,
-  plan: "basic" | "pro"
+  months: 1 | 12 = 1
 ): Promise<string> {
-  const nextEnd = computeNextPeriodEnd(row.trialEndsAt, row.currentPeriodEnd);
+  const nextEnd = computeNextPeriodEnd(
+    row.trialEndsAt,
+    row.currentPeriodEnd,
+    months
+  );
   const nextEndIso = nextEnd.toISOString();
 
   const { data, error } = await supabase
     .from("subscriptions")
     .update({
-      plan,
+      plan: "standard",
       current_period_end: nextEndIso,
     })
     .eq("library_id", row.id)

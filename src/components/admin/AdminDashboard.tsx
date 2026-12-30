@@ -22,6 +22,7 @@ import {
   extendLibraryTrial,
   loadAdminDashboard,
 } from "@/lib/admin";
+import { getPlanDisplayName } from "@/lib/billing";
 import { formatINR } from "@/lib/date";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { AdminDashboardData, AdminLibraryRow } from "@/lib/types";
@@ -29,8 +30,8 @@ import { AdminDashboardData, AdminLibraryRow } from "@/lib/types";
 type StatusFilter = "all" | "trial" | "active" | "expired";
 
 type PendingAction =
-  | { type: "basic"; library: AdminLibraryRow }
-  | { type: "pro"; library: AdminLibraryRow }
+  | { type: "monthly"; library: AdminLibraryRow }
+  | { type: "yearly"; library: AdminLibraryRow }
   | { type: "trial7"; library: AdminLibraryRow };
 
 function formatShortDate(iso: string | null): string {
@@ -156,7 +157,7 @@ export function AdminDashboard() {
     if (row.status === "active") {
       return (
         <span className="inline-flex rounded-full border border-emerald-200 bg-[#EFFAF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
-          {row.plan === "pro" ? t.admin.badgeProActive : t.admin.badgeBasicActive}
+          {getPlanDisplayName(row.plan, true)}
         </span>
       );
     }
@@ -171,7 +172,7 @@ export function AdminDashboard() {
       <span className="inline-flex rounded-full border border-rose-200 bg-[#FDF0F2] px-2.5 py-0.5 text-[11px] font-semibold text-[#881337]">
         {row.plan === "trial"
           ? t.admin.badgeTrialExpired
-          : t.admin.badgePlanExpired(row.plan === "pro" ? "Pro" : "Basic")}
+          : t.admin.badgePlanExpired(getPlanDisplayName(row.plan))}
       </span>
     );
   }
@@ -185,13 +186,14 @@ export function AdminDashboard() {
     setFeedback(null);
     try {
       const { library, type } = pendingAction;
-      if (type === "basic" || type === "pro") {
-        const nextIso = await activateLibraryPlan(supabase, library, type);
+      if (type === "monthly" || type === "yearly") {
+        const months = type === "yearly" ? 12 : 1;
+        const nextIso = await activateLibraryPlan(supabase, library, months);
         setFeedback({
           type: "success",
           text: t.admin.toastActivated(
             library.name,
-            type === "pro" ? "Pro" : "Basic",
+            type === "yearly" ? "SeatSetu (1y)" : "SeatSetu (1m)",
             formatShortDate(nextIso)
           ),
         });
@@ -300,7 +302,8 @@ export function AdminDashboard() {
       : formatShortDate(
           computeNextPeriodEnd(
             pendingAction.library.trialEndsAt,
-            pendingAction.library.currentPeriodEnd
+            pendingAction.library.currentPeriodEnd,
+            pendingAction.type === "yearly" ? 12 : 1
           ).toISOString()
         )
     : null;
@@ -578,20 +581,20 @@ export function AdminDashboard() {
                           <button
                             type="button"
                             onClick={() =>
-                              setPendingAction({ type: "basic", library: lib })
+                              setPendingAction({ type: "monthly", library: lib })
                             }
                             className="min-h-[32px] rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
                           >
-                            Basic +1m
+                            +1m (₹499)
                           </button>
                           <button
                             type="button"
                             onClick={() =>
-                              setPendingAction({ type: "pro", library: lib })
+                              setPendingAction({ type: "yearly", library: lib })
                             }
                             className="min-h-[32px] rounded-lg bg-teal-700 px-2.5 text-[11px] font-semibold text-white transition hover:bg-teal-800"
                           >
-                            Pro +1m
+                            +1y (₹4990)
                           </button>
                           <button
                             type="button"
@@ -686,20 +689,20 @@ export function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() =>
-                      setPendingAction({ type: "basic", library: lib })
+                      setPendingAction({ type: "monthly", library: lib })
                     }
                     className="min-h-[40px] rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59]"
                   >
-                    Basic +1m
+                    +1m (₹499)
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      setPendingAction({ type: "pro", library: lib })
+                      setPendingAction({ type: "yearly", library: lib })
                     }
                     className="min-h-[40px] rounded-xl bg-teal-700 px-2 text-[11px] font-semibold text-white"
                   >
-                    Pro +1m
+                    +1y (₹4990)
                   </button>
                   <button
                     type="button"
@@ -729,10 +732,10 @@ export function AdminDashboard() {
         {pendingAction && (
           <div className="space-y-4">
             <p className="text-sm text-[#44403C]">
-              {pendingAction.type === "basic" &&
-                t.admin.confirmBasic(pendingAction.library.name)}
-              {pendingAction.type === "pro" &&
-                t.admin.confirmPro(pendingAction.library.name)}
+              {pendingAction.type === "monthly" &&
+                `Activate SeatSetu Monthly (₹499, +1 month) for ${pendingAction.library.name}?`}
+              {pendingAction.type === "yearly" &&
+                `Activate SeatSetu Yearly (₹4,990, +12 months) for ${pendingAction.library.name}?`}
               {pendingAction.type === "trial7" &&
                 t.admin.confirmTrial7(pendingAction.library.name)}
             </p>

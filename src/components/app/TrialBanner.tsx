@@ -51,7 +51,7 @@ export function TrialBanner({ summary, onOpenPlanPicker }: TrialBannerProps) {
                 : "hidden rounded-full border border-[#CCE3DF] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-teal-800 sm:inline-block"
             }
           >
-            Basic ₹499/mo · Pro ₹999/mo
+            ₹499/mo · ₹4,990/yr
           </span>
           {onOpenPlanPicker && (
             <button
