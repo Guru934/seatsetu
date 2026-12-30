@@ -1,0 +1,26 @@
+SeatSetu Phase 8 implement karo: shift-aware seat map (half-booked seat saaf dikhe) + seat filters + compact density. Pehle AGENTS.md, docs/PROGRESS.md (latest), docs/ROADMAP.md padho. Kaam sirf ~/Projects/seatsetu. Live site, Google login, UPI gpslabs@slc, EN/Hinglish, premium UI, Phase 7 table layout — sab intact. Nayi strings dono language me i18n se.
+
+GURU KI DIKKAT (screenshots dekh kar): Seat par sirf Morning shift booked hai (6-12), lekin seat ka green colour dekh kar lagta hai full day book ho gayi. Evening/afternoon shift me wahi seat khaali hai aur naya student wahan baith sakta hai — ye dikhta hi nahi. Owner ko ek nazar me pata chalna chahiye: kaunsi seat poori free hai, kaunsi half-booked hai (ek shift free), kaunsi full booked hai. Aur filter ho: Free seats par click kare toh free seats highlight hon; half shift chahiye toh half-booked seats dikhen, phir khaali seats bhi. 100 seats me side scroll thoda padta hai, woh theek hai lekin improve ho sake toh karo.
+
+1. SHIFT-AWARE SEAT CELL:
+- Har seat cell par shift occupancy visual: Morning aur Evening ke liye alag segment/dot/bar (jaise cell ke neeche do chhote hisse: left = Morning, right = Evening; bhara hua = booked, khaali/dashed = free). Full Day booked ho toh dono bhare + "Full" badge. Shifts configurable hain, isliye segment shift list se bane, hardcode sirf default par nirbhar na ho; zyada shifts hon toh dots compact ho jayein.
+- Colour logic saaf karo: poori free = dashed halka (abhi jaisa), half-booked = aadha bhara teal / aadha khaali (split background ya segment se saaf), full booked = solid bhara. Overdue/due-soon ka red/amber border-badge pehle jaisa upar rahe, taaki fee status aur occupancy dono ek saath samajh aayein, confuse na hon.
+- Legend update karo naye states ke saath (Free, Half-booked / one shift free, Full booked, Due soon, Overdue), dono language me.
+- Shift tab (Morning/Evening/Full Day) select ho toh us shift ka status primary dikhe, lekin dusri shift free/booked hai ye chhota indicator phir bhi dikhe. Ek "All shifts" view bhi add karo jahan split visual sabse saaf dikhe; default view owner ke liye sabse useful rakho (All shifts ya Morning — jo saaf lage, PROGRESS me reason likho).
+
+2. SEAT FILTERS (highlight, layout gayab nahi):
+- Filter chips seat map ke upar: All seats, Free (koi bhi shift free), Half-booked (ek shift booked, dusri free), Free in Morning, Free in Evening, Full booked, Overdue/Due. Har chip par count.
+- Filter select hone par matching seats highlight (ring/utha hua), baaki seats dim (halki opacity) — seats hide mat karo taaki hall ka layout context bana rahe. Filter clear karna asaan.
+- Shift tab + filter saath kaam karein; counts sahi hon (demo data par haath se verify karke PROGRESS me likho).
+
+3. SEAT DETAIL SHEET:
+- Seat tap karne par sheet me saari shifts ki sthiti ek saath: Morning: student naam / Free, Evening: student / Free, Full Day availability. Free shift par seedha "Assign student" button usi shift ke saath khule. Booked shift par student details + fees actions pehle jaise.
+- Waiting list suggestion bhi shift-aware rahe: half-booked seat ki free shift ke liye waiting student suggest ho sake.
+
+4. DENSITY (100 seats scroll improve):
+- Compact / Comfortable density toggle: Comfortable abhi jaisa naam ke saath; Compact me chhoti cells (sirf number + shift segments + status dot) taaki mobile par ek table ki poori row bina side scroll ke fit ho jaye ya scroll bahut kam ho. Choice yaad rahe (localStorage).
+- Table strip layout (Phase 7) dono density me sahi dikhe, tap target compact me bhi kam se kam ~36px.
+
+Demo seed aisa rakho ki half-booked seats clearly dikhen (kuch seats sirf Morning, kuch sirf Evening, kuch Full Day, kuch free) taaki demo me ye feature turant samajh aaye.
+Rules: nayi dependency nahi; occupancy logic src/lib pure functions me; file badi ho toh split; har button kaam kare.
+Khatam par: npx tsc --noEmit && npm run build PASS. docs/PROGRESS.md dated entry (visual design, filters, counts verification, density, files, build) + ROADMAP update. Deploy/push mat karo, Muse verify karke karega.

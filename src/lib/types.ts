@@ -13,6 +13,20 @@ export type ExamTarget =
 
 export type SeatStatus = "free" | "occupied" | "expiring" | "expired" | "disabled";
 
+export type SeatOccupancyState = "free" | "half" | "full" | "disabled";
+
+export type ShiftViewMode = "all" | Shift;
+
+export type SeatMapDensity = "comfortable" | "compact";
+
+export type SeatFilter =
+  | "all"
+  | "any_free"
+  | "half"
+  | "full"
+  | "due"
+  | `free_shift:${Shift}`;
+
 export type PaymentMethod = "UPI" | "Cash";
 
 export type RowLayoutType = "double" | "single" | "cabin";

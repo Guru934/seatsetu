@@ -70,6 +70,7 @@ Student.seatId references that identity, never a bare index.
 - [x] Direct plan picker ("Plan lein" in trial banner & Settings) + `/admin` dashboard (2026-12-30; migration `0004_admin.sql` apply hona pending)
 - [x] Phase 6: Premium warm-paper UI redesign, `EN | Hinglish` language toggle (default EN), colour-blind friendly seat map, 5-tab mobile nav + More sheet, tablet icon rail (2026-12-30; Muse visual verify + deploy pending)
 - [x] Phase 7: Real library seating layout (double opposite-facing tables, single wall rows, cabin partitions), bulk setup wizard with templates (100+ seats in one click), row layout editor with safety warnings, range select bulk actions, `0005_block_layout.sql` migration (2026-12-30; Muse verify + apply 0005 + deploy pending)
+- [x] Phase 8: Shift-aware seat map (`All shifts` default, split half-booked cells, configurable shift segments/dots, updated legend), seat filter chips with counts (highlight/dim without hiding layout), shift-wise seat detail sheet with shift-aware waiting suggestions, Compact/Comfortable density toggle persisted in localStorage (2026-12-30; Muse verify + deploy pending)
 - [ ] Patna me pehle 5 libraries ko demo + onboarding (Musallahpur Hat / Boring Road)
 - [ ] Feedback loop: owner ki dikkat → PROGRESS.md → next phase
 

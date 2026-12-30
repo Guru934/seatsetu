@@ -5,6 +5,48 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-30 — Phase 8 complete: shift-aware seat map + seat filters + compact density (agy)
+- **Visual design & occupancy logic (`src/lib/seat-occupancy.ts` + `SeatShiftSegments.tsx` + `SeatMapRowRenderer.tsx`)**:
+  - Pure occupancy module in `src/lib/seat-occupancy.ts` computes per-seat shift-wise occupancy dynamically from configured non-`full_day` shifts (`getPartialShiftConfigs`, `getSeatOccupancySummary`, `matchesSeatFilter`, `computeSeatFilterCounts`, `getWaitingSuggestionForShift`).
+  - Default view mode set to **`All shifts`** (`"all"`): owner immediately sees free vs half-booked (1 shift open) vs full booked seats in one glance without clicking through tabs. Specific shift tabs (`Morning`, `Evening`, `Full Day`) still highlight that shift's primary status while showing the shift segment bar for the other shifts.
+  - Shift-aware seat cells:
+    - **Free (0 shifts booked)**: light dashed emerald fill with empty dashed shift segments.
+    - **Half-booked (partial occupancy, e.g. Morning only or Evening only)**: crisp diagonal/split teal-vs-light background (`linear-gradient(100deg, #CCFBF1 50%, #F7FDFB 50%)`), `Half` badge, and one filled + one dashed segment.
+    - **Full booked (`full_day` OR all partial shifts booked)**: solid teal fill (`bg-teal-700 text-white`), `Full` badge when covered by a `full_day` student, and all segments filled.
+    - **Fee status overlay**: amber (`Due ≤3d`) / rose (`Overdue`) borders & shape indicators sit cleanly over occupancy so both fee health and shift availability stay unmistakable.
+    - Configurable shift segments: horizontal bar segments for ≤2 shifts (default Morning left, Evening right); switches automatically to compact dots when >2 shifts are configured.
+  - Updated legend with swatches for Free, Half-booked (`1 shift free`), Full booked, Due ≤3d, Overdue, and Blocked (EN & Hinglish).
+- **Seat filters (highlight, never hide layout)**:
+  - Chips above seat map with live counts: **All seats**, **Free (any shift)**, **Half-booked**, **Free in Morning**, **Free in Evening** (generated dynamically from configured partial shifts), **Full booked**, **Overdue / Due**, plus **Clear filter**.
+  - Active filter rings & lifts matching seats while dimming non-matching seats (`opacity-25`) so the hall table layout context never disappears. Works seamlessly alongside shift view tabs.
+- **Verified filter counts on demo seed (`src/lib/seed.ts`, Hall A, 40 seats, 0 disabled)**:
+  - Total seats: **40** (Table 1: 1–20, Table 2: 21–40)
+  - Completely free (0 shifts booked): **17** (seat 12, 23, 24, 27–40)
+  - Half-booked (1 shift booked, 1 free): **6** (Morning-only: 6, 7, 8; Evening-only: 9, 10, 11)
+  - Full booked: **17** (shared M+E: 1–5 [5 seats] + `full_day`: 13–20, 21, 22, 25, 26 [12 seats])
+  - Check: `17 free + 6 half + 17 full = 40` ✓
+  - **Free (any shift)**: `17 + 6 = 23` (`23 + 17 full = 40`) ✓
+  - **Free in Morning**: `17 free + 3 evening-only (9,10,11) = 20` ✓
+  - **Free in Evening**: `17 free + 3 morning-only (6,7,8) = 20` ✓
+  - **Overdue / Due (All shifts view)**: **6** (seat 2 expired, 3 expiring, 4 expired, 7 expiring, 14 expired, 15 expiring) ✓
+  - Demo seed already clearly showcases all four states (Morning-only, Evening-only, Shared/Full Day, Free) — left untouched.
+- **Seat detail sheet (`src/components/demo/SeatDetailModal.tsx`)**:
+  - Extracted from `SeatMapView.tsx` to keep files modular and under ~400–500 lines.
+  - Shows all shifts together: booked shifts display full student card + fee actions (`Mark paid`, `WhatsApp remind`, `Edit`, `Vacate`); free shifts show direct **`Assign <Shift>`** button opening the form pre-set to that shift, plus shift-aware waiting list suggestion (`Assign now`) when a waiting student matches that free shift.
+  - Dedicated **Full Day availability** row with direct assign & waiting match when completely free.
+- **Compact / Comfortable density toggle**:
+  - Toggle persisted in `localStorage` (`seatsetu_map_density`).
+  - **Compact**: ≥38px height / ≥34px width tap target (42px on `sm+`) showing only seat number + tiny due dot + shift segments bar so a 10-seat table row fits much better on mobile with minimal/no horizontal scroll.
+  - **Comfortable**: full cell with seat number, optional section label, student name/shift info, and shift segments bar.
+  - Works across `double` table strips, `cabin` partitions, `single` wall rows, and legacy flat-grid fallback.
+- **i18n**: added Phase 8 strings to both `en.seatMap` and `hinglish.seatMap` in `src/lib/i18n.ts`. Grep check across new/updated files: **0 leaked hardcoded Hinglish strings**.
+- **Dependencies**: none added.
+- **Files touched**: `src/lib/types.ts`, `src/lib/seat-occupancy.ts` (new), `src/lib/i18n.ts`, `src/components/demo/SeatShiftSegments.tsx` (new), `src/components/demo/SeatDetailModal.tsx` (new), `src/components/demo/SeatMapRowRenderer.tsx`, `src/components/demo/SeatMapView.tsx`, `docs/PROGRESS.md`, `docs/ROADMAP.md`.
+- **Build**: `npx tsc --noEmit && npm run build` PASS (0 errors). Routes: `/`, `/_not-found`, `/admin`, `/app`, `/demo`, `/login`.
+- **Next**: Muse visually verifies Phase 8 (All shifts default, half-booked split cells, filters + dim/highlight, detail sheet, compact density on ~380px mobile), then deploys & pushes.
+
+---
+
 ## 2026-12-30 — Phase 7 complete: real library seating layout + bulk setup + range select (agy)
 - **Data model (backward compatible)**:
   - `src/lib/types.ts`: added `RowLayoutType` (`"double" | "single" | "cabin"`), `SeatRow` (`id`, `name`, `layoutType`, `seatsPerSide`, `seatStart`, `sectionLabel?`), `LayoutTemplate`, and optional `Block.layout?: SeatRow[]` + `Block.seatSections?: Record<string, string>`. Seat identity (`${blockId}:${seatNumber}`) remains completely stable; blocks without `layout` fall back seamlessly to the legacy flat grid.

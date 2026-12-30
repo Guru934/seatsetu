@@ -1,46 +1,45 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Modal } from "@/components/Modal";
+import React, { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
-import {
-  IconBan,
-  IconEdit,
-  IconGrid,
-  IconPlus,
-  IconSparkle,
-  IconTrash,
-  IconWhatsApp,
-} from "@/components/Icons";
-import { formatDateShort, formatDueBadge, formatINR } from "@/lib/date";
+import { IconGrid, IconSparkle } from "@/components/Icons";
+import { formatINR } from "@/lib/date";
 import {
   applySectionLabelToSeats,
   getSeatsInRange,
   hasStructuredLayout,
 } from "@/lib/layout";
 import {
-  SeatSlotInfo,
+  SeatOccupancySummary,
+  computeSeatFilterCounts,
+  getPartialShiftConfigs,
+  getSeatOccupancySummary,
+  getWaitingSuggestionForShift,
+  isSeatFreeForShift,
+  matchesSeatFilter,
+} from "@/lib/seat-occupancy";
+import {
   getBlockSeatNumbers,
-  getSeatSlotInfo,
   getShiftLabel,
   getShiftTimeRange,
   getStudentsOnSeat,
-  getSuggestedWaitingForShift,
-  getWhatsAppReminderUrl,
 } from "@/lib/seat-utils";
 import {
   AppState,
   LibrarySettings,
+  SeatFilter,
+  SeatMapDensity,
   Shift,
+  ShiftViewMode,
   Student,
   WaitingEntry,
 } from "@/lib/types";
 import { RangeActionBar } from "./RangeActionBar";
-import {
-  SeatCell,
-  SeatMapRowRenderer,
-  SeatStatusIndicator,
-} from "./SeatMapRowRenderer";
+import { SeatDetailModal } from "./SeatDetailModal";
+import { SeatCell, SeatMapRowRenderer } from "./SeatMapRowRenderer";
+import { SeatLegendSwatch } from "./SeatShiftSegments";
+
+const DENSITY_STORAGE_KEY = "seatsetu_map_density";
 
 interface SeatMapViewProps {
   state: AppState;
@@ -67,15 +66,43 @@ export function SeatMapView({
   onOpenSettings,
   onUpdateSettings,
 }: SeatMapViewProps) {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { settings, students, waitingList } = state;
   const availableShifts = settings.shifts;
-  const [selectedShift, setSelectedShift] = useState<Shift>(
-    availableShifts[0]?.id ?? "morning"
+  const partialShifts = useMemo(
+    () => getPartialShiftConfigs(settings),
+    [settings]
   );
-  const effectiveShift: Shift = availableShifts.some((s) => s.id === selectedShift)
-    ? selectedShift
-    : availableShifts[0]?.id ?? "morning";
+
+  // Default to "all" so owner sees Free / Half-booked / Full booked immediately
+  const [viewMode, setViewMode] = useState<ShiftViewMode>("all");
+  const effectiveViewMode: ShiftViewMode =
+    viewMode === "all" || availableShifts.some((s) => s.id === viewMode)
+      ? viewMode
+      : "all";
+
+  const [filter, setFilter] = useState<SeatFilter>("all");
+  const [density, setDensity] = useState<SeatMapDensity>("comfortable");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DENSITY_STORAGE_KEY);
+      if (saved === "compact" || saved === "comfortable") {
+        setDensity(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function handleSetDensity(next: SeatMapDensity) {
+    setDensity(next);
+    try {
+      window.localStorage.setItem(DENSITY_STORAGE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const [activeSeat, setActiveSeat] = useState<{
     blockId: string;
@@ -94,37 +121,77 @@ export function SeatMapView({
   const blockSections = useMemo(
     () =>
       settings.blocks.map((block) => {
-        const slots = getBlockSeatNumbers(block).map((seatNumber) =>
-          getSeatSlotInfo(block, seatNumber, effectiveShift, students)
+        const summaries = getBlockSeatNumbers(block).map((seatNumber) =>
+          getSeatOccupancySummary(block, seatNumber, settings, students)
         );
-        const slotByNumber = new Map<number, SeatSlotInfo>(
-          slots.map((s) => [s.seatNumber, s])
+        const summaryByNumber = new Map<number, SeatOccupancySummary>(
+          summaries.map((s) => [s.seatNumber, s])
         );
-        return { block, slots, slotByNumber };
+        return { block, summaries, summaryByNumber };
       }),
-    [settings.blocks, effectiveShift, students]
+    [settings, students]
   );
 
-  const allSlots = blockSections.flatMap((s) => s.slots);
-  const counts = allSlots.reduce(
-    (acc, slot) => {
-      acc[slot.status]++;
-      return acc;
-    },
-    { free: 0, occupied: 0, expiring: 0, expired: 0, disabled: 0 }
+  const allSummaries = useMemo(
+    () => blockSections.flatMap((s) => s.summaries),
+    [blockSections]
   );
 
-  const suggestedForShift = getSuggestedWaitingForShift(
-    waitingList,
-    effectiveShift
+  const filterCounts = useMemo(
+    () => computeSeatFilterCounts(allSummaries, settings, effectiveViewMode),
+    [allSummaries, settings, effectiveViewMode]
   );
-  const activeBlock = activeSeat
-    ? settings.blocks.find((b) => b.id === activeSeat.blockId) ?? null
-    : null;
-  const activeSlot =
-    activeBlock && activeSeat
-      ? getSeatSlotInfo(activeBlock, activeSeat.seatNumber, effectiveShift, students)
-      : null;
+
+  const matchingSeatIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of allSummaries) {
+      if (matchesSeatFilter(s, filter, effectiveViewMode)) {
+        ids.add(s.seatId);
+      }
+    }
+    return ids;
+  }, [allSummaries, filter, effectiveViewMode]);
+
+  const hasActiveFilter = filter !== "all";
+
+  // Waiting list suggestion for banner (works in both "all" and single-shift views)
+  const suggestedBannerData = useMemo(() => {
+    if (effectiveViewMode === "all") {
+      // Find first waiting student who has at least one matching open seat
+      for (const entry of waitingList) {
+        const targetSeat = allSummaries.find((s) =>
+          isSeatFreeForShift(s, entry.preferredShift)
+        );
+        if (targetSeat) {
+          const openCount = allSummaries.filter((s) =>
+            isSeatFreeForShift(s, entry.preferredShift)
+          ).length;
+          return { entry, targetSeat, openCount, shift: entry.preferredShift };
+        }
+      }
+      return null;
+    }
+
+    const entry = getWaitingSuggestionForShift(waitingList, effectiveViewMode);
+    if (!entry) return null;
+    const openSeats = allSummaries.filter((s) =>
+      isSeatFreeForShift(s, effectiveViewMode)
+    );
+    if (openSeats.length === 0) return null;
+    return {
+      entry,
+      targetSeat: openSeats[0],
+      openCount: openSeats.length,
+      shift: effectiveViewMode,
+    };
+  }, [allSummaries, effectiveViewMode, waitingList]);
+
+  const activeSummary = useMemo(() => {
+    if (!activeSeat) return null;
+    const block = settings.blocks.find((b) => b.id === activeSeat.blockId);
+    if (!block) return null;
+    return getSeatOccupancySummary(block, activeSeat.seatNumber, settings, students);
+  }, [activeSeat, settings, students]);
 
   const selectedBlock = selectedBlockId
     ? settings.blocks.find((b) => b.id === selectedBlockId) ?? null
@@ -152,15 +219,17 @@ export function SeatMapView({
     const block = settings.blocks.find((b) => b.id === blockId);
     if (!block) return;
 
-    // First tap or tapping in a different block starts a new range
-    if (rangeAnchorSeat === null || selectedBlockId !== blockId || selectedSeats.length > 0) {
+    if (
+      rangeAnchorSeat === null ||
+      selectedBlockId !== blockId ||
+      selectedSeats.length > 0
+    ) {
       setSelectedBlockId(blockId);
       setRangeAnchorSeat(seatNumber);
       setSelectedSeats([]);
       return;
     }
 
-    // Second tap completes the range in numbering order
     const range = getSeatsInRange(block, rangeAnchorSeat, seatNumber);
     setSelectedSeats(range);
   }
@@ -233,9 +302,24 @@ export function SeatMapView({
     clearRangeSelection();
   }
 
+  const filterChips: { id: SeatFilter; label: string; count: number }[] = [
+    { id: "all", label: t.seatMap.filterAll, count: filterCounts.total },
+    { id: "any_free", label: t.seatMap.filterAnyFree, count: filterCounts.anyFree },
+    { id: "half", label: t.seatMap.filterHalf, count: filterCounts.half },
+    ...partialShifts.map((sh) => ({
+      id: `free_shift:${sh.id}` as SeatFilter,
+      label: t.seatMap.filterFreeShift(sh.name),
+      count: filterCounts.freeByShift[sh.id] ?? 0,
+    })),
+    { id: "full", label: t.seatMap.filterFull, count: filterCounts.full },
+    { id: "due", label: t.seatMap.filterDue, count: filterCounts.due },
+  ];
+
+  const isCompact = density === "compact";
+
   return (
-    <div className="space-y-5">
-      {/* Header + Shift Selector + Select Mode toggle */}
+    <div className="space-y-4">
+      {/* Header + Shift Tabs + Density + Select Mode */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-[#1C1917] sm:text-[28px]">
@@ -245,15 +329,27 @@ export function SeatMapView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Shift view selector with All shifts first */}
           <div className="inline-flex w-fit max-w-full overflow-x-auto rounded-xl border border-[#E7E2D9] bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("all")}
+              className={`min-h-[36px] whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition sm:text-sm ${
+                effectiveViewMode === "all"
+                  ? "bg-teal-700 text-white"
+                  : "text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+              }`}
+            >
+              {t.seatMap.allShiftsTab}
+            </button>
             {availableShifts.map((sh) => {
-              const active = effectiveShift === sh.id;
+              const active = effectiveViewMode === sh.id;
               return (
                 <button
                   key={sh.id}
                   type="button"
-                  onClick={() => setSelectedShift(sh.id)}
-                  className={`min-h-[38px] whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
+                  onClick={() => setViewMode(sh.id)}
+                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition sm:px-3 sm:text-sm ${
                     active
                       ? "bg-teal-700 text-white"
                       : "text-[#57534E] hover:bg-[#FAF7F2] hover:text-[#1C1917]"
@@ -265,10 +361,42 @@ export function SeatMapView({
             })}
           </div>
 
+          {/* Density toggle */}
+          <div
+            className="inline-flex rounded-xl border border-[#E7E2D9] bg-white p-1"
+            role="group"
+            aria-label={t.seatMap.densityLabel}
+          >
+            <button
+              type="button"
+              onClick={() => handleSetDensity("comfortable")}
+              aria-pressed={!isCompact}
+              className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition ${
+                !isCompact
+                  ? "bg-[#1C1917] text-white"
+                  : "text-[#57534E] hover:bg-[#FAF7F2]"
+              }`}
+            >
+              {t.seatMap.densityComfortable}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetDensity("compact")}
+              aria-pressed={isCompact}
+              className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition ${
+                isCompact
+                  ? "bg-[#1C1917] text-white"
+                  : "text-[#57534E] hover:bg-[#FAF7F2]"
+              }`}
+            >
+              {t.seatMap.densityCompact}
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition sm:text-sm ${
+            className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition sm:text-sm ${
               selectMode
                 ? "border-teal-700 bg-teal-700 text-white"
                 : "border-[#D6CFC2] bg-white text-[#1C1917] hover:bg-[#FAF7F2]"
@@ -279,6 +407,48 @@ export function SeatMapView({
           </button>
         </div>
       </div>
+
+      {/* Filter Chips (highlight matching, dim rest — layout stays visible) */}
+      {!selectMode && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterChips.map((chip) => {
+            const active = filter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilter(active && chip.id !== "all" ? "all" : chip.id)}
+                aria-pressed={active}
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+                  active
+                    ? "border-teal-700 bg-teal-700 text-white shadow-xs"
+                    : "border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#D6CFC2] hover:bg-[#FAF7F2]"
+                }`}
+              >
+                <span>{chip.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-[1px] text-[10px] font-bold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-[#F4EFE6] text-[#1C1917]"
+                  }`}
+                >
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => setFilter("all")}
+              className="min-h-[34px] rounded-full px-2.5 text-xs font-semibold text-teal-800 underline-offset-2 hover:underline"
+            >
+              {t.seatMap.clearFilter}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Range Select Action Bar */}
       {selectMode && (
@@ -301,68 +471,81 @@ export function SeatMapView({
         </div>
       )}
 
-      {/* Legend & Quick Stats */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2D9] bg-white px-4 py-3">
+      {/* Updated Legend */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2D9] bg-white px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#44403C]">
           <span className="inline-flex items-center gap-1.5">
-            <SeatStatusIndicator status="free" />
-            {t.seatMap.legendFree} ({counts.free})
+            <SeatLegendSwatch kind="free" />
+            {t.seatMap.legendFree} ({filterCounts.completelyFree})
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <SeatStatusIndicator status="occupied" />
-            {t.seatMap.legendOccupied} ({counts.occupied})
+            <SeatLegendSwatch kind="half" />
+            {t.seatMap.legendHalf} ({filterCounts.half})
+            <span className="hidden text-[11px] font-normal text-[#57534E] sm:inline">
+              · {t.seatMap.legendHalfSub}
+            </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <SeatStatusIndicator status="expiring" />
-            {t.seatMap.legendExpiring} ({counts.expiring})
+            <SeatLegendSwatch kind="full" />
+            {t.seatMap.legendFull} ({filterCounts.full})
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <SeatStatusIndicator status="expired" />
-            {t.seatMap.legendExpired} ({counts.expired})
+            <SeatLegendSwatch kind="expiring" />
+            {t.seatMap.legendExpiring}
           </span>
-          {counts.disabled > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <SeatLegendSwatch kind="expired" />
+            {t.seatMap.legendExpired}
+          </span>
+          {filterCounts.disabled > 0 && (
             <span className="inline-flex items-center gap-1.5 text-[#57534E]">
-              <SeatStatusIndicator status="disabled" />
-              {t.seatMap.legendBlocked} ({counts.disabled})
+              <SeatLegendSwatch kind="disabled" />
+              {t.seatMap.legendBlocked} ({filterCounts.disabled})
             </span>
           )}
         </div>
-        <span className="text-xs font-medium text-[#57534E]">
-          {getShiftLabel(settings, effectiveShift)}:{" "}
-          {getShiftTimeRange(settings, effectiveShift)}
+        <span className="text-[11px] font-medium text-[#57534E]">
+          {effectiveViewMode === "all"
+            ? partialShifts
+                .map((s) => `${s.name[0]}: ${s.name}`)
+                .join(" · ")
+            : `${getShiftLabel(settings, effectiveViewMode)}: ${getShiftTimeRange(
+                settings,
+                effectiveViewMode
+              )}`}
         </span>
       </div>
 
       {/* Suggested Waiting Student Banner */}
-      {!selectMode && counts.free > 0 && suggestedForShift && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      {!selectMode && suggestedBannerData && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white">
               <IconSparkle className="h-4 w-4" />
             </span>
             <div>
               <p className="text-sm font-semibold text-[#134E4A]">
-                {t.seatMap.suggestedBanner(counts.free, suggestedForShift.name)}
+                {t.seatMap.suggestedBannerShift(
+                  suggestedBannerData.openCount,
+                  suggestedBannerData.entry.name,
+                  getShiftLabel(settings, suggestedBannerData.shift)
+                )}
               </p>
               <p className="text-xs text-[#115E59]">
-                {getShiftLabel(settings, suggestedForShift.preferredShift)} ·{" "}
-                {suggestedForShift.examTarget} · {t.seatMap.budgetPrefix}{" "}
-                {formatINR(suggestedForShift.budgetFee)}
+                {suggestedBannerData.entry.examTarget} · {t.seatMap.budgetPrefix}{" "}
+                {formatINR(suggestedBannerData.entry.budgetFee)}
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => {
-              const firstFree = allSlots.find((s) => s.isAvailableForShift);
-              if (firstFree) {
-                onAssignWaitingToSeat(
-                  suggestedForShift,
-                  firstFree.blockId,
-                  firstFree.seatNumber
-                );
-              }
-            }}
+            onClick={() =>
+              onAssignWaitingToSeat(
+                suggestedBannerData.entry,
+                suggestedBannerData.targetSeat.blockId,
+                suggestedBannerData.targetSeat.seatNumber
+              )
+            }
             className="min-h-[40px] shrink-0 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
           >
             {t.seatMap.assignFreeSeat}
@@ -370,25 +553,28 @@ export function SeatMapView({
         </div>
       )}
 
-      {/* Block-wise Seat Maps (Structured rows/tables OR legacy flat grid fallback) */}
+      {/* Block-wise Seat Maps */}
       <div className="space-y-4">
-        {blockSections.map(({ block, slots, slotByNumber }) => {
-          const disabledInBlock = slots.filter((s) => s.isDisabled).length;
-          const freeInBlock = slots.filter((s) => s.isAvailableForShift).length;
+        {blockSections.map(({ block, summaries, summaryByNumber }) => {
+          const disabledInBlock = summaries.filter((s) => s.isDisabled).length;
+          const anyFreeInBlock = summaries.filter((s) => s.isAnyShiftFree).length;
+          const halfInBlock = summaries.filter(
+            (s) => s.occupancyState === "half"
+          ).length;
           const structured = hasStructuredLayout(block);
           const cols = Math.max(1, block.seatsPerRow);
 
           return (
             <section
               key={block.id}
-              className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-5"
+              className="rounded-2xl border border-[#E7E2D9] bg-white p-3 sm:p-5"
             >
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2D9] pb-2.5">
                 <div>
                   <h2 className="text-sm font-semibold text-[#1C1917] sm:text-base">
                     {block.name}
                   </h2>
-                  {structured && (
+                  {structured && !isCompact && (
                     <p className="text-[11px] text-[#57534E] sm:hidden">
                       {t.layout.tableScrollHint}
                     </p>
@@ -396,12 +582,13 @@ export function SeatMapView({
                 </div>
                 <p className="text-xs text-[#57534E]">
                   {structured
-                    ? t.layout.rowsSummary(block.layout!.length, slots.length)
+                    ? t.layout.rowsSummary(block.layout!.length, summaries.length)
                     : `${block.seatCount} ${t.common.seats}`}{" "}
                   ·{" "}
                   <span className="font-semibold text-[#065F46]">
-                    {freeInBlock} {t.common.free}
+                    {anyFreeInBlock} {t.common.free}
                   </span>
+                  {halfInBlock > 0 ? ` (${halfInBlock} ${t.seatMap.halfBadge.toLowerCase()})` : ""}
                   {disabledInBlock > 0
                     ? ` · ${disabledInBlock} ${t.common.blocked}`
                     : ""}
@@ -409,15 +596,18 @@ export function SeatMapView({
               </div>
 
               {structured ? (
-                <div className="space-y-4">
+                <div className={isCompact ? "space-y-3" : "space-y-4"}>
                   {block.layout!.map((row) => (
                     <SeatMapRowRenderer
                       key={row.id}
                       row={row}
                       block={block}
                       settings={settings}
-                      effectiveShift={effectiveShift}
-                      slotByNumber={slotByNumber}
+                      viewMode={effectiveViewMode}
+                      density={density}
+                      summaryByNumber={summaryByNumber}
+                      matchingSeatIds={matchingSeatIds}
+                      hasActiveFilter={hasActiveFilter}
                       selectMode={selectMode}
                       selectedBlockId={selectedBlockId}
                       selectedSet={selectedSet}
@@ -429,30 +619,42 @@ export function SeatMapView({
               ) : (
                 <div className="-mx-1 overflow-x-auto px-1 pb-1">
                   <div
-                    className="grid gap-2 sm:gap-2.5"
+                    className={`grid ${isCompact ? "gap-1.5" : "gap-2 sm:gap-2.5"}`}
                     style={{
-                      gridTemplateColumns: `repeat(${cols}, minmax(66px, 1fr))`,
+                      gridTemplateColumns: isCompact
+                        ? `repeat(${cols}, minmax(36px, 1fr))`
+                        : `repeat(${cols}, minmax(66px, 1fr))`,
                     }}
                   >
-                    {slots.map((slot) => (
-                      <SeatCell
-                        key={slot.seatId}
-                        slot={slot}
-                        settings={settings}
-                        block={block}
-                        effectiveShift={effectiveShift}
-                        selectMode={selectMode}
-                        isSelected={
-                          selectedBlockId === block.id &&
-                          selectedSet.has(slot.seatNumber)
-                        }
-                        isRangeAnchor={
-                          selectedBlockId === block.id &&
-                          rangeAnchorSeat === slot.seatNumber
-                        }
-                        onTap={handleTapSeat}
-                      />
-                    ))}
+                    {summaries.map((summary) => {
+                      const isMatch = matchingSeatIds.has(summary.seatId);
+                      return (
+                        <SeatCell
+                          key={summary.seatId}
+                          summary={summary}
+                          settings={settings}
+                          block={block}
+                          viewMode={effectiveViewMode}
+                          density={density}
+                          selectMode={selectMode}
+                          isSelected={
+                            selectedBlockId === block.id &&
+                            selectedSet.has(summary.seatNumber)
+                          }
+                          isRangeAnchor={
+                            selectedBlockId === block.id &&
+                            rangeAnchorSeat === summary.seatNumber
+                          }
+                          isDimmed={
+                            !selectMode && hasActiveFilter && !isMatch
+                          }
+                          isHighlighted={
+                            !selectMode && hasActiveFilter && isMatch
+                          }
+                          onTap={handleTapSeat}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -461,223 +663,19 @@ export function SeatMapView({
         })}
       </div>
 
-      {/* Seat Inspector Modal */}
-      <Modal
-        open={activeSlot !== null}
+      {/* Seat Detail Modal (all shifts together) */}
+      <SeatDetailModal
+        summary={activeSummary}
+        settings={settings}
+        waitingList={waitingList}
         onClose={() => setActiveSeat(null)}
-        title={
-          activeSlot
-            ? `${t.common.seat} ${activeSlot.displayLabel} (${activeSlot.blockName})`
-            : ""
-        }
-        subtitle={`${getShiftLabel(settings, effectiveShift)} (${getShiftTimeRange(settings, effectiveShift)})`}
-      >
-        {activeSlot && (
-          <div className="space-y-4">
-            {activeSlot.isDisabled ? (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-[#D6CFC2] bg-[#FAF7F2] p-4 text-center">
-                  <IconBan className="mx-auto h-7 w-7 text-[#57534E]" />
-                  <p className="mt-2 text-sm font-semibold text-[#1C1917]">
-                    {t.seatMap.seatBlockedTitle}
-                  </p>
-                  <p className="mt-1 text-xs text-[#57534E]">
-                    {t.seatMap.seatBlockedDesc}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveSeat(null);
-                    onOpenSettings();
-                  }}
-                  className="min-h-[44px] w-full rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-                >
-                  {t.seatMap.openSettingsToEnable}
-                </button>
-              </div>
-            ) : activeSlot.occupant ? (
-              <>
-                <div className="rounded-2xl border border-[#E7E2D9] bg-[#FAF7F2] p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-base font-semibold text-[#1C1917]">
-                        {activeSlot.occupant.name}
-                      </h4>
-                      <p className="text-xs text-[#57534E]">
-                        +91 {activeSlot.occupant.phone} ·{" "}
-                        {activeSlot.occupant.examTarget}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        activeSlot.status === "expired"
-                          ? "bg-[#FDF0F2] text-[#881337]"
-                          : activeSlot.status === "expiring"
-                          ? "bg-[#FEF6E4] text-[#92400E]"
-                          : "bg-[#EEF6F4] text-[#115E59]"
-                      }`}
-                    >
-                      {formatDueBadge(activeSlot.occupant.feeDueDate, lang)}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-                    <div className="rounded-xl border border-[#E7E2D9] bg-white p-2.5">
-                      <p className="text-[#57534E]">{t.seatMap.fieldShift}</p>
-                      <p className="mt-0.5 font-semibold text-[#1C1917]">
-                        {getShiftLabel(settings, activeSlot.occupant.shift)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#E7E2D9] bg-white p-2.5">
-                      <p className="text-[#57534E]">{t.seatMap.fieldMonthlyFee}</p>
-                      <p className="mt-0.5 font-semibold text-[#1C1917]">
-                        {formatINR(activeSlot.occupant.monthlyFee)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#E7E2D9] bg-white p-2.5">
-                      <p className="text-[#57534E]">{t.seatMap.fieldJoinDate}</p>
-                      <p className="mt-0.5 font-semibold text-[#1C1917]">
-                        {formatDateShort(activeSlot.occupant.joinDate)}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-[#E7E2D9] bg-white p-2.5">
-                      <p className="text-[#57534E]">{t.seatMap.fieldDueDate}</p>
-                      <p className="mt-0.5 font-semibold text-[#1C1917]">
-                        {formatDateShort(activeSlot.occupant.feeDueDate)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (activeSlot.occupant) onMarkPaid(activeSlot.occupant);
-                      setActiveSeat(null);
-                    }}
-                    className="min-h-[44px] rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-                  >
-                    {t.seatMap.markPaidBtn}
-                  </button>
-                  <a
-                    href={getWhatsAppReminderUrl(activeSlot.occupant, settings)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-[#EFFAF5] px-4 text-sm font-semibold text-[#065F46] transition hover:bg-emerald-100"
-                  >
-                    <IconWhatsApp className="h-4 w-4" />
-                    {t.seatMap.whatsappRemind}
-                  </a>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-[#E7E2D9] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const st = activeSlot.occupant;
-                      setActiveSeat(null);
-                      if (st) onEditStudent(st);
-                    }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#44403C] hover:text-teal-800"
-                  >
-                    <IconEdit className="h-3.5 w-3.5" />
-                    {t.seatMap.editStudent}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const st = activeSlot.occupant;
-                      setActiveSeat(null);
-                      if (st) onDeleteStudent(st);
-                    }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-rose-700 hover:text-rose-800"
-                  >
-                    <IconTrash className="h-3.5 w-3.5" />
-                    {t.seatMap.vacateRemove}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="rounded-2xl border border-dashed border-emerald-500 bg-[#EFFAF5] p-4 text-center">
-                  <p className="text-sm font-semibold text-[#065F46]">
-                    {t.seatMap.freeShiftBanner(
-                      activeSlot.displayLabel,
-                      getShiftLabel(settings, effectiveShift)
-                    )}
-                  </p>
-                  {activeSlot.allOccupants.length > 0 && (
-                    <p className="mt-1 text-xs text-[#047857]">
-                      {t.seatMap.otherShiftNote(
-                        activeSlot.allOccupants
-                          .map(
-                            (s) =>
-                              `${s.name} (${getShiftLabel(settings, s.shift)})`
-                          )
-                          .join(", ")
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {suggestedForShift && (
-                  <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#92400E]">
-                      <IconSparkle className="h-3.5 w-3.5" />
-                      {t.seatMap.suggestedFromWait}
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-[#1C1917]">
-                          {suggestedForShift.name}
-                        </p>
-                        <p className="text-xs text-[#57534E]">
-                          {suggestedForShift.examTarget} ·{" "}
-                          {getShiftLabel(
-                            settings,
-                            suggestedForShift.preferredShift
-                          )}{" "}
-                          · {formatINR(suggestedForShift.budgetFee)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const { blockId, seatNumber } = activeSlot;
-                          setActiveSeat(null);
-                          onAssignWaitingToSeat(
-                            suggestedForShift,
-                            blockId,
-                            seatNumber
-                          );
-                        }}
-                        className="min-h-[38px] shrink-0 rounded-xl bg-[#B45309] px-3.5 text-xs font-semibold text-white transition hover:bg-[#92400E]"
-                      >
-                        {t.seatMap.assignNow}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const { blockId, seatNumber } = activeSlot;
-                    setActiveSeat(null);
-                    onAssignNewToSeat(blockId, seatNumber, effectiveShift);
-                  }}
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
-                >
-                  <IconPlus className="h-4 w-4" />
-                  {t.seatMap.assignNewStudent(activeSlot.displayLabel)}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-      </Modal>
+        onAssignNewToSeat={onAssignNewToSeat}
+        onAssignWaitingToSeat={onAssignWaitingToSeat}
+        onEditStudent={onEditStudent}
+        onDeleteStudent={onDeleteStudent}
+        onMarkPaid={onMarkPaid}
+        onOpenSettings={onOpenSettings}
+      />
     </div>
   );
 }
