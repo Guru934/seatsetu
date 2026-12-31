@@ -568,6 +568,7 @@ export function createSeedState(): AppState {
     })
   );
 
+  const claimExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   const paymentClaims: PaymentClaim[] = [
     {
       id: "claim-1",
@@ -580,6 +581,7 @@ export function createSeedState(): AppState {
       note: "Paid via PhonePe",
       status: "pending",
       createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+      expiresAt: claimExpiresAt,
     },
     {
       id: "claim-2",
@@ -592,6 +594,7 @@ export function createSeedState(): AppState {
       note: "Paid via Google Pay",
       status: "pending",
       createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      expiresAt: claimExpiresAt,
     },
   ];
 

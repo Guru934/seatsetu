@@ -5,6 +5,23 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 27 complete: pending claims seed guard, seat picker label cleanup & receipt print preview audit (agy)
+- **Changes**:
+  1. **Demo seed pending payment claims (`src/lib/seed.ts`, `src/lib/store.ts`)**:
+     - Added explicit 7-day `expiresAt` on both seeded pending claims (`claim-1` Priya Kumari `₹600`, `claim-2` Ritu Sharma `₹600`) so they are always active after fresh load and demo reset.
+     - Updated `loadState()` fallback so if a stale `localStorage` payload has missing or empty `paymentClaims` (`[]`), it restores the 2 seeded pending claims (normal in-session approve/reject retains approved/rejected records so it never re-adds them mid-session).
+  2. **Seat picker label cleanup (`src/components/demo/VisualSeatPicker.tsx`)**:
+     - When a different seat is already selected, replaced the confusing `"Best: Seat X"` label with `"Suggested tha: Seat X"` (Hinglish) / `"Was suggested: Seat X"` (EN) in muted styling; when no seat is selected yet it shows `"Suggested: Seat X"`.
+     - Highlighted the chosen non-suggested seat with a subtle teal ring and `"Chuni seat"` / `"Selected"` badge in the trigger card so the selected seat stands out clearly.
+  3. **Receipt print preview verification (`src/components/ReceiptModal.tsx`, `src/components/demo/FeesView.tsx`, `src/components/portal/StudentPortalPage.tsx`)**:
+     - Audited all receipt and print call sites across `src/`: Fees history, post-mark-paid auto-open, and Student Portal all render through `ReceiptModal`, which opens the in-app **Receipt Print Preview** before calling `printHtmlSafely(buildReceiptPrintHtml(...))`. Zero direct native print calls found for receipts.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/lib/seed.ts`, `src/lib/store.ts`, `src/components/demo/VisualSeatPicker.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff & pushes/deploys.
+
+---
+
 ## 2026-12-31 — Phase 26 complete: browser retest fixes (6 items, EN/Hinglish) (agy)
 - **Changes**:
   1. **Seat picker reasons tied strictly to selected seat (`src/components/demo/VisualSeatPicker.tsx`)**:

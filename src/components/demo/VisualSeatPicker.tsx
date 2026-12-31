@@ -423,12 +423,18 @@ export function VisualSeatPicker({
           <button
             type="button"
             onClick={() => onChange(topSuggestion.seatId)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 hover:underline"
+            className={`inline-flex items-center gap-1 text-[11px] font-medium hover:underline ${
+              value ? "text-[#57534E]" : "font-semibold text-amber-700"
+            }`}
           >
-            <IconSparkle className="h-3 w-3" />
-            {isHi
-              ? `Best: Seat ${topSuggestion.displayLabel}`
-              : `Best: Seat ${topSuggestion.displayLabel}`}
+            <IconSparkle
+              className={`h-3 w-3 ${value ? "text-amber-600/80" : ""}`}
+            />
+            {value
+              ? isHi
+                ? `Suggested tha: Seat ${topSuggestion.displayLabel}`
+                : `Was suggested: Seat ${topSuggestion.displayLabel}`
+              : `Suggested: Seat ${topSuggestion.displayLabel}`}
           </button>
         )}
       </div>
@@ -440,6 +446,8 @@ export function VisualSeatPicker({
             ? "border-rose-400 bg-[#FDF0F2]/30"
             : isSelectedTopSuggested
             ? "border-amber-400 ring-1 ring-amber-300/70"
+            : value && selectedContext
+            ? "border-teal-600/60 ring-1 ring-teal-200/70"
             : "border-[#D6CFC2]"
         }`}
       >
@@ -456,10 +464,14 @@ export function VisualSeatPicker({
                       {selectedContext.sectionLabel}
                     </span>
                   )}
-                  {isSelectedTopSuggested && (
+                  {isSelectedTopSuggested ? (
                     <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-[1px] text-[10px] font-semibold text-amber-800">
                       <IconSparkle className="h-2.5 w-2.5" />
                       {t.autoAssign.suggestedBadge}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-[#EEF6F4] px-2 py-[1px] text-[10px] font-semibold text-[#115E59] ring-1 ring-[#CCE3DF]">
+                      {isHi ? "Chuni seat" : "Selected"}
                     </span>
                   )}
                   {selectedContext.status === "half_free" && (

@@ -135,9 +135,10 @@ export function loadState(): AppState {
       leftStudents: Array.isArray(parsed.leftStudents)
         ? parsed.leftStudents
         : [],
-      paymentClaims: Array.isArray(parsed.paymentClaims)
-        ? parsed.paymentClaims
-        : createSeedState().paymentClaims,
+      paymentClaims:
+        Array.isArray(parsed.paymentClaims) && parsed.paymentClaims.length > 0
+          ? parsed.paymentClaims
+          : createSeedState().paymentClaims,
       payments: parsed.payments.map((p, idx) =>
         p.receiptNo
           ? p
