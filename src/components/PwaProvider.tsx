@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import { IconRefresh, IconShare, IconSmartphone, IconX } from "@/components/Icons";
 import { useLanguage } from "@/components/LanguageProvider";
 import { isIosSafari, isStandaloneApp } from "@/lib/pwa";
@@ -43,6 +44,8 @@ export function usePwa(): PwaContextValue {
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
+  const pathname = usePathname();
+  const isPortalRoute = Boolean(pathname?.startsWith("/me/"));
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [promptEvent, setPromptEvent] =
@@ -149,7 +152,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   };
 
   const showInstallBanner =
-    !isInstalled && !bannerDismissed && (Boolean(promptEvent) || isIos);
+    !isPortalRoute &&
+    !isInstalled &&
+    !bannerDismissed &&
+    (Boolean(promptEvent) || isIos);
 
   return (
     <PwaContext.Provider

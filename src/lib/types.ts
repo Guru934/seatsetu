@@ -294,6 +294,7 @@ export interface AttendanceRecord {
 
 export interface StudentPortalData {
   libraryName: string;
+  joinCode?: string;
   area: string;
   city: string;
   ownerPhone: string;

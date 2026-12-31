@@ -69,14 +69,14 @@ export async function GET(
 
   let libRes = await admin
     .from("libraries")
-    .select("name, area, city, owner_phone, upi_id, google_review_url, notice_text, notice_updated_at")
+    .select("name, join_code, area, city, owner_phone, upi_id, google_review_url, notice_text, notice_updated_at")
     .eq("id", String(student.library_id))
     .maybeSingle();
 
   if (libRes.error && libRes.error.message?.toLowerCase().includes("column")) {
     libRes = await admin
       .from("libraries")
-      .select("name, area, city, owner_phone, upi_id")
+      .select("name, join_code, area, city, owner_phone, upi_id")
       .eq("id", String(student.library_id))
       .maybeSingle() as typeof libRes;
   }
@@ -179,6 +179,7 @@ export async function GET(
 
   const libData = libRes.data as {
     name: string;
+    join_code?: string | null;
     area: string;
     city: string | null;
     owner_phone: string | null;
@@ -190,6 +191,10 @@ export async function GET(
 
   const payload: StudentPortalData = {
     libraryName: libData.name,
+    joinCode:
+      typeof libData.join_code === "string" && libData.join_code.trim()
+        ? libData.join_code.trim()
+        : undefined,
     area: libData.area,
     city: libData.city || "Patna",
     ownerPhone: libData.owner_phone || "",

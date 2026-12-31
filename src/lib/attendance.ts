@@ -115,6 +115,32 @@ export function getPortalUrl(token: string, origin?: string): string {
   return `${base}/me/${encodeURIComponent(token)}`;
 }
 
+/**
+ * Parses a scanned attendance QR code string (full URL or relative path)
+ * into { joinCode, attendanceCode }. Returns null if not a SeatSetu attendance QR.
+ */
+export function parseAttendanceQrValue(
+  raw: string
+): { joinCode: string; attendanceCode: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const base =
+      typeof window !== "undefined"
+        ? window.location.origin
+        : "https://seatsetu.vercel.app";
+    const parsed = new URL(trimmed, base);
+    const match = parsed.pathname.match(/^\/attend\/([^/]+)\/?$/i);
+    if (!match) return null;
+    const joinCode = decodeURIComponent(match[1]).trim();
+    const attendanceCode = (parsed.searchParams.get("c") || "").trim();
+    if (!joinCode || !attendanceCode) return null;
+    return { joinCode, attendanceCode };
+  } catch {
+    return null;
+  }
+}
+
 export function getAttendUrl(
   joinCode: string,
   staticCode: string,

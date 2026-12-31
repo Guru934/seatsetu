@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -14,6 +14,7 @@ import {
   IconClock,
   IconMegaphone,
   IconPhone,
+  IconQrCode,
   IconWallet,
   IconX,
 } from "@/components/Icons";
@@ -32,6 +33,10 @@ import {
 } from "@/lib/date";
 import { GoalTrackerCard } from "@/components/portal/GoalTrackerCard";
 import { GoogleReviewCard } from "@/components/portal/GoogleReviewCard";
+import { PortalInstallCard } from "@/components/portal/PortalInstallCard";
+import { PortalNoticePushCard } from "@/components/portal/PortalNoticePushCard";
+import { PortalQrScannerModal } from "@/components/portal/PortalQrScannerModal";
+import { DEMO_JOIN_CODE } from "@/lib/join-utils";
 import { getStreakMotivation } from "@/lib/goals";
 import {
   isReviewHiddenLocally,
@@ -86,6 +91,9 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
   const [selectedReceipt, setSelectedReceipt] =
     useState<StudentPortalData["payments"][number] | null>(null);
 
+  // Portal QR scanner modal state
+  const [scannerOpen, setScannerOpen] = useState(false);
+
   const isDemoToken = token.startsWith("demo-token-");
 
   useEffect(() => {
@@ -114,13 +122,12 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
     };
   }, [token]);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
+  const loadPortal = useCallback(
+    async (isActive: () => boolean = () => true) => {
       if (isDemoToken) {
         const state = loadState();
         const student = state.students.find((s) => s.portalToken === token);
-        if (!active) return;
+        if (!isActive()) return;
         if (!student) {
           setNotFound(true);
           setLoading(false);
@@ -145,6 +152,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
 
         const payload: StudentPortalData = {
           libraryName: state.settings.libraryName,
+          joinCode: state.settings.joinCode || DEMO_JOIN_CODE,
           area: state.settings.area,
           city: state.settings.city || "Patna",
           ownerPhone: state.settings.ownerPhone,
@@ -230,7 +238,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
 
       try {
         const res = await fetch(`/api/portal/${encodeURIComponent(token)}`);
-        if (!active) return;
+        if (!isActive()) return;
         if (!res.ok) {
           setNotFound(true);
           return;
@@ -241,22 +249,27 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           claims: Array.isArray(payload.claims) ? payload.claims : [],
         });
       } catch {
-        if (active) setNotFound(true);
+        if (isActive()) setNotFound(true);
       } finally {
-        if (active) setLoading(false);
+        if (isActive()) setLoading(false);
       }
-    }
-    load();
+    },
+    [isDemoToken, token]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void loadPortal(() => active);
 
     // Keep demo portal in sync with owner tab check-in/out edits
     const onStorageSync = () => {
       if (isDemoToken) {
-        load();
+        void loadPortal(() => active);
       }
     };
     const onVisibilitySync = () => {
       if (isDemoToken && document.visibilityState === "visible") {
-        load();
+        void loadPortal(() => active);
       }
     };
     if (isDemoToken) {
@@ -271,7 +284,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         document.removeEventListener("visibilitychange", onVisibilitySync);
       }
     };
-  }, [token, isDemoToken]);
+  }, [loadPortal, isDemoToken]);
 
   // Auto-open receipt modal if ?receipt=<id> query param is present
   useEffect(() => {
@@ -675,6 +688,25 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
                 {data.student.shiftTiming}
               </p>
             </div>
+          </div>
+
+          {/* Primary optional Attendance QR Scan button */}
+          <div className="mt-3.5">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 active:scale-[0.99]"
+            >
+              <IconQrCode className="h-5 w-5" />
+              {lang === "hinglish"
+                ? "Attendance QR scan karein"
+                : "Scan Attendance QR"}
+            </button>
+            <p className="mt-1.5 text-center text-[10px] text-[#78716C]">
+              {lang === "hinglish"
+                ? "Optional — number daale bina check-in/out ho jayega."
+                : "Optional — check in/out instantly without entering your phone number."}
+            </p>
           </div>
         </div>
 
@@ -1097,6 +1129,17 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           )}
         </div>
 
+        {/* Google Review Card (placed immediately after Payment Receipts) */}
+        {showReviewCard && safeReviewUrl && (
+          <GoogleReviewCard
+            reviewUrl={safeReviewUrl}
+            lang={lang}
+            onReviewLinkClick={() => persistReviewDone(true)}
+            onAlreadyReviewed={() => persistReviewDone(false)}
+            onDismiss={handleReviewDismiss}
+          />
+        )}
+
         {/* Recent Attendance */}
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5">
           <h2 className="text-sm font-semibold text-[#1C1917]">
@@ -1137,46 +1180,21 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           )}
         </div>
 
-        {/* Google Review Card (after receipts/attendance, hidden when empty, overdue, done, or dismissed) */}
-        {showReviewCard && safeReviewUrl && (
-          <GoogleReviewCard
-            reviewUrl={safeReviewUrl}
-            lang={lang}
-            onReviewLinkClick={() => persistReviewDone(true)}
-            onAlreadyReviewed={() => persistReviewDone(false)}
-            onDismiss={handleReviewDismiss}
-          />
-        )}
+        {/* Notice Push Notification Opt-in */}
+        <PortalNoticePushCard token={token} isDemo={isDemoToken} />
 
-        {/* Compact Add to Home Screen hint (moved to bottom so hero/seat/fees stay on first screen) */}
+        {/* Add Portal to Home Screen (real install prompt on Android + steps on iPhone) */}
         {!hintDismissed && (
-          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3.5 py-2 text-[11px] text-[#134E4A]">
-            <p className="min-w-0 flex-1">
-              <span className="font-semibold">
-                {lang === "hinglish"
-                  ? "Home Screen par add karein:"
-                  : "Add to Home Screen:"}
-              </span>{" "}
-              {lang === "hinglish"
-                ? "Menu (⋮ / Share) → Add to Home screen"
-                : "Menu (⋮ / Share) → Add to Home screen"}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setHintDismissed(true);
-                try {
-                  localStorage.setItem("seatsetu_portal_a2hs_dismissed", "1");
-                } catch {
-                  // ignore
-                }
-              }}
-              aria-label="Dismiss"
-              className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#115E59] hover:bg-white/60"
-            >
-              {lang === "hinglish" ? "OK" : "Got it"}
-            </button>
-          </div>
+          <PortalInstallCard
+            onDismiss={() => {
+              setHintDismissed(true);
+              try {
+                localStorage.setItem("seatsetu_portal_a2hs_dismissed", "1");
+              } catch {
+                // ignore
+              }
+            }}
+          />
         )}
 
         <FeedbackFooter subject="SeatSetu Student Portal Feedback" />
@@ -1286,6 +1304,19 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
       <ReceiptModal
         receipt={receiptViewData}
         onClose={() => setSelectedReceipt(null)}
+      />
+
+      {/* Attendance QR Scanner Modal */}
+      <PortalQrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        token={token}
+        libraryName={data.libraryName}
+        expectedJoinCode={data.joinCode}
+        isDemo={isDemoToken}
+        onAttendanceUpdated={() => {
+          void loadPortal();
+        }}
       />
     </div>
   );

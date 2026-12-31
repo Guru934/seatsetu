@@ -102,6 +102,21 @@ export async function POST(request: Request) {
 
   const { data: students, error: stuErr } = await studentQuery.limit(1);
   if (stuErr || !students || students.length === 0) {
+    if (portalToken) {
+      // Check if this valid portal token simply belongs to a different library
+      const { data: otherStudent } = await admin
+        .from("students")
+        .select("library_id")
+        .eq("portal_token", portalToken)
+        .eq("status", "active")
+        .maybeSingle();
+      if (otherStudent && otherStudent.library_id !== lib.id) {
+        return NextResponse.json(
+          { ok: false, error: "wrong_library" },
+          { status: 403 }
+        );
+      }
+    }
     return NextResponse.json(
       { ok: false, error: "student_not_found" },
       { status: 404 }

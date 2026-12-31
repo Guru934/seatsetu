@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { IconX } from "./Icons";
 import { useLanguage } from "./LanguageProvider";
 
@@ -31,6 +32,11 @@ export function Modal({
   hideCloseButton = false,
 }: ModalProps) {
   const { t } = useLanguage();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -56,9 +62,9 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
       className={`fixed inset-0 ${zIndexClass} flex items-end justify-center ${backdropClassName} p-0 sm:items-center sm:p-4`}
       onClick={onClose}
@@ -104,6 +110,7 @@ export function Modal({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -5,6 +5,42 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 36 complete: student portal home-screen + QR scan + notice push + 3 polish (agy)
+- **Migration (NOT applied — supervisor applies)**:
+  - `supabase/migrations/0018_phase36_student_push_subscriptions.sql` makes `public.push_subscriptions.owner_id` nullable, adds nullable `student_id uuid references public.students(id) on delete cascade`, adds subject check constraint (`owner_id is not null or student_id is not null`), and adds partial indexes for student notice subscriptions. Existing owner RLS stays strictly `owner_id = auth.uid()`.
+- **Changes**:
+  1. **Home Screen Add — per-student direct launch (`src/app/me/[token]/manifest.webmanifest/route.ts`, `src/app/me/[token]/page.tsx`, `src/components/portal/PortalInstallCard.tsx`, `src/components/PwaProvider.tsx`)**:
+     - Added dynamic per-student manifest route setting `start_url` & `scope` to `/me/<token>` so the Home Screen icon opens THAT student's portal directly.
+     - Linked manifest & Apple Web App metadata via `generateMetadata` in `/me/[token]/page.tsx`.
+     - Added `PortalInstallCard`: real 1-tap `beforeinstallprompt` install button on Android/Chrome (via `usePwa()`), clear 3-step `Share → Add to Home Screen → Add` instructions on iPhone Safari (noting auto-install button doesn't work on iPhone), and Chrome/menu fallback otherwise.
+     - Suppressed `PwaProvider`'s duplicate floating bottom banner on `/me/*` routes while keeping `beforeinstallprompt` capture active.
+  2. **Portal Attendance QR Scan (`src/components/portal/PortalQrScannerModal.tsx`, `src/lib/attendance.ts`, `src/app/api/attendance/check/route.ts`, `src/app/api/portal/[token]/route.ts`, `src/lib/types.ts`)**:
+     - Added prominent optional **"Attendance QR scan karein"** / **"Scan Attendance QR"** button inside the portal hero card.
+     - Zero new dependencies: uses `navigator.mediaDevices.getUserMedia` + native browser `BarcodeDetector` (`formats: ["qr_code"]`).
+     - Added `parseAttendanceQrValue` helper validating `/attend/<joinCode>?c=<staticCode>` QR URLs.
+     - Uses `portalToken` as identity (no phone number entry needed). Shows clear errors for invalid QR, replaced QR, and **wrong library** (both client-side via `expectedJoinCode` and server-side `wrong_library` response in `POST /api/attendance/check`).
+     - Handles denied camera permission and unsupported browsers (`BarcodeDetector` missing) gracefully by guiding students to the existing phone camera poster scan / number check-in flow.
+     - Demo mode supports QR scan simulation directly updating `localStorage` attendance (with 1-min double-tap dedupe + multiple daily sessions).
+     - **Dependency proposal (NOT installed — needs supervisor approval)**: `BarcodeDetector` works natively on Chrome/Edge Android, but iOS Safari & Firefox do not ship it yet. If you want built-in in-portal camera scanning on iPhone Safari too, approve adding **`jsqr`** (~40KB gzipped, zero sub-dependencies) as a canvas fallback when `BarcodeDetector` is absent.
+  3. **Notice Push Notification (`src/components/portal/PortalNoticePushCard.tsx`, `src/app/api/portal/[token]/push/route.ts`, `src/app/api/notifications/notice/route.ts`, `src/components/demo/DemoApp.tsx`)**:
+     - Added **"Notice ki khabar paayein"** / **"Get notice alerts"** opt-in card on Student Portal.
+     - On iPhone (when not standalone), clearly explains that notifications work **only after adding to Home Screen** (`Share → Add to Home Screen`).
+     - Demo mode shows full interactive opt-in UI (`localStorage` persisted) with clear demo preview note.
+     - `POST/DELETE /api/portal/[token]/push` links Web Push subscriptions to the active student (`student_id`), rate-limited, gracefully returns `503 migration_pending` until `0018` is applied.
+     - `POST /api/notifications/notice` (owner-authenticated, reads `libraries.name` & `libraries.notice_text` from DB — never trusts caller text) pushes a short truncated notice to all opted-in students of that library, each opening `/me/<student_token>`. Wired best-effort into `DemoApp.tsx` `handleUpdateSettings` when a notice is published in live mode.
+  4. **Polish — Students tab (`src/components/demo/StudentsView.tsx`)**:
+     - Renamed WhatsApp portal share button from `"Portal"` to **`"Share Portal"`** (opens WhatsApp in new tab) and kept **`"Preview"`** clearly labeled separately (desktop table + 2-row 380px-friendly mobile card).
+  5. **Polish — Fees → History Receipt Modal (`src/components/Modal.tsx`)**:
+     - Rendered `Modal` through `createPortal(..., document.body)` so `ReceiptModal` on `Fees → History` (and every other modal) always opens as a true viewport-level in-page modal above any parent stacking context.
+  6. **Polish — Google Review Card placement (`src/components/portal/StudentPortalPage.tsx`)**:
+     - Moved `GoogleReviewCard` immediately **after** Payment Receipts (`Fees ki Raseed`) and **before** Recent Attendance (`Haal ki Haaziri`).
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 20/20 static pages; `/api/notifications/notice`, `/api/portal/[token]/push`, and `/me/[token]/manifest.webmanifest` built cleanly).
+- **Dependencies**: none added. **Migration**: `0018_phase36_student_push_subscriptions.sql` created, NOT applied. No deploy/push performed.
+- **Files touched**: `supabase/migrations/0018_phase36_student_push_subscriptions.sql` (new), `src/app/me/[token]/manifest.webmanifest/route.ts` (new), `src/app/api/portal/[token]/push/route.ts` (new), `src/app/api/notifications/notice/route.ts` (new), `src/components/portal/PortalInstallCard.tsx` (new), `src/components/portal/PortalQrScannerModal.tsx` (new), `src/components/portal/PortalNoticePushCard.tsx` (new), `src/app/me/[token]/page.tsx`, `src/app/api/portal/[token]/route.ts`, `src/app/api/attendance/check/route.ts`, `src/lib/types.ts`, `src/lib/attendance.ts`, `src/components/PwaProvider.tsx`, `src/components/Modal.tsx`, `src/components/portal/StudentPortalPage.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/DemoApp.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor applies `0016`–`0018` migrations in Supabase, reviews git diff, decides on optional `jsqr` dependency for iOS Safari in-portal QR scanning, pushes & deploys.
+
+---
+
 ## 2026-12-31 — Phase 35 complete: Google review card one-time display + 90-day dismiss (agy)
 - **Migration (NOT applied — supervisor applies)**:
   - `supabase/migrations/0017_phase35_student_review_done.sql` adds nullable `review_done_at timestamptz` column to `public.students` (no anon RLS policy; writes happen solely via `POST /api/portal/[token]/review`).

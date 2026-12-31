@@ -296,6 +296,13 @@ export function DemoApp({
   function handleUpdateSettings(next: LibrarySettings, toastMessage?: string) {
     if (isLive && supabaseHandlers && state) {
       const prevSettings = state.settings;
+      const nextNotice = next.noticeText?.trim() || "";
+      const prevNotice = prevSettings.noticeText?.trim() || "";
+      const noticePublished =
+        Boolean(nextNotice) &&
+        (nextNotice !== prevNotice ||
+          next.noticeUpdatedAt !== prevSettings.noticeUpdatedAt);
+
       updateState((prev) => ({ ...prev, settings: next }));
       supabaseHandlers
         .onSaveSettings(next, prevSettings)
@@ -304,6 +311,25 @@ export function DemoApp({
             prev ? { ...prev, settings: savedSettings } : prev
           );
           if (toastMessage) showToast(toastMessage);
+          if (noticePublished && libraryId) {
+            import("@/lib/supabase")
+              .then(({ getSupabaseClient }) => getSupabaseClient()?.auth.getSession())
+              .then((sessionRes) => {
+                const accessToken = sessionRes?.data?.session?.access_token;
+                if (!accessToken) return;
+                return fetch("/api/notifications/notice", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                  },
+                  body: JSON.stringify({ libraryId }),
+                });
+              })
+              .catch(() => {
+                // Best-effort push broadcast; notice itself is already saved
+              });
+          }
         })
         .catch((err) => {
           setState((prev) =>
