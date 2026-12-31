@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
-import { IconAlert, IconSparkle } from "@/components/Icons";
+import { IconAlert } from "@/components/Icons";
 import {
   findDuplicateStudentByPhone,
   getBestSeatSuggestion,
@@ -22,10 +22,7 @@ import {
   makeSeatId,
   parseSeatId,
 } from "@/lib/seat-utils";
-import {
-  formatSuggestionReason,
-  formatSuggestionWarning,
-} from "@/lib/suggestion-text";
+import { VisualSeatPicker } from "./VisualSeatPicker";
 import {
   EXAM_TARGETS,
   ExamTarget,
@@ -81,7 +78,6 @@ export function StudentFormModal({
   const [gender, setGender] = useState<Gender | "">("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [lastSuggestedSeatId, setLastSuggestedSeatId] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -106,7 +102,6 @@ export function StudentFormModal({
       setExamDate(editingStudent.examDate ?? "");
       setGender(editingStudent.gender ?? "");
       setNotes(editingStudent.notes ?? "");
-      setLastSuggestedSeatId(null);
     } else {
       const candidateShift = initialValues?.shift;
       const defShift =
@@ -137,9 +132,6 @@ export function StudentFormModal({
       setPhone(initialValues?.phone ?? "");
       setShift(defShift);
       setSelectedSeatId(defSeatId);
-      setLastSuggestedSeatId(
-        initialValues?.blockId === undefined && best ? best.seatId : null
-      );
       setMonthlyFee(String(defFee));
       setJoinDate(today);
       setFeeDueDate(addMonths(today, 1));
@@ -150,17 +142,6 @@ export function StudentFormModal({
       setNotes(initialValues?.notes ?? "");
     }
   }, [open, editingStudent, initialValues, students, settings]);
-
-  const freeByBlock = useMemo(
-    () =>
-      getFreeSeatsByBlock(settings, students, shift, editingStudent?.id),
-    [settings, students, shift, editingStudent?.id]
-  );
-
-  const totalFreeForShift = useMemo(
-    () => freeByBlock.reduce((sum, g) => sum + g.seats.length, 0),
-    [freeByBlock]
-  );
 
   const duplicateStudent = useMemo(
     () => findDuplicateStudentByPhone(students, phone, editingStudent?.id),
@@ -181,11 +162,6 @@ export function StudentFormModal({
         students
       ),
     [shift, gender, examTarget, notes, editingStudent?.id, settings, students]
-  );
-
-  const activeSeatSuggestion = useMemo(
-    () => rankedSuggestions.find((s) => s.seatId === selectedSeatId) ?? null,
-    [rankedSuggestions, selectedSeatId]
   );
 
   const parsedSeat = parseSeatId(selectedSeatId);
@@ -216,13 +192,6 @@ export function StudentFormModal({
       students
     );
   }, [selectedBlock, parsedSeat, gender, seatIsDisabled, editingStudent?.id, students]);
-
-  function handleAutoSuggestSeat() {
-    const best = rankedSuggestions[0];
-    if (!best) return;
-    setSelectedSeatId(best.seatId);
-    setLastSuggestedSeatId(best.seatId);
-  }
 
   function handleShiftChange(newShift: Shift) {
     setShift(newShift);
@@ -370,7 +339,7 @@ export function StudentFormModal({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.shiftLabel}
@@ -394,94 +363,25 @@ export function StudentFormModal({
             </select>
           </div>
           <div>
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <label className="block text-xs font-semibold text-[#44403C]">
-                {t.students.freeSeatLabel(getShiftLabel(settings, shift))}
-              </label>
-              {rankedSuggestions[0] && (
-                <button
-                  type="button"
-                  onClick={handleAutoSuggestSeat}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:underline"
-                >
-                  <IconSparkle className="h-3 w-3" />
-                  {t.autoAssign.suggestBtn}
-                </button>
-              )}
-            </div>
-            <select
+            <VisualSeatPicker
+              settings={settings}
+              students={students}
+              shift={shift}
               value={selectedSeatId}
-              onChange={(e) => {
-                setSelectedSeatId(e.target.value);
-                setLastSuggestedSeatId(null);
-              }}
-              disabled={totalFreeForShift === 0}
-              className={`min-h-[44px] w-full rounded-xl border bg-white px-3 text-sm outline-none transition focus:ring-2 ${
-                conflict || seatIsDisabled
-                  ? "border-rose-400 focus:border-rose-600 focus:ring-rose-100"
-                  : "border-[#D6CFC2] focus:border-teal-700 focus:ring-teal-700/15"
-              }`}
-            >
-              {totalFreeForShift === 0 ? (
-                <option value="">{t.students.noFreeSeatOption}</option>
-              ) : (
-                freeByBlock.map(({ block, seats }) =>
-                  seats.length === 0 ? null : (
-                    <optgroup
-                      key={block.id}
-                      label={`${block.name} (${seats.length} ${t.common.free})`}
-                    >
-                      {seats.map((seat) => (
-                        <option key={seat.seatId} value={seat.seatId}>
-                          {t.common.seat} {seat.displayLabel}
-                          {editingStudent?.seatId === seat.seatId
-                            ? ` (${t.common.current})`
-                            : ""}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )
-                )
-              )}
-            </select>
-            {conflict ? (
-              <p className="mt-1 text-xs text-rose-700">
+              onChange={setSelectedSeatId}
+              suggestions={rankedSuggestions}
+              warnings={!conflict ? manualWarnings : []}
+              excludeStudentId={editingStudent?.id}
+              hasConflict={Boolean(conflict || seatIsDisabled)}
+              label={t.students.freeSeatLabel(getShiftLabel(settings, shift))}
+            />
+            {conflict && (
+              <p className="mt-1.5 text-xs font-medium text-rose-700">
                 {t.students.conflictMsg(
                   conflict.name,
                   getShiftLabel(settings, conflict.shift)
                 )}
               </p>
-            ) : (
-              <p className="mt-1 text-xs text-[#57534E]">
-                {t.students.freeSeatsAvailable(
-                  totalFreeForShift,
-                  settings.blocks.length
-                )}
-              </p>
-            )}
-            {!conflict &&
-              activeSeatSuggestion &&
-              activeSeatSuggestion.reasons.length > 0 &&
-              (lastSuggestedSeatId === selectedSeatId || !editingStudent) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 py-1 text-[10px] text-[#134E4A]">
-                  <IconSparkle className="h-3 w-3 shrink-0 text-teal-700" />
-                  {activeSeatSuggestion.reasons.slice(0, 2).map((r, i) => (
-                    <span key={i} className="font-medium">
-                      {i > 0 ? "· " : ""}
-                      {formatSuggestionReason(t, r)}
-                    </span>
-                  ))}
-                </div>
-              )}
-            {!conflict && manualWarnings.length > 0 && (
-              <div className="mt-1.5 space-y-1 rounded-lg border border-[#F3DFB6] bg-[#FEF6E4] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E]">
-                {manualWarnings.map((w, i) => (
-                  <p key={i} className="flex items-start gap-1">
-                    <IconAlert className="mt-0.5 h-3 w-3 shrink-0 text-[#B45309]" />
-                    <span>{formatSuggestionWarning(t, w)}</span>
-                  </p>
-                ))}
-              </div>
             )}
           </div>
         </div>

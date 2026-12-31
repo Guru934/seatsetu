@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 24 complete: visual seat picker across all seat-assignment flows (agy)
+- **Why**: Replaced plain number-list `<select>` dropdowns with a visual table/row seat picker so the owner can see exactly where a seat is, its facing side, section label, and who sits nearby / shares the other shift.
+- **Changes**:
+  1. **`src/lib/seat-picker.ts` (new pure helper)**:
+     - `getSeatPickerCellInfo`: computes per-seat visual state for the active shift (`free`, `half_free`, `booked`, `disabled`), `isSuggested`, occupant first names, and section label. Respects `excludeStudentId` so editing a student keeps their current seat selectable.
+     - `getSeatContextInfo` & `formatSeatContextLine`: builds concise one-line summary (`"Seat 6 · Hall A · Table 1 · AC · Paas me: Anjali (Morning), Vikash (Morning), Saurabh (Morning)"` / EN `"Nearby: ..."`).
+     - `getShortSectionBadge`: compact `G`/`B` badge on individual seat cells for Girls/Boys sections only (non-gender labels like `AC`/`Quiet` remain in full on the table/row header).
+  2. **`src/components/demo/VisualSeatPicker.tsx` (new reusable component)**:
+     - Compact trigger card inside forms showing selected seat, section/half-booked/suggested badges, `"Paas me"` context line, quick `"Best: Seat X"` jump button, and `"Seat badlein / Change seat"` / `"Seat chunein / Pick seat"` button so forms stay short on mobile.
+     - Full visual picker bottom sheet (`Modal`, `maxWidthClass="max-w-2xl"`) with shift time & live free count, color legend (**Khaali / Free**, **Half (shift free)**, **Bhari / Booked**, **Suggested**), block tabs when multiple halls exist, opposite-facing `double` table layout (`1..10` across table strip from `20..11`), `cabin` strip, `single` wall row, extra/corner seats, and legacy flat-grid fallback.
+     - Thumb-friendly cells (`min-h-[46px] min-w-[42px]`), amber ring + `"BEST"` badge on top smart suggestion, teal ring on chosen seat, disabled booked/blocked seats, internal horizontal row scroll (`hScroll=0`), and bottom confirmation footer with context line + smart suggestion reasons.
+  3. **Safe nested modal handling (`src/components/Modal.tsx`)**:
+     - Added modal stack tracking so opening the picker sheet over an Approve/Student modal preserves body scroll lock and pressing `Escape` closes only the topmost sheet.
+  4. **Wired everywhere seats are selected**:
+     - `src/components/demo/JoinRequestsView.tsx` (join request approve modal).
+     - `src/components/demo/StudentFormModal.tsx` (covers add student, edit/seat change, enquiry admission, waiting list assign, and seat-map assign).
+     - Smart suggestion reasons (half-booked gap-fill, same-gender nearby, same exam, preference match) and gender/section mismatch warnings preserved intact.
+- **Verification**:
+  - `npx tsc --noEmit && npm run build` PASS (0 errors).
+  - Headless Chromium `380×844` screenshots inspected (`docs/mobile-audit/24-join-approve-modal.png`, `24-visual-seat-picker.png`, `24-student-form-modal.png`): **all `hScroll=0`**, Escape closes only the picker sheet (`Dialogs remaining after 1st Escape: 1`), redundant `"A"` chip removed from AC-row cells.
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/lib/seat-picker.ts` (new), `src/components/demo/VisualSeatPicker.tsx` (new), `src/components/Modal.tsx`, `src/components/demo/JoinRequestsView.tsx`, `src/components/demo/StudentFormModal.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff & screenshots, then deploys & pushes.
+
+---
+
 ## 2026-12-31 — Phase 23 complete: mobile layout audit (380x844) + fixes (agy)
 - **Method**: Headless Chromium (`159.0`) via CDP at **380×844** (2x scale, mobile touch) against local production server (`next start`). Screenshots saved in gitignored `docs/mobile-audit/` (added to `.gitignore`).
 - **Fixes Applied (desktop layout untouched)**:

@@ -13,6 +13,9 @@ interface ModalProps {
   maxWidthClass?: string;
 }
 
+const modalStack: number[] = [];
+let nextModalId = 1;
+
 export function Modal({
   open,
   onClose,
@@ -25,14 +28,25 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
+    const id = nextModalId++;
+    modalStack.push(id);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === id) {
+        e.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      const idx = modalStack.indexOf(id);
+      if (idx !== -1) modalStack.splice(idx, 1);
+      if (modalStack.length === 0) {
+        document.body.style.overflow = prevOverflow || "";
+      }
     };
   }, [open, onClose]);
 

@@ -30,7 +30,6 @@ import {
 } from "@/lib/join-utils";
 import {
   formatStudentSeatLabel,
-  getFreeSeatsByBlock,
   getShiftDefaultFee,
   getShiftLabel,
   makeSeatId,
@@ -38,8 +37,8 @@ import {
 } from "@/lib/seat-utils";
 import {
   formatSuggestionReason,
-  formatSuggestionWarning,
 } from "@/lib/suggestion-text";
+import { VisualSeatPicker } from "./VisualSeatPicker";
 import {
   AppState,
   Gender,
@@ -150,16 +149,6 @@ export function JoinRequestsView({
       students
     );
   }, [approvingReq, selectedShift, gender, settings, students]);
-
-  const freeByBlock = useMemo(
-    () => getFreeSeatsByBlock(settings, students, selectedShift),
-    [settings, students, selectedShift]
-  );
-
-  const activeSuggestion = useMemo(
-    () => modalSuggestions.find((s) => s.seatId === selectedSeatId) ?? null,
-    [modalSuggestions, selectedSeatId]
-  );
 
   const manualWarnings = useMemo(() => {
     const parsed = parseSeatId(selectedSeatId);
@@ -612,75 +601,18 @@ export function JoinRequestsView({
                 </div>
               </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-[#44403C]">
-                    {t.students.freeSeatLabel(
-                      getShiftLabel(settings, selectedShift)
-                    )}
-                  </label>
-                  {modalSuggestions[0] && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSeatId(modalSuggestions[0].seatId)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:underline"
-                    >
-                      <IconSparkle className="h-3 w-3" />
-                      {t.autoAssign.suggestBtn}
-                    </button>
-                  )}
-                </div>
-
-                <select
-                  value={selectedSeatId}
-                  onChange={(e) => setSelectedSeatId(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
-                >
-                  {freeByBlock.flatMap((g) => g.seats).length === 0 ? (
-                    <option value="">{t.joinRequests.noSeatAvailable}</option>
-                  ) : (
-                    freeByBlock.map(({ block, seats }) =>
-                      seats.length === 0 ? null : (
-                        <optgroup key={block.id} label={block.name}>
-                          {seats.map((seat) => (
-                            <option key={seat.seatId} value={seat.seatId}>
-                              {t.common.seat} {seat.displayLabel}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )
-                    )
-                  )}
-                </select>
-
-                {activeSuggestion && activeSuggestion.reasons.length > 0 && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-2 text-[11px] text-[#134E4A]">
-                    <IconSparkle className="h-3.5 w-3.5 shrink-0 text-teal-700" />
-                    <span className="font-semibold">
-                      {t.autoAssign.suggestedBadge}:
-                    </span>
-                    {activeSuggestion.reasons.map((r, i) => (
-                      <span
-                        key={i}
-                        className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-teal-800"
-                      >
-                        {formatSuggestionReason(t, r)}
-                      </span>
-                    ))}
-                  </div>
+              <VisualSeatPicker
+                settings={settings}
+                students={students}
+                shift={selectedShift}
+                value={selectedSeatId}
+                onChange={setSelectedSeatId}
+                suggestions={modalSuggestions}
+                warnings={manualWarnings}
+                label={t.students.freeSeatLabel(
+                  getShiftLabel(settings, selectedShift)
                 )}
-
-                {manualWarnings.length > 0 && (
-                  <div className="mt-2 space-y-1 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] px-3 py-2 text-[11px] font-medium text-[#92400E]">
-                    {manualWarnings.map((w, i) => (
-                      <p key={i} className="flex items-start gap-1.5">
-                        <IconAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
-                        <span>{formatSuggestionWarning(t, w)}</span>
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </div>
+              />
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
