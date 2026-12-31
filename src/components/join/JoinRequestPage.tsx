@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
+import { FeedbackFooter } from "@/components/FeedbackFooter";
 import { IconCheck, IconPhone, IconWhatsApp } from "@/components/Icons";
 import { todayISO } from "@/lib/date";
 import { fetchPublicLibraryByJoinCode, submitPublicJoinRequest } from "@/lib/db";
@@ -497,6 +498,8 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
             </form>
           </div>
         )}
+
+        <FeedbackFooter compact subject="SeatSetu Join Page Feedback" />
 
         <p className="text-center text-[11px] text-[#78716C]">
           Powered by <span className="font-semibold text-[#57534E]">SeatSetu</span>

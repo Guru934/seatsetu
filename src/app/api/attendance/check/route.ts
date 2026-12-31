@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  ATTEND_DEDUPE_WINDOW_MS,
   computeStudentStudyStats,
   evaluateShiftTimingFlag,
   getISTDateISO,
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
   // Locate single active student inside THIS library only
   let studentQuery = admin
     .from("students")
-    .select("id, name, block_id, seat_number, shift_id, portal_token")
+    .select("id, name, phone, block_id, seat_number, shift_id, portal_token")
     .eq("library_id", lib.id)
     .eq("status", "active");
 
@@ -104,13 +105,19 @@ export async function POST(request: Request) {
       .eq("student_id", student.id)
       .eq("attendance_date", dateISO)
       .order("check_in", { ascending: false })
-      .limit(5),
+      .limit(20),
   ]);
 
   const seatLabel = `${blockRes.data?.seat_prefix ?? ""}${student.seat_number}`;
   const todayRows = todayRowsRes.data ?? [];
   const openRow = todayRows.find((r) => !r.check_out);
-  const completedToday = todayRows.some((r) => Boolean(r.check_out));
+  const lastClosedRow = todayRows
+    .filter((r) => Boolean(r.check_out))
+    .sort(
+      (a, b) =>
+        new Date(b.check_out as string).getTime() -
+        new Date(a.check_out as string).getTime()
+    )[0];
 
   // Soft shift-timing check (no GPS forced)
   const shiftFlag = evaluateShiftTimingFlag(
@@ -120,58 +127,69 @@ export async function POST(request: Request) {
   );
 
   let action: "check_in" | "check_out" = "check_in";
+  let deduplicated = false;
   let sessionCheckIn = nowIso;
   let sessionCheckOut: string | null = null;
   let flagged = shiftFlag.flagged;
   let flagReason = shiftFlag.flagReason;
 
   if (openRow) {
-    // Guard against accidental double-tap immediate check-out (< 5 mins)
-    const elapsedMins = (now.getTime() - new Date(openRow.check_in).getTime()) / 60000;
-    if (elapsedMins < 5) {
-      return NextResponse.json(
-        { ok: false, error: "too_soon_checkout" },
-        { status: 409 }
-      );
-    }
-    action = "check_out";
-    sessionCheckIn = openRow.check_in;
-    sessionCheckOut = nowIso;
-    flagged = Boolean(openRow.flagged) || shiftFlag.flagged;
-    flagReason = openRow.flag_reason || shiftFlag.flagReason;
+    const elapsedMs = now.getTime() - new Date(openRow.check_in).getTime();
+    if (elapsedMs >= 0 && elapsedMs < ATTEND_DEDUPE_WINDOW_MS) {
+      // Accidental double-tap within 1 minute of check-in: ignore cleanly
+      action = "check_in";
+      deduplicated = true;
+      sessionCheckIn = openRow.check_in;
+      sessionCheckOut = null;
+      flagged = Boolean(openRow.flagged);
+      flagReason = openRow.flag_reason ?? null;
+    } else {
+      action = "check_out";
+      sessionCheckIn = openRow.check_in;
+      sessionCheckOut = nowIso;
+      flagged = Boolean(openRow.flagged) || shiftFlag.flagged;
+      flagReason = openRow.flag_reason || shiftFlag.flagReason;
 
-    const { error: updErr } = await admin
-      .from("attendance")
-      .update({
-        check_out: nowIso,
-        flagged,
-        flag_reason: flagReason,
-      })
-      .eq("id", openRow.id);
-    if (updErr) {
-      return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
+      const { error: updErr } = await admin
+        .from("attendance")
+        .update({
+          check_out: nowIso,
+          flagged,
+          flag_reason: flagReason,
+        })
+        .eq("id", openRow.id);
+      if (updErr) {
+        return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
+      }
     }
   } else {
-    // Guard against duplicate check-in after already completing check-out today
-    if (completedToday) {
-      return NextResponse.json(
-        { ok: false, error: "already_checked_out" },
-        { status: 409 }
-      );
-    }
+    const sinceLastCheckoutMs = lastClosedRow?.check_out
+      ? now.getTime() - new Date(lastClosedRow.check_out).getTime()
+      : Infinity;
 
-    const { error: insErr } = await admin.from("attendance").insert({
-      library_id: lib.id,
-      student_id: student.id,
-      attendance_date: dateISO,
-      check_in: nowIso,
-      check_out: null,
-      source: "qr",
-      flagged,
-      flag_reason: flagReason,
-    });
-    if (insErr) {
-      return NextResponse.json({ ok: false, error: "insert_failed" }, { status: 500 });
+    if (sinceLastCheckoutMs >= 0 && sinceLastCheckoutMs < ATTEND_DEDUPE_WINDOW_MS && lastClosedRow) {
+      // Accidental double-tap within 1 minute of check-out: ignore cleanly
+      action = "check_out";
+      deduplicated = true;
+      sessionCheckIn = lastClosedRow.check_in;
+      sessionCheckOut = lastClosedRow.check_out;
+      flagged = Boolean(lastClosedRow.flagged);
+      flagReason = lastClosedRow.flag_reason ?? null;
+    } else {
+      // Multiple sessions per day allowed: start a fresh check-in
+      const { error: insErr } = await admin.from("attendance").insert({
+        library_id: lib.id,
+        student_id: student.id,
+        attendance_date: dateISO,
+        check_in: nowIso,
+        check_out: null,
+        source: "qr",
+        flagged,
+        flag_reason: flagReason,
+      });
+      if (insErr) {
+        return NextResponse.json({ ok: false, error: "insert_failed" }, { status: 500 });
+      }
     }
   }
 
@@ -200,8 +218,10 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     action,
+    deduplicated,
     libraryName: lib.name,
     studentName: student.name,
+    studentPhone: student.phone,
     seatLabel,
     checkIn: sessionCheckIn,
     checkOut: sessionCheckOut,

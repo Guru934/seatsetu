@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
+import { FeedbackFooter } from "@/components/FeedbackFooter";
 import { Modal } from "@/components/Modal";
 import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
 import {
@@ -989,6 +990,8 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
           )}
         </div>
+
+        <FeedbackFooter subject="SeatSetu Student Portal Feedback" />
       </div>
 
       {/* Submit Payment Claim Modal */}

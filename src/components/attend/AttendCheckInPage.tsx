@@ -1,18 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
+import { FeedbackFooter } from "@/components/FeedbackFooter";
 import { IconAlert, IconCheck, IconClock } from "@/components/Icons";
 import {
+  ATTEND_DEDUPE_WINDOW_MS,
+  RememberedAttendDevice,
+  clearRememberedAttendDevice,
   computeStudentStudyStats,
   evaluateShiftTimingFlag,
   formatStudyDuration,
   getDemoStaticAttendanceCode,
+  getFirstName,
   getISTDateISO,
+  loadRememberedAttendDevice,
+  saveRememberedAttendDevice,
 } from "@/lib/attendance";
 import { DEMO_JOIN_CODE } from "@/lib/join-utils";
 import { formatStudentSeatLabel } from "@/lib/seat-utils";
@@ -31,10 +38,22 @@ interface QrMeta {
   error?: string;
 }
 
+interface StudentStatus {
+  studentName: string;
+  seatLabel: string;
+  isInsideNow: boolean;
+  todayMinutes: number;
+  weekMinutes: number;
+  streakDays: number;
+  portalToken?: string | null;
+}
+
 interface CheckResult {
   action: "check_in" | "check_out";
+  deduplicated?: boolean;
   libraryName: string;
   studentName: string;
+  studentPhone?: string;
   seatLabel: string;
   todayMinutes: number;
   weekMinutes: number;
@@ -53,10 +72,101 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
 
   const [loading, setLoading] = useState(true);
   const [qrMeta, setQrMeta] = useState<QrMeta | null>(null);
+  const [remembered, setRemembered] = useState<RememberedAttendDevice | null>(
+    null
+  );
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [studentStatus, setStudentStatus] = useState<StudentStatus | null>(null);
+  const [useManualPhone, setUseManualPhone] = useState(false);
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckResult | null>(null);
+
+  const fetchStudentStatus = useCallback(
+    async (target: { phone?: string; portalToken?: string }) => {
+      setStatusLoading(true);
+      setError(null);
+      try {
+        if (isDemoCode) {
+          const state = loadState();
+          const cleanPhone = (target.phone || "").replace(/\D/g, "").slice(-10);
+          const student = state.students.find((s) =>
+            target.portalToken
+              ? s.portalToken === target.portalToken
+              : s.phone.replace(/\D/g, "").slice(-10) === cleanPhone
+          );
+          if (!student) {
+            clearRememberedAttendDevice(joinCode);
+            setRemembered(null);
+            setStudentStatus(null);
+            setUseManualPhone(true);
+            return;
+          }
+          const stats = computeStudentStudyStats(
+            student.id,
+            state.attendance ?? []
+          );
+          const nextStatus: StudentStatus = {
+            studentName: student.name,
+            seatLabel: formatStudentSeatLabel(
+              state.settings,
+              student.blockId,
+              student.seatNumber
+            ),
+            isInsideNow: stats.isInsideNow,
+            todayMinutes: stats.todayMinutes,
+            weekMinutes: stats.weekMinutes,
+            streakDays: stats.streakDays,
+            portalToken: student.portalToken,
+          };
+          setStudentStatus(nextStatus);
+          setRemembered({
+            phone: student.phone.replace(/\D/g, "").slice(-10),
+            name: student.name,
+            portalToken: student.portalToken,
+            savedAt: new Date().toISOString(),
+          });
+          return;
+        }
+
+        const qs = new URLSearchParams({
+          code: joinCode,
+          c: staticCode,
+        });
+        if (target.portalToken) {
+          qs.set("p", target.portalToken);
+        } else if (target.phone) {
+          qs.set("phone", target.phone);
+        }
+        const res = await fetch(`/api/attendance/status?${qs.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data?.ok) {
+          if (res.status === 404 && data?.error === "student_not_found") {
+            clearRememberedAttendDevice(joinCode);
+            setRemembered(null);
+            setStudentStatus(null);
+            setUseManualPhone(true);
+          }
+          return;
+        }
+        setStudentStatus({
+          studentName: data.studentName,
+          seatLabel: data.seatLabel,
+          isInsideNow: Boolean(data.isInsideNow),
+          todayMinutes: Number(data.todayMinutes || 0),
+          weekMinutes: Number(data.weekMinutes || 0),
+          streakDays: Number(data.streakDays || 0),
+          portalToken: data.portalToken ?? null,
+        });
+      } catch {
+        // Keep remembered name/button usable even if status prefetch hits a blip
+      } finally {
+        setStatusLoading(false);
+      }
+    },
+    [isDemoCode, joinCode, staticCode]
+  );
 
   useEffect(() => {
     let active = true;
@@ -69,15 +179,26 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         if (!active) return;
         if (!staticCode || staticCode !== expected) {
           setQrMeta({ valid: false, error: "code_replaced" });
-        } else {
-          setQrMeta({
-            valid: true,
-            libraryName: state.settings.libraryName,
-            area: state.settings.area,
-            city: state.settings.city || "Patna",
-          });
+          setLoading(false);
+          return;
         }
+        setQrMeta({
+          valid: true,
+          libraryName: state.settings.libraryName,
+          area: state.settings.area,
+          city: state.settings.city || "Patna",
+        });
         setLoading(false);
+
+        const saved = portalTokenParam
+          ? null
+          : loadRememberedAttendDevice(joinCode);
+        if (portalTokenParam) {
+          await fetchStudentStatus({ portalToken: portalTokenParam });
+        } else if (saved) {
+          setRemembered(saved);
+          await fetchStudentStatus({ phone: saved.phone });
+        }
         return;
       }
 
@@ -94,6 +215,17 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         const data = (await res.json()) as QrMeta;
         if (!active) return;
         setQrMeta(data);
+        if (data.valid) {
+          const saved = portalTokenParam
+            ? null
+            : loadRememberedAttendDevice(joinCode);
+          if (portalTokenParam) {
+            await fetchStudentStatus({ portalToken: portalTokenParam });
+          } else if (saved) {
+            setRemembered(saved);
+            await fetchStudentStatus({ phone: saved.phone });
+          }
+        }
       } catch {
         if (!active) return;
         setQrMeta({ valid: false, error: "service_unavailable" });
@@ -105,13 +237,13 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
     return () => {
       active = false;
     };
-  }, [joinCode, staticCode, isDemoCode]);
+  }, [joinCode, staticCode, isDemoCode, portalTokenParam, fetchStudentStatus]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function runCheck(params: { phone?: string; portalToken?: string }) {
+    if (submitting) return;
     setError(null);
-    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-    if (!portalTokenParam && cleanPhone.length !== 10) {
+    const cleanPhone = (params.phone || "").replace(/\D/g, "").slice(-10);
+    if (!params.portalToken && cleanPhone.length !== 10) {
       setError(
         lang === "hinglish"
           ? "Apna 10 digit mobile number daalein."
@@ -129,8 +261,8 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         const nowIso = now.toISOString();
 
         const student = state.students.find((s) =>
-          portalTokenParam
-            ? s.portalToken === portalTokenParam
+          params.portalToken
+            ? s.portalToken === params.portalToken
             : s.phone.replace(/\D/g, "").slice(-10) === cleanPhone
         );
         if (!student) {
@@ -139,6 +271,12 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
               ? "Is number se koi active student nahi mila. Owner se check karayein."
               : "No active student found with this number. Please check with the library owner."
           );
+          if (remembered && !useManualPhone) {
+            clearRememberedAttendDevice(joinCode);
+            setRemembered(null);
+            setStudentStatus(null);
+            setUseManualPhone(true);
+          }
           return;
         }
 
@@ -152,8 +290,17 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
             r.attendanceDate === today &&
             !r.checkOut
         );
-        const completedToday = todayRows.some((r) => Boolean(r.checkOut));
-        const shiftCfg = state.settings.shifts.find((sh) => sh.id === student.shift);
+        const lastClosedRow = todayRows
+          .filter((r) => Boolean(r.checkOut))
+          .sort(
+            (a, b) =>
+              new Date(b.checkOut as string).getTime() -
+              new Date(a.checkOut as string).getTime()
+          )[0];
+
+        const shiftCfg = state.settings.shifts.find(
+          (sh) => sh.id === student.shift
+        );
         const shiftFlag = evaluateShiftTimingFlag(
           shiftCfg?.startTime,
           shiftCfg?.endTime,
@@ -161,63 +308,101 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         );
 
         let action: "check_in" | "check_out" = "check_in";
+        let deduplicated = false;
         let flagged = shiftFlag.flagged;
         let flagReason = shiftFlag.flagReason;
 
         if (openIdx >= 0) {
-          const elapsedMins =
-            (now.getTime() - new Date(existing[openIdx].checkIn).getTime()) /
-            60000;
-          if (elapsedMins < 5) {
-            setError(
-              lang === "hinglish"
-                ? "Abhi-abhi check-in hua hai. Check-out ke liye kam se kam 5 minute baad scan karein."
-                : "You just checked in. Please wait at least 5 minutes before checking out."
-            );
-            return;
+          const elapsedMs =
+            now.getTime() - new Date(existing[openIdx].checkIn).getTime();
+          if (elapsedMs >= 0 && elapsedMs < ATTEND_DEDUPE_WINDOW_MS) {
+            // Double-tap within 1 min of check-in: ignore duplicate
+            action = "check_in";
+            deduplicated = true;
+            flagged = Boolean(existing[openIdx].flagged);
+            flagReason = existing[openIdx].flagReason ?? null;
+          } else {
+            action = "check_out";
+            flagged = Boolean(existing[openIdx].flagged) || shiftFlag.flagged;
+            flagReason = existing[openIdx].flagReason || shiftFlag.flagReason;
+            existing[openIdx] = {
+              ...existing[openIdx],
+              checkOut: nowIso,
+              flagged,
+              flagReason,
+            };
           }
-          action = "check_out";
-          flagged = Boolean(existing[openIdx].flagged) || shiftFlag.flagged;
-          flagReason = existing[openIdx].flagReason || shiftFlag.flagReason;
-          existing[openIdx] = {
-            ...existing[openIdx],
-            checkOut: nowIso,
-            flagged,
-            flagReason,
-          };
         } else {
-          if (completedToday) {
-            setError(
-              lang === "hinglish"
-                ? "Aaj ka check-in aur check-out pehle hi ho chuka hai."
-                : "You have already completed check-in and check-out for today."
-            );
-            return;
+          const sinceLastCheckoutMs = lastClosedRow?.checkOut
+            ? now.getTime() - new Date(lastClosedRow.checkOut).getTime()
+            : Infinity;
+
+          if (
+            sinceLastCheckoutMs >= 0 &&
+            sinceLastCheckoutMs < ATTEND_DEDUPE_WINDOW_MS &&
+            lastClosedRow
+          ) {
+            // Double-tap within 1 min of check-out: ignore duplicate
+            action = "check_out";
+            deduplicated = true;
+            flagged = Boolean(lastClosedRow.flagged);
+            flagReason = lastClosedRow.flagReason ?? null;
+          } else {
+            // Allow multiple sessions per day
+            const rec: AttendanceRecord = {
+              id: generateId("att"),
+              studentId: student.id,
+              attendanceDate: today,
+              checkIn: nowIso,
+              checkOut: null,
+              source: "qr",
+              flagged,
+              flagReason,
+            };
+            existing.unshift(rec);
           }
-          const rec: AttendanceRecord = {
-            id: generateId("att"),
-            studentId: student.id,
-            attendanceDate: today,
-            checkIn: nowIso,
-            checkOut: null,
-            source: "qr",
-            flagged,
-            flagReason,
-          };
-          existing.unshift(rec);
         }
 
-        saveState({ ...state, attendance: existing });
+        if (!deduplicated) {
+          saveState({ ...state, attendance: existing });
+        }
+
+        const studentPhone = student.phone.replace(/\D/g, "").slice(-10);
+        saveRememberedAttendDevice(joinCode, {
+          phone: studentPhone,
+          name: student.name,
+          portalToken: student.portalToken,
+        });
+        setRemembered({
+          phone: studentPhone,
+          name: student.name,
+          portalToken: student.portalToken,
+          savedAt: nowIso,
+        });
+        setUseManualPhone(false);
+
         const stats = computeStudentStudyStats(student.id, existing);
+        const seatLabel = formatStudentSeatLabel(
+          state.settings,
+          student.blockId,
+          student.seatNumber
+        );
+        setStudentStatus({
+          studentName: student.name,
+          seatLabel,
+          isInsideNow: stats.isInsideNow,
+          todayMinutes: stats.todayMinutes,
+          weekMinutes: stats.weekMinutes,
+          streakDays: stats.streakDays,
+          portalToken: student.portalToken,
+        });
         setResult({
           action,
+          deduplicated,
           libraryName: state.settings.libraryName,
           studentName: student.name,
-          seatLabel: formatStudentSeatLabel(
-            state.settings,
-            student.blockId,
-            student.seatNumber
-          ),
+          studentPhone,
+          seatLabel,
           todayMinutes: stats.todayMinutes,
           weekMinutes: stats.weekMinutes,
           streakDays: stats.streakDays,
@@ -235,7 +420,7 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
           code: joinCode,
           attendanceCode: staticCode,
           phone: cleanPhone || undefined,
-          portalToken: portalTokenParam || undefined,
+          portalToken: params.portalToken || undefined,
         }),
       });
       const data = await res.json();
@@ -246,24 +431,18 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
               ? "Ye QR code badal diya gaya hai. Library me laga naya poster scan karein."
               : "This QR code has been replaced. Please scan the updated poster at the library."
           );
-        } else if (data?.error === "too_soon_checkout") {
-          setError(
-            lang === "hinglish"
-              ? "Abhi-abhi check-in hua hai. Check-out ke liye kam se kam 5 minute baad scan karein."
-              : "You just checked in. Please wait at least 5 minutes before checking out."
-          );
-        } else if (data?.error === "already_checked_out") {
-          setError(
-            lang === "hinglish"
-              ? "Aaj ka check-in aur check-out pehle hi ho chuka hai."
-              : "You have already completed check-in and check-out for today."
-          );
         } else if (data?.error === "student_not_found") {
           setError(
             lang === "hinglish"
               ? "Is number se koi active student nahi mila. Library owner se sampark karein."
               : "No active student found with this mobile number. Please check with the library owner."
           );
+          if (remembered && !useManualPhone) {
+            clearRememberedAttendDevice(joinCode);
+            setRemembered(null);
+            setStudentStatus(null);
+            setUseManualPhone(true);
+          }
         } else {
           setError(
             lang === "hinglish"
@@ -273,7 +452,35 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         }
         return;
       }
-      setResult(data as CheckResult);
+
+      const checkRes = data as CheckResult;
+      const savedPhone = (checkRes.studentPhone || cleanPhone)
+        .replace(/\D/g, "")
+        .slice(-10);
+      if (savedPhone.length === 10 && checkRes.studentName) {
+        saveRememberedAttendDevice(joinCode, {
+          phone: savedPhone,
+          name: checkRes.studentName,
+          portalToken: checkRes.portalToken ?? null,
+        });
+        setRemembered({
+          phone: savedPhone,
+          name: checkRes.studentName,
+          portalToken: checkRes.portalToken ?? null,
+          savedAt: new Date().toISOString(),
+        });
+        setUseManualPhone(false);
+      }
+      setStudentStatus({
+        studentName: checkRes.studentName,
+        seatLabel: checkRes.seatLabel,
+        isInsideNow: checkRes.action === "check_in",
+        todayMinutes: checkRes.todayMinutes,
+        weekMinutes: checkRes.weekMinutes,
+        streakDays: checkRes.streakDays,
+        portalToken: checkRes.portalToken ?? null,
+      });
+      setResult(checkRes);
     } catch {
       setError(
         lang === "hinglish"
@@ -284,6 +491,30 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
       setSubmitting(false);
     }
   }
+
+  function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    runCheck({
+      phone: phone.replace(/\D/g, "").slice(-10),
+      portalToken: useManualPhone ? undefined : portalTokenParam || undefined,
+    });
+  }
+
+  function handleChangeNumber() {
+    clearRememberedAttendDevice(joinCode);
+    setRemembered(null);
+    setStudentStatus(null);
+    setUseManualPhone(true);
+    setPhone("");
+    setError(null);
+    setResult(null);
+  }
+
+  const showQuickTap =
+    !useManualPhone && Boolean(remembered || (portalTokenParam && studentStatus));
+  const quickName = studentStatus?.studentName || remembered?.name || "";
+  const firstName = getFirstName(quickName);
+  const isInside = Boolean(studentStatus?.isInsideNow);
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] px-4 py-6 text-[#1C1917] sm:py-10">
@@ -300,7 +531,9 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
             <div className="py-10 text-center">
               <div className="mx-auto h-7 w-7 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
               <p className="mt-3 text-xs font-medium text-[#57534E]">
-                {lang === "hinglish" ? "QR check ho raha hai..." : "Verifying QR code..."}
+                {lang === "hinglish"
+                  ? "QR check ho raha hai..."
+                  : "Verifying QR code..."}
               </p>
             </div>
           ) : !qrMeta?.valid ? (
@@ -339,6 +572,18 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
               <p className="mt-0.5 text-xs text-[#57534E]">
                 {result.libraryName} · Seat {result.seatLabel}
               </p>
+
+              {result.deduplicated && (
+                <p className="mt-3 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-2 text-[11px] font-medium text-[#134E4A]">
+                  {result.action === "check_in"
+                    ? lang === "hinglish"
+                      ? "Aapki check-in entry pehle hi darj hai (double-tap ignore kiya gaya)."
+                      : "Your check-in is already recorded (duplicate tap ignored)."
+                    : lang === "hinglish"
+                    ? "Aapki check-out entry pehle hi darj hai (double-tap ignore kiya gaya)."
+                    : "Your check-out is already recorded (duplicate tap ignored)."}
+                </p>
+              )}
 
               {result.flagged && (
                 <div className="mt-4 rounded-xl border border-[#F3DFB6] bg-[#FEF6E4] px-3 py-2 text-left text-xs text-[#92400E]">
@@ -402,11 +647,125 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
                 type="button"
                 onClick={() => {
                   setResult(null);
-                  setPhone("");
+                  setError(null);
                 }}
                 className="mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[#D6CFC2] text-xs font-semibold text-[#44403C]"
               >
                 {lang === "hinglish" ? "Wapas jayein" : "Done"}
+              </button>
+            </div>
+          ) : showQuickTap ? (
+            <div className="py-1 text-center">
+              <div className="flex items-center justify-center gap-1.5 text-teal-800">
+                <IconClock className="h-4 w-4" />
+                <span className="text-[11px] font-semibold uppercase tracking-wide">
+                  {qrMeta.libraryName}
+                </span>
+              </div>
+              <h1 className="font-display mt-3 text-2xl font-semibold text-[#1C1917]">
+                {lang === "hinglish"
+                  ? `Namaste ${firstName || quickName} ji`
+                  : `Hi ${quickName}`}
+              </h1>
+              <p className="mt-1 text-xs text-[#57534E]">
+                {studentStatus?.seatLabel
+                  ? `Seat ${studentStatus.seatLabel} · `
+                  : ""}
+                {statusLoading
+                  ? lang === "hinglish"
+                    ? "Status check ho raha hai..."
+                    : "Checking status..."
+                  : isInside
+                  ? lang === "hinglish"
+                    ? "Aap abhi library ke andar hain"
+                    : "You are currently checked in"
+                  : lang === "hinglish"
+                  ? "Ek tap me check-in karein"
+                  : "Tap once to check in"}
+              </p>
+
+              {studentStatus && (
+                <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-[#57534E]">
+                      {lang === "hinglish" ? "Aaj" : "Today"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[#1C1917]">
+                      {formatStudyDuration(studentStatus.todayMinutes)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-[#57534E]">
+                      {lang === "hinglish" ? "7 Din" : "7 Days"}
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-teal-800">
+                      {formatStudyDuration(studentStatus.weekMinutes)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-[#57534E]">
+                      Streak
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-[#92400E]">
+                      {studentStatus.streakDays}d
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <p className="mt-4 rounded-xl border border-rose-200 bg-[#FDF0F2] px-3 py-2.5 text-xs font-medium text-[#881337]">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={submitting || statusLoading}
+                onClick={() =>
+                  runCheck({
+                    phone: remembered?.phone,
+                    portalToken: remembered?.phone
+                      ? undefined
+                      : portalTokenParam || undefined,
+                  })
+                }
+                className={`mt-5 flex min-h-[58px] w-full items-center justify-center rounded-2xl px-5 text-base font-bold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60 ${
+                  isInside
+                    ? "bg-[#92400E] hover:bg-[#78350F]"
+                    : "bg-teal-700 hover:bg-teal-800"
+                }`}
+              >
+                {submitting
+                  ? lang === "hinglish"
+                    ? "Mark ho raha hai..."
+                    : "Marking..."
+                  : isInside
+                  ? lang === "hinglish"
+                    ? "Check-Out Karein"
+                    : "Check Out"
+                  : lang === "hinglish"
+                  ? "Check-In Karein"
+                  : "Check In"}
+              </button>
+
+              {studentStatus?.portalToken && (
+                <Link
+                  href={`/me/${encodeURIComponent(studentStatus.portalToken)}`}
+                  className="mt-3 block text-xs font-medium text-teal-800 hover:underline"
+                >
+                  {lang === "hinglish"
+                    ? "Student Portal kholein"
+                    : "Open Student Portal"}
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={handleChangeNumber}
+                className="mt-4 inline-flex items-center justify-center text-xs font-medium text-[#57534E] underline decoration-[#D6CFC2] underline-offset-4 hover:text-[#1C1917]"
+              >
+                {lang === "hinglish" ? "Number badlein" : "Change number"}
               </button>
             </div>
           ) : (
@@ -428,34 +787,30 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
 
               <p className="mt-3 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2 text-[11px] text-[#44403C]">
                 {lang === "hinglish"
-                  ? "Attendance optional hai — jo scan karega usi ke study hours aur streak apne Student Portal par auto update honge."
-                  : "Attendance is optional — scan only if you want to track your own study hours and streak on your personal portal."}
+                  ? "Sirf pehli baar number daalein — ye phone aapko yaad rakhega. Agli baar seedha ek tap me Check-In / Check-Out hoga."
+                  : "Enter your number just once — this phone will remember you for one-tap Check-In / Check-Out next time."}
               </p>
 
-              <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-                {!portalTokenParam && (
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-[#44403C]">
-                      {lang === "hinglish"
-                        ? "Registered Mobile Number"
-                        : "Registered Mobile Number"}
-                    </label>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                      placeholder="9835011201"
-                      className="min-h-[48px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-4 text-base font-medium tracking-wider outline-none focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-700/15"
-                    />
-                    <p className="mt-1 text-[11px] text-[#57534E]">
-                      {lang === "hinglish"
-                        ? "Andar aane par Check-In hoga, nikalte waqt wapas scan karne par Check-Out."
-                        : "Scan once to Check In. Scan again when leaving to Check Out."}
-                    </p>
-                  </div>
-                )}
+              <form onSubmit={handleFormSubmit} className="mt-4 space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#44403C]">
+                    Registered Mobile Number
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                    placeholder="9835011201"
+                    className="min-h-[48px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-4 text-base font-medium tracking-wider outline-none focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-700/15"
+                  />
+                  <p className="mt-1 text-[11px] text-[#57534E]">
+                    {lang === "hinglish"
+                      ? "Din me dobara aane par bhi check-in kar sakte hain — saare sessions ke study hours judenge."
+                      : "You can check in again after checking out — all sessions add up to your daily study hours."}
+                  </p>
+                </div>
 
                 {error && (
                   <p className="rounded-xl border border-rose-200 bg-[#FDF0F2] px-3 py-2.5 text-xs font-medium text-[#881337]">
@@ -480,6 +835,8 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
             </div>
           )}
         </div>
+
+        <FeedbackFooter compact subject="SeatSetu Attendance Feedback" />
       </div>
     </div>
   );

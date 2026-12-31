@@ -307,3 +307,74 @@ export const WEEKDAY_NAMES = {
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
   hinglish: ["Ravivar (Sun)", "Somvar (Mon)", "Mangalvar (Tue)", "Budhvar (Wed)", "Guruvar (Thu)", "Shukravar (Fri)", "Shanivar (Sat)"],
 } as const;
+
+export const ATTEND_DEDUPE_WINDOW_MS = 60 * 1000;
+
+export interface RememberedAttendDevice {
+  phone: string;
+  name: string;
+  portalToken?: string | null;
+  savedAt: string;
+}
+
+export function getAttendDeviceStorageKey(joinCode: string): string {
+  return `seatsetu_attend_device_${(joinCode || "").trim().toLowerCase()}`;
+}
+
+export function loadRememberedAttendDevice(
+  joinCode: string
+): RememberedAttendDevice | null {
+  if (typeof window === "undefined") return null;
+  const key = getAttendDeviceStorageKey(joinCode);
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RememberedAttendDevice>;
+    const cleanPhone = (parsed.phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length !== 10 || !parsed.name) return null;
+    return {
+      phone: cleanPhone,
+      name: String(parsed.name).trim(),
+      portalToken: parsed.portalToken ?? null,
+      savedAt: parsed.savedAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveRememberedAttendDevice(
+  joinCode: string,
+  device: { phone: string; name: string; portalToken?: string | null }
+): void {
+  if (typeof window === "undefined") return;
+  const cleanPhone = (device.phone || "").replace(/\D/g, "").slice(-10);
+  if (cleanPhone.length !== 10 || !device.name.trim()) return;
+  const key = getAttendDeviceStorageKey(joinCode);
+  try {
+    const payload: RememberedAttendDevice = {
+      phone: cleanPhone,
+      name: device.name.trim(),
+      portalToken: device.portalToken ?? null,
+      savedAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(key, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearRememberedAttendDevice(joinCode: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(getAttendDeviceStorageKey(joinCode));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getFirstName(fullName: string): string {
+  const trimmed = (fullName || "").trim();
+  if (!trimmed) return "";
+  return trimmed.split(/\s+/)[0];
+}

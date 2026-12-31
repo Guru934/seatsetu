@@ -5,6 +5,31 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 29 complete: one-tap attendance (remember device), multiple daily sessions & portal feedback footer (agy)
+- **Context**: Guru's real library test feedback — entering mobile number on every QR scan is slow, and students couldn't check in again after checking out the same day.
+- **Changes**:
+  1. **Device yaad rakhe (`src/lib/attendance.ts`, `src/app/api/attendance/status/route.ts`, `src/components/attend/AttendCheckInPage.tsx`)**:
+     - Added library-wise `localStorage` helpers (`seatsetu_attend_device_<joinCode>`): saves `{ phone, name, portalToken }` after the first successful check-in/out.
+     - Added `GET /api/attendance/status` (validates `joinCode` + static attendance code strictly like `qr-info`, returns minimal single-student status with zero new anon RLS policies).
+     - Returning students skip the phone form and see `"Namaste <First> ji"` / `"Hi <Name>"`, seat & today/7-day/streak stats, one big tap button (**`"Check-In Karein"`** or **`"Check-Out Karein"`**), and a small **`"Number badlein"` / `"Change number"`** link below for switching students.
+     - If a remembered phone is no longer active (`student_not_found`), clears saved device gracefully and falls back to the phone form.
+  2. **Dobara entry & 1-min double-tap ignore (`src/app/api/attendance/check/route.ts`, `src/components/attend/AttendCheckInPage.tsx`)**:
+     - Removed `already_checked_out` / `completedToday` blocker so students can check in again after checking out on the same day.
+     - Study hours already sum all sessions per day (`computeStudentStudyStats`); streak already counts unique calendar days (`Set<string>`).
+     - Added 60-second (`ATTEND_DEDUPE_WINDOW_MS`) idempotent double-tap guard for both check-in and check-out: duplicate tap within 1 minute returns `{ ok: true, deduplicated: true }` without creating a duplicate row or flipping state.
+     - Increased today's rows fetch limit in `/api/attendance/check` from 5 to 20.
+     - **No DB migration needed**: `public.attendance` already has no unique constraint on `(library_id, student_id, attendance_date)`.
+  3. **Portal feedback footer (`src/components/FeedbackFooter.tsx`)**:
+     - Created reusable `FeedbackFooter` (EN/Hinglish) with mailto link to `gpslabs.official@gmail.com` (`SUPPORT_EMAIL`).
+     - Added to `StudentPortalPage.tsx`, `AttendCheckInPage.tsx` (compact), and `JoinRequestPage.tsx` (compact).
+  4. **Demo parity**: Demo attendance (`/attend/nalanda-demo?c=...`) supports device remembering, multiple daily sessions, and 1-min double-tap ignore using `localStorage`.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, `/api/attendance/status` built).
+- **Dependencies**: none added. **Migrations**: none needed. No deploy/push performed.
+- **Files touched**: `src/components/FeedbackFooter.tsx` (new), `src/app/api/attendance/status/route.ts` (new), `src/lib/attendance.ts`, `src/app/api/attendance/check/route.ts`, `src/components/attend/AttendCheckInPage.tsx`, `src/components/portal/StudentPortalPage.tsx`, `src/components/join/JoinRequestPage.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff, pushes & deploys; Guru tests one-tap attendance + second session on phone.
+
+---
+
 ## 2026-12-31 — Phase 28 complete: URGENT fix — live library QR posters using `nalanda-demo` (agy)
 - **Root cause found**:
   1. `src/lib/db.ts` (`createLibraryFromOnboarding`): onboarding insert ne `join_code` bheja nahi tha aur return kiye gaye `settings` object me `joinCode` (plus `whatsappTemplate`, `reportDay`, `kioskPin`) missing tha. Isliye nayi library banane ke turant baad `settings.joinCode === undefined` reh gaya.
