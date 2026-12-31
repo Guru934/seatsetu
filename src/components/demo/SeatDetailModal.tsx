@@ -39,7 +39,7 @@ interface SeatDetailModalProps {
   ) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onOpenFees?: () => void;
+  onOpenFees?: (studentId: string) => void;
   onOpenSettings: () => void;
 }
 
@@ -122,7 +122,7 @@ export function SeatDetailModal({
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenFees();
+                    onOpenFees(student.id);
                   }}
                   className="min-h-[40px] rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
                 >

@@ -113,7 +113,7 @@ export function LandingView() {
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
-                href="/login"
+                href="/login?mode=signup"
                 className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 text-sm font-semibold text-white transition hover:bg-teal-800 sm:text-base"
               >
                 {t.landing.heroSecondaryCta}
@@ -275,7 +275,7 @@ export function LandingView() {
             </ul>
 
             <Link
-              href="/login"
+              href="/login?mode=signup"
               className="mt-8 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               {t.landing.proCta}
@@ -396,7 +396,7 @@ export function LandingView() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-[#E7E2D9] bg-white">
+      <footer className="border-t border-[#E7E2D9] bg-white pb-20 sm:pb-6">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
           <div>
             <Logo />

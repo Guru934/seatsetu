@@ -61,6 +61,12 @@ export function LoginView() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("mode") === "signup" && !isRecoveryUrl()) {
+        setMode("signup");
+      }
+    }
     const supabase = getSupabaseClient();
     if (!supabase) {
       setCheckingSession(false);

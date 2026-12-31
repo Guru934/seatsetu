@@ -46,6 +46,8 @@ import {
 interface FeesViewProps {
   state: AppState;
   canViewReports?: boolean;
+  highlightStudentId?: string | null;
+  onHighlightDone?: () => void;
   onMarkPaid: (
     student: Student,
     method: PaymentMethod,
@@ -72,6 +74,8 @@ type DueFilter = "all" | "overdue" | "expiring" | "week" | "partial";
 export function FeesView({
   state,
   canViewReports = true,
+  highlightStudentId,
+  onHighlightDone,
   onMarkPaid,
   onApplyDiscount,
   onApproveClaim,
@@ -82,6 +86,28 @@ export function FeesView({
   const { settings, students, payments } = state;
   const [subTab, setSubTab] = useState<"due" | "history">("due");
   const [filter, setFilter] = useState<DueFilter>("all");
+  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightStudentId) return;
+    setSubTab("due");
+    setFilter("all");
+    setActiveHighlightId(highlightStudentId);
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.getElementById(`fee-student-${highlightStudentId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 80);
+    const clearTimer = window.setTimeout(() => {
+      setActiveHighlightId(null);
+      onHighlightDone?.();
+    }, 2200);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightStudentId, onHighlightDone]);
 
   // Record payment modal state
   const [payingStudent, setPayingStudent] = useState<Student | null>(null);
@@ -626,17 +652,20 @@ export function FeesView({
                   true,
                   true
                 );
-                const borderClass =
-                  diff < 0
-                    ? "border-rose-300 bg-[#FDF0F2]/55"
-                    : diff <= 3
-                    ? "border-[#F3DFB6] bg-[#FEF6E4]/65"
-                    : "border-[#E7E2D9] bg-white";
+                const isHighlighted = activeHighlightId === student.id;
+                const borderClass = isHighlighted
+                  ? "border-teal-700 bg-[#EEF6F4] ring-2 ring-teal-600 ring-offset-2"
+                  : diff < 0
+                  ? "border-rose-300 bg-[#FDF0F2]/55"
+                  : diff <= 3
+                  ? "border-[#F3DFB6] bg-[#FEF6E4]/65"
+                  : "border-[#E7E2D9] bg-white";
 
                 return (
                   <div
+                    id={`fee-student-${student.id}`}
                     key={student.id}
-                    className={`flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between ${borderClass}`}
+                    className={`flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 transition-all duration-300 sm:flex-row sm:items-center sm:justify-between ${borderClass}`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

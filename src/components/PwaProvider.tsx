@@ -190,9 +190,9 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Subtle dismissible install banner (compact single bar on mobile) */}
+      {/* Subtle dismissible install banner (compact single bar on mobile, corner floating card on desktop) */}
       {showInstallBanner && (!updateReady || updateDismissed) && (
-        <div className="fixed bottom-20 left-1/2 z-40 w-[calc(100%-24px)] max-w-md -translate-x-1/2 rounded-2xl border border-[#CCE3DF] bg-white px-3 py-2.5 shadow-lg sm:p-3.5 md:bottom-5">
+        <div className="fixed bottom-20 left-1/2 z-40 w-[calc(100%-24px)] max-w-md -translate-x-1/2 rounded-2xl border border-[#CCE3DF] bg-white px-3 py-2.5 shadow-lg sm:p-3.5 md:bottom-5 md:left-auto md:right-5 md:max-w-sm md:translate-x-0">
           <div className="flex items-center gap-2.5 sm:items-start sm:gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white sm:h-9 sm:w-9">
               <IconSmartphone className="h-4 w-4 sm:h-4.5 sm:w-4.5" />

@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconCopy,
   IconEdit,
+  IconLink,
   IconMore,
   IconPhone,
   IconPlus,
@@ -255,15 +256,15 @@ export function StudentsView({
           {/* Desktop Table */}
           <div className="hidden overflow-hidden rounded-2xl border border-[#E7E2D9] bg-white md:block">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="border-b border-[#E7E2D9] bg-[#FAF7F2] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                   <tr>
-                    <th className="px-4 py-3">{t.students.colStudent}</th>
-                    <th className="px-4 py-3">{t.students.colSeatShift}</th>
-                    <th className="px-4 py-3">{t.students.colExam}</th>
-                    <th className="px-4 py-3">{t.students.colFee}</th>
-                    <th className="px-4 py-3">{t.students.colDue}</th>
-                    <th className="px-4 py-3 text-right">{t.students.colActions}</th>
+                    <th className="whitespace-nowrap px-4 py-3">{t.students.colStudent}</th>
+                    <th className="whitespace-nowrap px-4 py-3">{t.students.colSeatShift}</th>
+                    <th className="whitespace-nowrap px-4 py-3">{t.students.colExam}</th>
+                    <th className="whitespace-nowrap px-4 py-3">{t.students.colFee}</th>
+                    <th className="whitespace-nowrap px-4 py-3">{t.students.colDue}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right">{t.students.colActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7E2D9]">
@@ -285,11 +286,11 @@ export function StudentsView({
                             : "hover:bg-[#FAF7F2]/70"
                         }`}
                       >
-                        <td className="px-4 py-3">
-                          <p className="font-semibold text-[#1C1917]">
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <p className="whitespace-nowrap font-semibold text-[#1C1917]">
                             {student.name}
                           </p>
-                          <p className="text-xs text-[#57534E]">
+                          <p className="whitespace-nowrap text-xs text-[#57534E]">
                             +91 {student.phone} · {t.students.joinedPrefix}{" "}
                             {formatDateShort(student.joinDate)}
                           </p>
@@ -342,8 +343,8 @@ export function StudentsView({
                             {formatDateShort(student.feeDueDate)}
                           </p>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <div className="flex flex-nowrap items-center justify-end gap-1.5">
                             <a
                               href={getPhoneCallUrl(student.phone)}
                               title={lang === "hinglish" ? "Call karein" : "Call"}
@@ -382,9 +383,9 @@ export function StudentsView({
                                     : "Send portal link on WhatsApp"
                                 }
                                 aria-label="Send portal link on WhatsApp"
-                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-[#EFFAF5] px-2 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100"
+                                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
                               >
-                                <IconWhatsApp className="h-3.5 w-3.5" />
+                                <IconLink className="h-3.5 w-3.5" />
                                 <span>Portal</span>
                               </a>
                             )}
@@ -603,10 +604,10 @@ export function StudentsView({
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-200 bg-[#EFFAF5] px-2.5 text-xs font-semibold text-[#065F46]"
+                        className="inline-flex h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-xs font-semibold text-[#115E59]"
                         aria-label="Send portal link on WhatsApp"
                       >
-                        <IconWhatsApp className="h-4 w-4 shrink-0" />
+                        <IconLink className="h-3.5 w-3.5 shrink-0" />
                         <span>{lang === "hinglish" ? "Portal" : "Portal"}</span>
                       </a>
                     )}

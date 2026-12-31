@@ -231,6 +231,10 @@ export function DemoApp({
       ? initialTabParam
       : "dashboard"
   );
+  const [highlightFeeStudentId, setHighlightFeeStudentId] = useState<string | null>(null);
+  const clearHighlightFeeStudent = useCallback(() => {
+    setHighlightFeeStudentId(null);
+  }, []);
   const [moreOpen, setMoreOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [demoPlanOpen, setDemoPlanOpen] = useState(false);
@@ -1737,16 +1741,6 @@ return (
                 ))}
               </select>
             )}
-            {!isLive && (
-              <button
-                type="button"
-                onClick={handleResetDemo}
-                className="hidden min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] hover:text-[#1C1917] sm:inline-flex"
-              >
-                <IconRefresh className="h-3.5 w-3.5" />
-                {t.common.resetDemo}
-              </button>
-            )}
             <LanguageToggle compact />
             <Link
               href="/"
@@ -1757,41 +1751,27 @@ return (
           </div>
         </header>
 
-        {/* Mobile Demo View-as Switcher + Reset button (keeps top header readable on narrow phones) */}
-        {!isLive && (
+        {/* Mobile Demo View-as Switcher (keeps top header readable on narrow phones) */}
+        {!isLive && activeDemoStaff.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2D9] bg-[#F4EFE6]/70 px-4 py-1.5 sm:hidden">
-            {activeDemoStaff.length > 0 ? (
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 text-[11px] font-medium text-[#57534E]">
-                  {t.staff.viewAsLabel}
-                </span>
-                <select
-                  aria-label={t.staff.viewAsLabel}
-                  value={demoViewAs}
-                  onChange={(e) => setDemoViewAs(e.target.value)}
-                  className="min-h-[30px] max-w-[165px] rounded-lg border border-[#D6CFC2] bg-white px-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
-                >
-                  <option value="owner">{t.staff.roleOwner}</option>
-                  {activeDemoStaff.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({t.staff.roleStaff})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <span className="text-[11px] font-medium text-[#57534E]">
-                {t.nav.demoBadge}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 text-[11px] font-medium text-[#57534E]">
+                {t.staff.viewAsLabel}
               </span>
-            )}
-            <button
-              type="button"
-              onClick={handleResetDemo}
-              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-[11px] font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
-            >
-              <IconRefresh className="h-3 w-3" />
-              {t.common.resetDemo}
-            </button>
+              <select
+                aria-label={t.staff.viewAsLabel}
+                value={demoViewAs}
+                onChange={(e) => setDemoViewAs(e.target.value)}
+                className="min-h-[30px] max-w-[165px] rounded-lg border border-[#D6CFC2] bg-white px-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+              >
+                <option value="owner">{t.staff.roleOwner}</option>
+                {activeDemoStaff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({t.staff.roleStaff})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
 
@@ -1846,7 +1826,14 @@ return (
                 if (!canAdmission) return;
                 handleDeleteStudent(st);
               }}
-              onOpenFees={canFees ? () => setTab("fees") : undefined}
+              onOpenFees={
+                canFees
+                  ? (studentId: string) => {
+                      setHighlightFeeStudentId(studentId);
+                      setTab("fees");
+                    }
+                  : undefined
+              }
               onOpenSettings={() => {
                 if (isOwner) setTab("settings");
               }}
@@ -1897,6 +1884,8 @@ return (
             <FeesView
               state={state}
               canViewReports={canReports}
+              highlightStudentId={highlightFeeStudentId}
+              onHighlightDone={clearHighlightFeeStudent}
               onMarkPaid={handleMarkPaid}
               onApplyDiscount={handleApplyDiscount}
               onApproveClaim={handleApproveClaim}
@@ -2254,13 +2243,6 @@ return (
               </span>
               <IconChevronRight className="h-4 w-4 text-[#57534E]" />
             </button>
-          </div>
-
-          <div className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
-            <p className="mb-2 text-xs font-semibold text-[#57534E]">
-              {t.common.language}
-            </p>
-            <LanguageToggle fullWidth />
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 border-t border-[#E7E2D9] pt-3">

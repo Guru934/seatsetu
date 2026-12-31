@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import { AttendCheckInPage } from "@/components/attend/AttendCheckInPage";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "QR Attendance — SeatSetu",
+};
 
 export default async function AttendRoute(context: {
   params: Promise<{ code: string }>;

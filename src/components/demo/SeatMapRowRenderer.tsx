@@ -197,7 +197,7 @@ export function SeatCell({
             : "rounded-lg"
         } ${surfaceClass} ${selectionRing} ${dimClass}`}
       >
-        <div className="flex w-full items-center justify-center gap-0.5">
+        <div className="flex w-full items-center justify-center">
           <span
             className={`text-[11px] font-bold leading-none tabular-nums ${
               summary.isDisabled ? "line-through" : ""
@@ -205,20 +205,20 @@ export function SeatCell({
           >
             {summary.displayLabel}
           </span>
-          {!summary.isDisabled &&
-            viewFeeStatus &&
-            (viewFeeStatus === "expired" || viewFeeStatus === "expiring") && (
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  viewFeeStatus === "expired" ? "bg-rose-500" : "bg-[#F59E0B]"
-                } ${!isDarkText ? "ring-1 ring-white" : ""}`}
-                aria-hidden="true"
-              />
-            )}
           {summary.isDisabled && (
-            <IconBan className="h-2.5 w-2.5 shrink-0 text-[#57534E]" aria-hidden="true" />
+            <IconBan className="ml-0.5 h-2.5 w-2.5 shrink-0 text-[#57534E]" aria-hidden="true" />
           )}
         </div>
+        {!summary.isDisabled &&
+          viewFeeStatus &&
+          (viewFeeStatus === "expired" || viewFeeStatus === "expiring") && (
+            <span
+              className={`pointer-events-none absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full ${
+                viewFeeStatus === "expired" ? "bg-rose-500" : "bg-[#F59E0B]"
+              } ${!isDarkText ? "ring-1 ring-white" : ""}`}
+              aria-hidden="true"
+            />
+          )}
         {!summary.isDisabled && (
           <SeatShiftSegments
             shiftSlots={summary.shiftSlots}
@@ -442,12 +442,12 @@ export function SeatMapRowRenderer({
 
             {/* Physical Table Strip */}
             <div
-              className={`flex items-center justify-between gap-2 rounded-lg border border-[#D6CFC2] bg-[#F4EFE6] ${
+              className={`sticky left-0 flex w-full max-w-[calc(100vw-4.25rem)] flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-[#D6CFC2] bg-[#F4EFE6] sm:static sm:max-w-none ${
                 isCompact ? "px-2 py-1" : "px-3 py-1.5"
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-[#1C1917]">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="whitespace-nowrap text-xs font-bold text-[#1C1917]">
                   {t.layout.tableRange(row.name, rangeText)}
                 </span>
                 {row.sectionLabel && (
@@ -456,8 +456,8 @@ export function SeatMapRowRenderer({
                   </span>
                 )}
               </div>
-              <span className="text-[10px] font-medium uppercase tracking-wide text-[#57534E]">
-                {t.layout.typeDoubleShort} · {sideA.length}+{sideB.length}
+              <span className="shrink-0 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#57534E]">
+                {t.layout.typeDoubleShort} {sideA.length}+{sideB.length}
               </span>
             </div>
 

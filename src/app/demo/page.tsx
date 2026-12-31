@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
 import React, { Suspense } from "react";
 import { DemoApp } from "@/components/demo/DemoApp";
+
+export const metadata: Metadata = {
+  title: "Demo App — SeatSetu",
+};
 
 export default function DemoPage() {
   return (

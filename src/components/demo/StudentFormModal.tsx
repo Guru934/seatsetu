@@ -386,7 +386,7 @@ export function StudentFormModal({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.monthlyFee}
@@ -401,6 +401,21 @@ export function StudentFormModal({
             />
           </div>
           <div>
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {t.gender.label}
+            </label>
+            <select
+              value={gender}
+              onChange={(e) => setGender(e.target.value as Gender | "")}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            >
+              <option value="">{t.gender.unspecified}</option>
+              <option value="male">{t.gender.male}</option>
+              <option value="female">{t.gender.female}</option>
+              <option value="other">{t.gender.other}</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.examTarget}
             </label>
@@ -417,21 +432,6 @@ export function StudentFormModal({
                   {ex}
                 </option>
               ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-              {t.gender.label}
-            </label>
-            <select
-              value={gender}
-              onChange={(e) => setGender(e.target.value as Gender | "")}
-              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-            >
-              <option value="">{t.gender.unspecified}</option>
-              <option value="male">{t.gender.male}</option>
-              <option value="female">{t.gender.female}</option>
-              <option value="other">{t.gender.other}</option>
             </select>
           </div>
         </div>

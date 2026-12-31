@@ -151,7 +151,7 @@ export function WhatsAppTemplateCard({
           <p className="text-[11px] font-semibold uppercase tracking-wide text-[#065F46]">
             {t.settings.waPreviewLabel}
           </p>
-          <p className="mt-1 whitespace-pre-wrap break-all text-xs leading-relaxed text-[#064E3B]">
+          <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#064E3B]">
             {previewText}
           </p>
         </div>

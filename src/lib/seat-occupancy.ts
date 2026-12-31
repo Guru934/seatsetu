@@ -213,6 +213,7 @@ export function matchesSeatFilter(
 ): boolean {
   if (filter === "all") return true;
   if (summary.isDisabled) return false;
+  if (filter === "free") return summary.occupancyState === "free";
   if (filter === "any_free") return summary.isAnyShiftFree;
   if (filter === "half") return summary.occupancyState === "half";
   if (filter === "full") return summary.occupancyState === "full";

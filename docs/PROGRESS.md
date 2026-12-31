@@ -5,6 +5,33 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 31 complete: UI safai from external AI review (16 items, agy)
+- **Changes**:
+  1. **Desktop Students table (`src/components/demo/StudentsView.tsx`)**: Added `min-w-[900px]` inside `overflow-x-auto` wrapper with `whitespace-nowrap` on header, student name/phone/date, and actions so Delete icon never clips.
+  2. **Compact Seat Map & table header (`src/components/demo/SeatMapRowRenderer.tsx`)**: Moved fee status dot to `absolute right-0.5 top-0.5` on compact tiles (no longer stuck next to seat number like `20`); made `"Table 1 · 1–20 [AC]  DOUBLE 10+10"` strip `sticky left-0` with `max-w-[calc(100vw-4.25rem)]` on mobile so `"DOUBLE 10+10"` never clips.
+  3. **Add Student Modal (`src/components/demo/StudentFormModal.tsx`)**: Changed Fee/Exam/Gender row from 3-column to responsive 2-column (`sm:grid-cols-2`, Exam full-width) so labels/options never truncate.
+  4. **Landing PWA Install Banner (`src/components/LandingView.tsx`, `src/components/PwaProvider.tsx`)**: Added `pb-20 sm:pb-6` bottom padding on landing footer; anchored desktop install banner to bottom-right floating corner card (`md:left-auto md:right-5 md:max-w-sm md:translate-x-0`).
+  5. **Mobile Seat Map first-screen polish (`src/components/demo/SeatMapView.tsx`)**: Defaulted mobile (`< 640px`) to `compact` density when no saved preference exists; made filter pills a single-line horizontal scroll row; compacted legend onto one horizontal scroll strip so Hall A appears right on the first screen.
+  6. **Attendance summary (`src/components/demo/DashboardView.tsx`)**: Updated format to `"11 present (6 inside) - 21 absent"` (Hinglish: `"11 haazir (6 andar) - 21 absent"`).
+  7. **Unified date format (`src/lib/date.ts`, `src/components/demo/AttendanceView.tsx`)**: Updated shared `formatDateShort` to `"31 Dec 2026"` style (`day: "numeric", month: "short", year: "numeric"`) across the app; formatted Attendance header date via `formatDateFull`.
+  8. **Hinglish sidebar nav & alert labels (`src/lib/i18n.ts`)**: Localized Hinglish nav (`Home`, `Haaziri`, `Hisaab`, `Aur`) and `alertsCard` (`Alerts & yaad-dilani`, `Notification set karein`).
+  9. **Open in Fees highlight (`src/components/demo/FeesView.tsx`, `SeatDetailModal.tsx`, `SeatMapView.tsx`, `DemoApp.tsx`)**: Clicking `"Open in Fees"` switches to Due/All, scrolls to `#fee-student-<id>`, and applies a 2-second highlight ring.
+  10. **Deduplicated controls (`src/components/demo/DemoApp.tsx`)**: Kept Reset demo only in sidebar footer (desktop) / rail & More sheet (tablet/mobile) and removed duplicate header/sub-bar buttons; kept single `LanguageToggle` in header and removed duplicate from More sheet.
+  11. **Dashboard claim subtitle & search placeholder (`src/components/demo/DashboardView.tsx`, `src/lib/i18n.ts`)**: Claim card subtitle now shows amount (`"₹1,200 pending check"` / `"₹1,200 verify baki"`) without duplicate wording; shortened Students search placeholder to `"Search name, phone, seat, exam..."`.
+  12. **WhatsApp template preview word break (`src/components/demo/WhatsAppTemplateCard.tsx`)**: Replaced `break-all` with `break-words` so words like `Dhanyawaad` never split.
+  13. **Seat filter labels (`src/lib/types.ts`, `src/lib/seat-occupancy.ts`, `src/lib/i18n.ts`, `src/components/demo/SeatMapView.tsx`)**: Added `"free"` filter (`"Fully free"` / `"Poori free"`) and renamed `"any_free"` to `"Has a free shift"` / `"Ek shift free"`.
+  14. **Distinct Chat & Portal icons (`src/components/Icons.tsx`, `src/components/demo/StudentsView.tsx`)**: Added `IconLink` for Portal button (desktop & mobile) distinct from Chat's `IconWhatsApp`.
+  15. **Unique page titles**: Added Next.js `metadata.title` to `/demo`, `/login`, `/privacy`, `/terms`, `/join/[code]`, `/attend/[code]`, and `/me/[token]`.
+  16. **Landing "Start free trial" (`src/components/LandingView.tsx`, `src/components/auth/LoginView.tsx`)**: Updated trial CTAs to `/login?mode=signup`; `LoginView` reads `?mode=signup` and opens Sign up tab directly.
+- **Verification**:
+  - `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages).
+  - Mobile `380×844` headless Chromium screenshots visually verified: `31-dashboard-mobile.png`, `31-seats-mobile.png`, `31-students-mobile.png`, `31-login-signup.png`.
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/lib/date.ts`, `src/lib/types.ts`, `src/lib/seat-occupancy.ts`, `src/lib/i18n.ts`, `src/components/Icons.tsx`, `src/components/PwaProvider.tsx`, `src/components/LandingView.tsx`, `src/components/auth/LoginView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/SeatMapView.tsx`, `src/components/demo/SeatMapRowRenderer.tsx`, `src/components/demo/SeatDetailModal.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/AttendanceView.tsx`, `src/components/demo/WhatsAppTemplateCard.tsx`, `src/app/demo/page.tsx`, `src/app/login/page.tsx`, `src/app/privacy/page.tsx`, `src/app/terms/page.tsx`, `src/app/join/[code]/page.tsx`, `src/app/attend/[code]/page.tsx`, `src/app/me/[token]/page.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff & screenshots, then deploys & pushes.
+
+---
+
 ## 2026-12-31 — Phase 30 complete: external AI review security fixes + README (agy)
 - **Fixes & Proof**:
   1. **PORTAL TOKEN LEAK fixed (`src/app/api/attendance/check/route.ts`, `src/app/api/attendance/status/route.ts`, `src/components/attend/AttendCheckInPage.tsx`)**:

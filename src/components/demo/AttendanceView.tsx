@@ -21,6 +21,7 @@ import {
   getISTDateISO,
   WEEKDAY_NAMES,
 } from "@/lib/attendance";
+import { formatDateFull } from "@/lib/date";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
 import { AppState, AttendanceRecord, Student } from "@/lib/types";
 import { AttendanceQrCard } from "./AttendanceQrCard";
@@ -138,7 +139,7 @@ export function AttendanceView({
             {t.attendance.title}
           </h1>
           <p className="mt-0.5 text-sm text-[#57534E]">
-            {t.attendance.subtitle(todayISO)}
+            {t.attendance.subtitle(formatDateFull(todayISO))}
           </p>
         </div>
         <button

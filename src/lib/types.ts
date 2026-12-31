@@ -21,6 +21,7 @@ export type SeatMapDensity = "comfortable" | "compact";
 
 export type SeatFilter =
   | "all"
+  | "free"
   | "any_free"
   | "half"
   | "full"

@@ -55,7 +55,7 @@ interface SeatMapViewProps {
   ) => void;
   onEditStudent: (student: Student) => void;
   onDeleteStudent: (student: Student) => void;
-  onOpenFees?: () => void;
+  onOpenFees?: (studentId: string) => void;
   onOpenSettings: () => void;
   onUpdateSettings: (next: LibrarySettings, toastMessage?: string) => void;
 }
@@ -95,6 +95,8 @@ export function SeatMapView({
       const saved = window.localStorage.getItem(DENSITY_STORAGE_KEY);
       if (saved === "compact" || saved === "comfortable") {
         setDensity(saved);
+      } else if (window.innerWidth < 640) {
+        setDensity("compact");
       }
     } catch {
       // ignore storage errors
@@ -313,6 +315,7 @@ export function SeatMapView({
 
   const filterChips: { id: SeatFilter; label: string; count: number }[] = [
     { id: "all", label: t.seatMap.filterAll, count: filterCounts.total },
+    { id: "free", label: t.seatMap.filterFullyFree, count: filterCounts.completelyFree },
     { id: "any_free", label: t.seatMap.filterAnyFree, count: filterCounts.anyFree },
     { id: "half", label: t.seatMap.filterHalf, count: filterCounts.half },
     ...partialShifts.map((sh) => ({
@@ -428,9 +431,9 @@ export function SeatMapView({
         </div>
       </div>
 
-      {/* Filter Chips (highlight matching, dim rest — layout stays visible) */}
+      {/* Filter Chips (single-line horizontal scroll on mobile so Hall A shows sooner) */}
       {!selectMode && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="-mx-4 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {filterChips.map((chip) => {
             const active = effectiveFilter === chip.id;
             return (
@@ -439,7 +442,7 @@ export function SeatMapView({
                 type="button"
                 onClick={() => setFilter(active && chip.id !== "all" ? "all" : chip.id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-semibold transition sm:min-h-[34px] sm:px-3 ${
                   active
                     ? "border-teal-700 bg-teal-700 text-white shadow-xs"
                     : "border-[#E7E2D9] bg-white text-[#44403C] hover:border-[#D6CFC2] hover:bg-[#FAF7F2]"
@@ -491,40 +494,37 @@ export function SeatMapView({
         </div>
       )}
 
-      {/* Updated Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2D9] bg-white px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#44403C]">
-          <span className="inline-flex items-center gap-1.5">
+      {/* Compact Legend */}
+      <div className="flex items-center justify-between gap-2 overflow-x-auto rounded-xl border border-[#E7E2D9] bg-white px-3 py-2 sm:flex-wrap sm:rounded-2xl sm:px-4 sm:py-2.5">
+        <div className="flex flex-nowrap items-center gap-x-3 text-[11px] font-semibold text-[#44403C] sm:flex-wrap sm:gap-x-4 sm:gap-y-1.5 sm:text-xs">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="free" />
             {t.seatMap.legendFree} ({filterCounts.completelyFree})
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="half" />
             {t.seatMap.legendHalf} ({filterCounts.half})
-            <span className="hidden text-[11px] font-normal text-[#57534E] sm:inline">
-              · {t.seatMap.legendHalfSub}
-            </span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="full" />
             {t.seatMap.legendFull} ({filterCounts.full})
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="expiring" />
             {t.seatMap.legendExpiring}
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="expired" />
             {t.seatMap.legendExpired}
           </span>
           {filterCounts.disabled > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-[#57534E]">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[#57534E]">
               <SeatLegendSwatch kind="disabled" />
               {t.seatMap.legendBlocked} ({filterCounts.disabled})
             </span>
           )}
         </div>
-        <span className="text-[11px] font-medium text-[#57534E]">
+        <span className="hidden shrink-0 text-[11px] font-medium text-[#57534E] sm:inline">
           {effectiveViewMode === "all"
             ? partialShifts
                 .map((s) => `${s.name[0]}: ${s.name}`)

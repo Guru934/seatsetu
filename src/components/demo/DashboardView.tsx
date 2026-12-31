@@ -79,11 +79,16 @@ export function DashboardView({
   const pendingJoinCount = canAdmission
     ? (state.joinRequests ?? []).filter((r) => r.status === "pending").length
     : 0;
-  const pendingClaimsCount = canFees
+  const pendingClaims = canFees
     ? (state.paymentClaims ?? []).filter(
         (c) => getEffectiveClaimStatus(c) === "pending"
-      ).length
-    : 0;
+      )
+    : [];
+  const pendingClaimsCount = pendingClaims.length;
+  const pendingClaimsAmount = pendingClaims.reduce(
+    (sum, c) => sum + (Number(c.amount) || 0),
+    0
+  );
 
   const occupancy = computeLibraryOccupancySummary(settings, students);
   const {
@@ -238,7 +243,9 @@ export function DashboardView({
                     {t.joinRequests.dashboardClaimBanner(pendingClaimsCount)}
                   </p>
                   <p className="text-xs text-[#115E59]">
-                    {t.alertsCard.pendingClaims(pendingClaimsCount)}
+                    {lang === "hinglish"
+                      ? `${formatINR(pendingClaimsAmount)} verify baki`
+                      : `${formatINR(pendingClaimsAmount)} pending check`}
                   </p>
                 </div>
               </div>
@@ -370,13 +377,21 @@ export function DashboardView({
             )}
           </div>
           <p className="mt-1 text-xs text-[#57534E]">
-            <strong className="text-[#115E59]">{insideNowCount}</strong>{" "}
-            {lang === "hinglish" ? "andar" : "inside"} ·{" "}
-            <strong className="text-[#065F46]">{presentTodayCount}</strong>{" "}
-            {lang === "hinglish" ? "present" : "present"} ·{" "}
-            <strong className="text-[#1C1917]">{absentTodayCount}</strong>{" "}
-            {lang === "hinglish" ? "absent" : "absent"} ·{" "}
-            {lang === "hinglish" ? "avg" : "avg"}{" "}
+            {lang === "hinglish" ? (
+              <>
+                <strong className="text-[#065F46]">{presentTodayCount}</strong> haazir (
+                <strong className="text-[#115E59]">{insideNowCount}</strong> andar) -{" "}
+                <strong className="text-[#1C1917]">{absentTodayCount}</strong> absent
+              </>
+            ) : (
+              <>
+                <strong className="text-[#065F46]">{presentTodayCount}</strong> present (
+                <strong className="text-[#115E59]">{insideNowCount}</strong> inside) -{" "}
+                <strong className="text-[#1C1917]">{absentTodayCount}</strong> absent
+              </>
+            )}
+            {" · "}
+            avg{" "}
             <strong className="text-teal-800">
               {formatStudyDuration(avgTodayMinutes)}
             </strong>
