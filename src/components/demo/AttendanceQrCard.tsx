@@ -39,10 +39,15 @@ export function AttendanceQrCard({
   showRegenerate = false,
 }: AttendanceQrCardProps) {
   const { t, lang } = useLanguage();
-  const joinCode = settings.joinCode || DEMO_JOIN_CODE;
-  const demoFallbackCode =
-    settings.attendanceCode || getDemoStaticAttendanceCode(joinCode);
+  const initialJoinCode = isDemo
+    ? settings.joinCode?.trim() || DEMO_JOIN_CODE
+    : (settings.joinCode || "").trim();
+  const demoFallbackCode = isDemo
+    ? settings.attendanceCode || getDemoStaticAttendanceCode(initialJoinCode)
+    : "";
 
+  const [resolvedJoinCode, setResolvedJoinCode] =
+    useState<string>(initialJoinCode);
   const [staticCode, setStaticCode] = useState<string>(demoFallbackCode);
   const [attendUrl, setAttendUrl] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -53,10 +58,32 @@ export function AttendanceQrCard({
   const [regenMsg, setRegenMsg] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  useEffect(() => {
+    if (isDemo) {
+      setResolvedJoinCode(settings.joinCode?.trim() || DEMO_JOIN_CODE);
+    } else if (settings.joinCode?.trim()) {
+      setResolvedJoinCode(settings.joinCode.trim());
+    }
+  }, [isDemo, settings.joinCode]);
+
   async function loadCode() {
-    if (isDemo || !libraryId) {
-      setStaticCode(settings.attendanceCode || getDemoStaticAttendanceCode(joinCode));
+    if (isDemo) {
+      const code = settings.joinCode?.trim() || DEMO_JOIN_CODE;
+      setResolvedJoinCode(code);
+      setStaticCode(
+        settings.attendanceCode || getDemoStaticAttendanceCode(code)
+      );
       setError(null);
+      return;
+    }
+
+    if (!libraryId) {
+      setStaticCode("");
+      setError(
+        lang === "hinglish"
+          ? "Library load nahi hui hai. Page refresh karein."
+          : "Library not loaded yet. Please refresh the page."
+      );
       return;
     }
 
@@ -68,6 +95,7 @@ export function AttendanceQrCard({
         ? (await supabase.auth.getSession()).data.session
         : null;
       if (!session?.access_token) {
+        setStaticCode("");
         setError(
           lang === "hinglish" ? "Session expire ho gaya." : "Session expired."
         );
@@ -81,6 +109,7 @@ export function AttendanceQrCard({
       );
       const data = await res.json();
       if (!res.ok || !data?.code) {
+        setStaticCode("");
         setError(
           data?.error ||
             (lang === "hinglish"
@@ -89,8 +118,20 @@ export function AttendanceQrCard({
         );
         return;
       }
+      if (typeof data.joinCode === "string" && data.joinCode.trim()) {
+        setResolvedJoinCode(data.joinCode.trim());
+      } else if (!settings.joinCode?.trim()) {
+        setStaticCode("");
+        setError(
+          lang === "hinglish"
+            ? "Library join code nahi mila. Settings save karke refresh karein."
+            : "Library join code missing. Please save settings and refresh."
+        );
+        return;
+      }
       setStaticCode(data.code);
     } catch {
+      setStaticCode("");
       setError(
         lang === "hinglish"
           ? "Attendance QR code load nahi ho paya."
@@ -108,7 +149,7 @@ export function AttendanceQrCard({
     setRegenMsg(null);
     setError(null);
 
-    if (isDemo || !libraryId) {
+    if (isDemo) {
       const nextCode = generateDemoAttendanceCode();
       setStaticCode(nextCode);
       onUpdateSettings?.(
@@ -116,6 +157,15 @@ export function AttendanceQrCard({
         t.attendance.regeneratedToast
       );
       setRegenMsg(t.attendance.regeneratedToast);
+      return;
+    }
+
+    if (!libraryId) {
+      setError(
+        lang === "hinglish"
+          ? "Library load nahi hui hai. Page refresh karein."
+          : "Library not loaded yet. Please refresh the page."
+      );
       return;
     }
 
@@ -149,6 +199,9 @@ export function AttendanceQrCard({
         );
         return;
       }
+      if (typeof data.joinCode === "string" && data.joinCode.trim()) {
+        setResolvedJoinCode(data.joinCode.trim());
+      }
       setStaticCode(data.code);
       setRegenMsg(t.attendance.regeneratedToast);
     } catch {
@@ -165,11 +218,15 @@ export function AttendanceQrCard({
   useEffect(() => {
     loadCode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemo, libraryId, joinCode, settings.attendanceCode]);
+  }, [isDemo, libraryId, settings.joinCode, settings.attendanceCode]);
 
   useEffect(() => {
-    if (!staticCode) return;
-    const url = getAttendUrl(joinCode, staticCode);
+    if (!resolvedJoinCode || !staticCode) {
+      setAttendUrl("");
+      setQrDataUrl(null);
+      return;
+    }
+    const url = getAttendUrl(resolvedJoinCode, staticCode);
     setAttendUrl(url);
     QRCode.toDataURL(url, {
       width: 420,
@@ -178,7 +235,7 @@ export function AttendanceQrCard({
     })
       .then((dataUrl) => setQrDataUrl(dataUrl))
       .catch(() => setQrDataUrl(null));
-  }, [joinCode, staticCode]);
+  }, [resolvedJoinCode, staticCode]);
 
   async function handleCopy() {
     if (!attendUrl) return;
@@ -192,10 +249,10 @@ export function AttendanceQrCard({
   }
 
   function handleDownload() {
-    if (!qrDataUrl) return;
+    if (!qrDataUrl || !resolvedJoinCode) return;
     const a = document.createElement("a");
     a.href = qrDataUrl;
-    a.download = `${joinCode}-attendance-poster.png`;
+    a.download = `${resolvedJoinCode}-attendance-poster.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -311,7 +368,8 @@ export function AttendanceQrCard({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+                disabled={!attendUrl || loading}
+                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2] disabled:opacity-50"
               >
                 {copied ? (
                   <>
@@ -329,14 +387,24 @@ export function AttendanceQrCard({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <a
-              href={attendUrl || "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
-            >
-              {t.attendance.openScanPage}
-            </a>
+            {attendUrl && !loading ? (
+              <a
+                href={attendUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
+              >
+                {t.attendance.openScanPage}
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white opacity-50"
+              >
+                {t.attendance.openScanPage}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}

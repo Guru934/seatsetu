@@ -1,6 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { generatePortalToken } from "./attendance";
 import { resolveMonthlyDueDate, todayISO } from "./date";
+import { generateJoinCode } from "./join-utils";
 import { normalizePermissions } from "./permissions";
 import { makeSeatId } from "./seat-utils";
 import {
@@ -871,6 +872,7 @@ export async function createLibraryFromOnboarding(
       owner_name: input.ownerName?.trim() || null,
       owner_phone: input.ownerPhone.trim(),
       upi_id: input.upiId.trim(),
+      join_code: generateJoinCode(input.libraryName),
     })
     .select("*")
     .single();
@@ -933,6 +935,10 @@ export async function createLibraryFromOnboarding(
         ownerName: library.owner_name ?? undefined,
         ownerPhone: library.owner_phone ?? "",
         upiId: library.upi_id ?? "",
+        whatsappTemplate: library.whatsapp_template ?? undefined,
+        joinCode: library.join_code ?? undefined,
+        reportDay: typeof library.report_day === "number" ? library.report_day : 0,
+        kioskPin: library.kiosk_pin ?? undefined,
         blocks: [block],
         shifts,
       },

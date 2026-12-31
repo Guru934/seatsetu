@@ -5,6 +5,29 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 28 complete: URGENT fix — live library QR posters using `nalanda-demo` (agy)
+- **Root cause found**:
+  1. `src/lib/db.ts` (`createLibraryFromOnboarding`): onboarding insert ne `join_code` bheja nahi tha aur return kiye gaye `settings` object me `joinCode` (plus `whatsappTemplate`, `reportDay`, `kioskPin`) missing tha. Isliye nayi library banane ke turant baad `settings.joinCode === undefined` reh gaya.
+  2. `src/components/demo/QrPosterCard.tsx`: `settings.joinCode || DEMO_JOIN_CODE` fallback ke kaaran live library me bhi `https://seatsetu.vercel.app/join/nalanda-demo` ban raha tha (poster link, copy, PNG download, print sab me).
+  3. `src/components/demo/AttendanceQrCard.tsx`: live mode me bhi `settings.joinCode || DEMO_JOIN_CODE` aur `getDemoStaticAttendanceCode(...)` fallback use ho raha tha, aur `/api/attendance/code` se aaya asli `data.joinCode` ignore ho raha tha — isse `/attend/nalanda-demo?c=<real_code>` bana aur scan par `"QR Code Not Active"` aaya.
+  4. `src/lib/join-utils.ts` (`getJoinUrl`): empty `joinCode` par silently `DEMO_JOIN_CODE` return kar raha tha.
+- **Fixes applied**:
+  - `src/lib/db.ts`: `createLibraryFromOnboarding` ab `join_code: generateJoinCode(input.libraryName)` insert karta hai aur returned `settings` me `joinCode`, `whatsappTemplate`, `reportDay`, `kioskPin` include karta hai (exact match with `loadLibraryStateById`).
+  - `src/lib/join-utils.ts`: `getJoinUrl` ab empty code par `""` return karta hai (no silent `nalanda-demo` fallback).
+  - `src/lib/attendance.ts`: `getAttendUrl` ab empty `joinCode` ya `staticCode` par `""` return karta hai.
+  - `src/components/demo/QrPosterCard.tsx`: `DEMO_JOIN_CODE` sirf `isDemo === true` par; live mode me missing `joinCode` par clear amber warning + disabled Copy/Open/Print/Download buttons (kabhi `nalanda-demo` nahi banega).
+  - `src/components/demo/AttendanceQrCard.tsx`: `DEMO_JOIN_CODE` / demo fallback sirf `isDemo === true` par; live mode me `resolvedJoinCode` aur `staticCode` dono `/api/attendance/code` (GET + POST) ke asli `data.joinCode` & `data.code` se update hote hain; jab tak dono ready na hon tab tak URL/QR blank aur Copy/Open/Print/Download disabled rehte hain.
+- **Audit & proof**:
+  - `grep -rn "DEMO_JOIN_CODE\|nalanda" src/` verified: zero live-mode fallbacks remain. Sirf `seed.ts`, `store.ts`, `join-utils.ts` (constant), `attendance.ts` (demo default param), `QrPosterCard.tsx`/`AttendanceQrCard.tsx` (sirf `isDemo === true`), `JoinRequestPage.tsx` (sirf URL `/join/nalanda-demo` ya `/join/demo`), `AttendCheckInPage.tsx` (sirf URL `/attend/nalanda-demo`).
+  - Code-path trace: `createLibraryFromOnboarding` ("Guru self study library") -> `join_code` generated e.g. `guru-self-study-libr-ydkipc` -> `settings.joinCode` populated -> Admission QR `/join/guru-self-study-libr-ydkipc` (`JoinRequestPage` calls `fetchPublicLibraryByJoinCode` -> asli library naam/area/shift & `submitPublicJoinRequest` with `library.joinCode`) -> Attendance QR fetches `/api/attendance/code` -> `{ joinCode, code }` -> `/attend/guru-self-study-libr-ydkipc?c=...` (`AttendCheckInPage` sees `isDemoCode === false`, verifies via `/api/attendance/qr-info`, checks in/out via `/api/attendance/check`).
+  - Note: Existing live library `"Guru self study library"` ki Supabase `libraries.join_code` value confirm kar lein ki non-null hai (0006 trigger ke through already set honi chahiye; page refresh + deploy ke baad dono posters turant asli link dikhayenge).
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/lib/db.ts`, `src/lib/join-utils.ts`, `src/lib/attendance.ts`, `src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff, pushes & deploys, then Guru hard-refreshes `/app` and tests both QR posters.
+
+---
+
 ## 2026-12-31 — Phase 27 complete: pending claims seed guard, seat picker label cleanup & receipt print preview audit (agy)
 - **Changes**:
   1. **Demo seed pending payment claims (`src/lib/seed.ts`, `src/lib/store.ts`)**:

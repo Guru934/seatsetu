@@ -24,13 +24,20 @@ interface QrPosterCardProps {
 export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
   const { t, lang } = useLanguage();
   const isHi = lang === "hinglish";
-  const joinCode = settings.joinCode || DEMO_JOIN_CODE;
+  const joinCode = isDemo
+    ? settings.joinCode?.trim() || DEMO_JOIN_CODE
+    : (settings.joinCode || "").trim();
   const [joinUrl, setJoinUrl] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
+    if (!joinCode) {
+      setJoinUrl("");
+      setQrDataUrl(null);
+      return;
+    }
     const url = getJoinUrl(joinCode);
     setJoinUrl(url);
     QRCode.toDataURL(url, {
@@ -57,7 +64,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
   }
 
   function handleDownload() {
-    if (!qrDataUrl) return;
+    if (!qrDataUrl || !joinCode) return;
     const link = document.createElement("a");
     link.href = qrDataUrl;
     link.download = `${joinCode}-qr.png`;
@@ -103,6 +110,13 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
       </div>
 
       <div className="mt-4 grid gap-5 sm:grid-cols-12 sm:items-center">
+        {!isDemo && !joinCode && (
+          <div className="rounded-xl border border-amber-200 bg-[#FEF6E4] px-3 py-2 text-xs font-medium text-[#92400E] sm:col-span-12">
+            {isHi
+              ? "Is library ka join code abhi load nahi hua hai. Page refresh karein ya library settings check karein."
+              : "This library's join code is not loaded yet. Please refresh the page or check library settings."}
+          </div>
+        )}
         {/* Printable Poster Box */}
         <div
           id="qr-poster-print"
@@ -160,7 +174,8 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2]"
+                disabled={!joinUrl}
+                className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF7F2] disabled:opacity-50"
               >
                 {copied ? (
                   <>
@@ -178,14 +193,24 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <a
-              href={joinUrl || `/join/${encodeURIComponent(joinCode)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
-            >
-              {t.qrPoster.openPage}
-            </a>
+            {joinUrl ? (
+              <a
+                href={joinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
+              >
+                {t.qrPoster.openPage}
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white opacity-50"
+              >
+                {t.qrPoster.openPage}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}

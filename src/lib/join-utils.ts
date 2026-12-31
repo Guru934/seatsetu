@@ -15,7 +15,8 @@ export function generateJoinCode(libraryName: string): string {
 }
 
 export function getJoinUrl(joinCode: string): string {
-  const code = (joinCode || DEMO_JOIN_CODE).trim();
+  const code = (joinCode || "").trim();
+  if (!code) return "";
   if (typeof window !== "undefined" && window.location?.origin) {
     return `${window.location.origin}/join/${encodeURIComponent(code)}`;
   }

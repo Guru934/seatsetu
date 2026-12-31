@@ -120,9 +120,12 @@ export function getAttendUrl(
   staticCode: string,
   origin?: string
 ): string {
+  const safeJoin = (joinCode || "").trim();
+  const safeStatic = (staticCode || "").trim();
+  if (!safeJoin || !safeStatic) return "";
   const base =
     origin ?? (typeof window !== "undefined" ? window.location.origin : "");
-  return `${base}/attend/${encodeURIComponent(joinCode)}?c=${encodeURIComponent(staticCode)}`;
+  return `${base}/attend/${encodeURIComponent(safeJoin)}?c=${encodeURIComponent(safeStatic)}`;
 }
 
 export function computeSessionMinutes(
