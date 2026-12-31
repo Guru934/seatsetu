@@ -41,30 +41,40 @@ export function daysUntil(iso: string): number {
   return Math.round((target.getTime() - today.getTime()) / msPerDay);
 }
 
+function normalizeShortMonth(label: string): string {
+  return label.replace(/\bSept\b/g, "Sep");
+}
+
 export function formatDateShort(iso: string): string {
   const dt = parseISODate(iso);
-  return dt.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return normalizeShortMonth(
+    dt.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
+  );
 }
 
 export function formatDateFull(iso: string): string {
   const dt = parseISODate(iso);
-  return dt.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return normalizeShortMonth(
+    dt.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
+  );
 }
 
 export function formatMonthLabel(iso: string): string {
   const dt = parseISODate(iso);
-  return dt.toLocaleDateString("en-IN", {
-    month: "short",
-    year: "numeric",
-  });
+  return normalizeShortMonth(
+    dt.toLocaleDateString("en-IN", {
+      month: "short",
+      year: "numeric",
+    })
+  );
 }
 
 export function currentMonthPrefix(): string {

@@ -405,7 +405,7 @@ export function FeesView({
                         : `${pendingClaims.length} payment claim${pendingClaims.length === 1 ? "" : "s"} to verify`
                       : t.fees.claimsTitle}
                   </h2>
-                  {pendingClaims.length > 0 && (
+                  {pendingClaims.length > 0 && canViewReports && (
                     <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
                       {formatINR(pendingClaimsTotal)}
                     </span>

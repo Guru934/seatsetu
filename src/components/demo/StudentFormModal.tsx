@@ -501,7 +501,7 @@ export function StudentFormModal({
           />
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E2D9] pt-4">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex items-center justify-end gap-2.5 border-t border-[#E7E2D9] bg-white/95 px-5 py-3.5 backdrop-blur-xs sm:-mx-6 sm:-mb-6 sm:px-6" style={{ paddingBottom: "max(0.875rem, env(safe-area-inset-bottom))" }}>
           <button
             type="button"
             onClick={onClose}

@@ -403,25 +403,25 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-                    {t.joinRequests.publicShift}
-                  </label>
-                  <select
-                    value={shift}
-                    onChange={(e) => setShift(e.target.value as Shift)}
-                    className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
-                  >
-                    {library.shifts.map((sh) => (
-                      <option key={sh.id} value={sh.id}>
-                        {sh.name} ({formatTime12h(sh.startTime)}–
-                        {formatTime12h(sh.endTime)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.joinRequests.publicShift}
+                </label>
+                <select
+                  value={shift}
+                  onChange={(e) => setShift(e.target.value as Shift)}
+                  className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                >
+                  {library.shifts.map((sh) => (
+                    <option key={sh.id} value={sh.id}>
+                      {sh.name} ({formatTime12h(sh.startTime)}–
+                      {formatTime12h(sh.endTime)})
+                    </option>
+                  ))}
+                </select>
+              </div>
 
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                     {t.joinRequests.publicExam}
@@ -438,9 +438,7 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
                     ))}
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                     {t.gender.label}
@@ -456,18 +454,18 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
                     <option value="other">{t.gender.other}</option>
                   </select>
                 </div>
+              </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-                    {t.joinRequests.publicJoinDate}
-                  </label>
-                  <input
-                    type="date"
-                    value={preferredJoinDate}
-                    onChange={(e) => setPreferredJoinDate(e.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
-                  />
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.joinRequests.publicJoinDate}
+                </label>
+                <input
+                  type="date"
+                  value={preferredJoinDate}
+                  onChange={(e) => setPreferredJoinDate(e.target.value)}
+                  className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                />
               </div>
 
               <div>

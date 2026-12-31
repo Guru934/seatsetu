@@ -14,6 +14,7 @@ import {
 } from "@/components/Icons";
 import { DEMO_JOIN_CODE, getJoinUrl } from "@/lib/join-utils";
 import { buildQrPosterPrintHtml, printHtmlSafely } from "@/lib/print";
+import { downloadQrPosterPng } from "@/lib/qr-poster";
 import { LibrarySettings } from "@/lib/types";
 
 interface QrPosterCardProps {
@@ -41,7 +42,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
     const url = getJoinUrl(joinCode);
     setJoinUrl(url);
     QRCode.toDataURL(url, {
-      width: 360,
+      width: 1024,
       margin: 2,
       color: {
         dark: "#1C1917",
@@ -65,12 +66,16 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
 
   function handleDownload() {
     if (!qrDataUrl || !joinCode) return;
-    const link = document.createElement("a");
-    link.href = qrDataUrl;
-    link.download = `${joinCode}-qr.png`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    void downloadQrPosterPng({
+      filename: `${joinCode}-admission-poster.png`,
+      badge: "Admission QR",
+      libraryName: settings.libraryName,
+      libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+      qrDataUrl,
+      headline: t.qrPoster.posterHeadline,
+      subline: t.qrPoster.posterSub,
+      urlText: joinUrl,
+    });
   }
 
   function handlePrint() {

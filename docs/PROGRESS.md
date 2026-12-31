@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 32 complete: final UI safai + custom shifts (9 items, agy)
+- **Changes**:
+  1. **Desktop Students table overflow (`src/components/demo/StudentsView.tsx`)**: Compacted desktop table to 5 columns (removed `min-w-[900px]`, merged Phone + Exam + Joined under Name, Seat + Shift in one column, compact action icons with Portal text shown at `xl:`). Full table fits cleanly around ~1274px with zero clipped actions. Mobile card untouched.
+  2. **Add Student modal (`src/components/demo/StudentFormModal.tsx`, `src/lib/i18n.ts`)**: Removed `*` from optional `"Exam target"` label (EN & Hinglish). Made Cancel/Save footer sticky bottom inside the scrolling modal (`sticky bottom-0`).
+  3. **Reset demo confirmation (`src/components/demo/DemoApp.tsx`)**: Replaced browser `window.confirm` with an in-app confirmation `Modal` (`resetConfirmOpen`).
+  4. **Hinglish, dot separator & Sep dates (`src/lib/i18n.ts`, `src/components/demo/DashboardView.tsx`, `src/lib/date.ts`)**:
+     - Fixed Hinglish overdue alert (`"2 fees overdue hai (...)"`) and `demoTestBody`.
+     - Renamed top-right `landingPage` button to `"Website"` (EN & Hinglish) so it doesn't clash with sidebar `Home`.
+     - Unified attendance summary separator to dot (`·`) in both EN and Hinglish.
+     - Normalized `"Sept"` to `"Sep"` in `formatDateShort`, `formatDateFull`, and `formatMonthLabel`.
+  5. **Staff claim banner amount guard (`src/components/demo/DashboardView.tsx`, `src/components/demo/FeesView.tsx`)**: Amount in claim banners is now shown strictly when `canReports` / `canViewReports` is true; staff with only Fees permission see count only.
+  6. **Join page shift dropdown (`src/components/join/JoinRequestPage.tsx`)**: Gave Shift select its own full-width row so shift name + timings never truncate.
+  7. **Attendance page footer & demo notice (`src/components/attend/AttendCheckInPage.tsx`)**: Added `"Powered by SeatSetu"` footer and demo notice banner in demo mode (matching Join page).
+  8. **High-res 1024px+ QR poster PNG (`src/lib/qr-poster.ts` new, `src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`)**: Bumped QR generation to `1024px` and added canvas-based `downloadQrPosterPng` exporting a print-ready `1200×1600` PNG poster with SeatSetu badge, library name, area/city, QR code, headline, subline, and URL (zero new dependencies).
+  9. **Custom shifts "+ Add shift" (`src/lib/types.ts`, `src/lib/seat-utils.ts`, `src/components/demo/SettingsView.tsx`, `src/components/demo/BlockEditorCard.tsx`, `src/components/demo/RowLayoutEditor.tsx`, `supabase/migrations/0015_phase32_custom_shifts.sql` new)**:
+     - Widened `Shift` type to `CoreShift | (string & {})` keeping existing 3 shifts (`morning`, `evening`, `full_day`) behavior intact.
+     - Added `"+ Add shift"` button + inline creation form (name, start/end time, default fee) in Settings → Shifts with duplicate/validation checks and safe delete guard (cannot delete if active students assigned).
+     - Works in demo mode (`localStorage`) and live mode (`public.shifts`).
+     - Added migration `0015_phase32_custom_shifts.sql` (NOT applied — Muse applies) relaxing hardcoded check constraints on `public.shifts.id` and `public.join_requests.preferred_shift_id` and validating `submit_join_request` against the library's actual configured shifts.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages).
+- **Dependencies**: none added. **Migration**: `0015_phase32_custom_shifts.sql` created, NOT applied. No deploy/push performed.
+- **Files touched**: `src/lib/types.ts`, `src/lib/seat-utils.ts`, `src/lib/date.ts`, `src/lib/i18n.ts`, `src/lib/qr-poster.ts` (new), `src/components/demo/StudentsView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/BlockEditorCard.tsx`, `src/components/demo/RowLayoutEditor.tsx`, `src/components/demo/QrPosterCard.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `src/components/join/JoinRequestPage.tsx`, `src/components/attend/AttendCheckInPage.tsx`, `supabase/migrations/0015_phase32_custom_shifts.sql` (new), `docs/PROGRESS.md`.
+- **Next**: Muse applies `0015_phase32_custom_shifts.sql` in Supabase, reviews git diff, pushes & deploys.
+
+---
+
 ## 2026-12-31 — Phase 31 complete: UI safai from external AI review (16 items, agy)
 - **Changes**:
   1. **Desktop Students table (`src/components/demo/StudentsView.tsx`)**: Added `min-w-[900px]` inside `overflow-x-auto` wrapper with `whitespace-nowrap` on header, student name/phone/date, and actions so Delete icon never clips.

@@ -64,7 +64,7 @@ interface CheckResult {
 }
 
 export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
-  const { lang } = useLanguage();
+  const { t, lang } = useLanguage();
   const searchParams = useSearchParams();
   const staticCode = searchParams.get("c")?.trim() || "";
   const portalTokenParam = searchParams.get("p")?.trim() || "";
@@ -535,6 +535,11 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         </div>
 
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-6 shadow-[0_8px_28px_rgba(28,25,23,0.05)]">
+          {isDemoCode && !loading && (
+            <p className="mb-4 rounded-lg bg-[#FEF6E4] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E]">
+              {t.joinRequests.publicDemoNotice}
+            </p>
+          )}
           {loading ? (
             <div className="py-10 text-center">
               <div className="mx-auto h-7 w-7 animate-spin rounded-full border-4 border-[#CCE3DF] border-t-teal-700" />
@@ -845,6 +850,10 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         </div>
 
         <FeedbackFooter compact subject="SeatSetu Attendance Feedback" />
+
+        <p className="text-center text-[11px] text-[#78716C]">
+          Powered by <span className="font-semibold text-[#57534E]">SeatSetu</span>
+        </p>
       </div>
     </div>
   );

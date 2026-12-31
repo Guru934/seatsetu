@@ -19,7 +19,7 @@ const EN = {
     logout: "Sign out",
     reset: "Reset",
     resetDemo: "Reset demo data",
-    landingPage: "Home",
+    landingPage: "Website",
     more: "More",
     dismiss: "Dismiss",
     confirm: "Confirm",
@@ -535,7 +535,7 @@ const EN = {
     conflictMsg: (name: string, shift: string) =>
       `Conflict: ${name} (${shift}) already occupies this seat.`,
     monthlyFee: "Monthly fee (₹) *",
-    examTarget: "Exam target *",
+    examTarget: "Exam target",
     joinDate: "Join date *",
     dueDate: "Next fee due date *",
     notes: "Notes (optional)",
@@ -1220,7 +1220,7 @@ const HINGLISH: TranslationDict = {
     logout: "Logout",
     reset: "Reset",
     resetDemo: "Demo reset karein",
-    landingPage: "Home",
+    landingPage: "Website",
     more: "More",
     dismiss: "Hatayein",
     confirm: "Confirm",
@@ -1734,7 +1734,7 @@ const HINGLISH: TranslationDict = {
     conflictMsg: (name: string, shift: string) =>
       `Conflict: ${name} (${shift}) already yahan hain.`,
     monthlyFee: "Monthly fee (₹) *",
-    examTarget: "Exam target *",
+    examTarget: "Exam target",
     joinDate: "Join date *",
     dueDate: "Next fee due date *",
     notes: "Notes (optional)",
@@ -2313,7 +2313,7 @@ const HINGLISH: TranslationDict = {
     demoEnabled: "Demo preview ON ho gaya. Asli push alerts live account me aate hain.",
     demoPreviewNote: "Demo mode: yahan sirf local preview dikhega (asli server push nahi).",
     demoTestTitle: "SeatSetu (Demo Preview)",
-    demoTestBody: "Sample alert: 2 overdue fees aur 1 nayi join request pending hai.",
+    demoTestBody: "Sample alert: 2 fees overdue hain aur 1 nayi join request pending hai.",
     demoTestSent: "Demo preview dikh gaya! Live mode me ye asli push notification ban kar aayega.",
     eventJoin: "Nayi QR join request par turant alert",
     eventFees: "Roz subah overdue aur due fees digest",
@@ -2329,7 +2329,7 @@ const HINGLISH: TranslationDict = {
     pendingRequests: (n: number) =>
       `${n} nayi join ${n === 1 ? "request" : "requests"} pending`,
     overdueFees: (n: number, amount: string) =>
-      `${n} overdue ${n === 1 ? "fee" : "fees"} (${amount})`,
+      `${n} ${n === 1 ? "fee" : "fees"} overdue hai (${amount})`,
     dueSoonFees: (n: number) =>
       `${n} ${n === 1 ? "fee" : "fees"} aaj/kal due`,
     trialLeft: (n: number) =>

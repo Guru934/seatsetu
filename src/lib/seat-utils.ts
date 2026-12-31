@@ -109,7 +109,7 @@ export function getShiftConfig(
 }
 
 export function getShiftLabel(settings: LibrarySettings, shiftId: Shift): string {
-  return getShiftConfig(settings, shiftId)?.name ?? SHIFT_LABELS[shiftId];
+  return getShiftConfig(settings, shiftId)?.name ?? SHIFT_LABELS[shiftId] ?? shiftId;
 }
 
 export function getShiftTimeRange(

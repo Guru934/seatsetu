@@ -243,9 +243,13 @@ export function DashboardView({
                     {t.joinRequests.dashboardClaimBanner(pendingClaimsCount)}
                   </p>
                   <p className="text-xs text-[#115E59]">
-                    {lang === "hinglish"
-                      ? `${formatINR(pendingClaimsAmount)} verify baki`
-                      : `${formatINR(pendingClaimsAmount)} pending check`}
+                    {canReports
+                      ? lang === "hinglish"
+                        ? `${formatINR(pendingClaimsAmount)} verify baki`
+                        : `${formatINR(pendingClaimsAmount)} pending check`
+                      : lang === "hinglish"
+                      ? "Verify karna baki hai"
+                      : "Pending verification"}
                   </p>
                 </div>
               </div>
@@ -380,13 +384,13 @@ export function DashboardView({
             {lang === "hinglish" ? (
               <>
                 <strong className="text-[#065F46]">{presentTodayCount}</strong> haazir (
-                <strong className="text-[#115E59]">{insideNowCount}</strong> andar) -{" "}
+                <strong className="text-[#115E59]">{insideNowCount}</strong> andar) ·{" "}
                 <strong className="text-[#1C1917]">{absentTodayCount}</strong> absent
               </>
             ) : (
               <>
                 <strong className="text-[#065F46]">{presentTodayCount}</strong> present (
-                <strong className="text-[#115E59]">{insideNowCount}</strong> inside) -{" "}
+                <strong className="text-[#115E59]">{insideNowCount}</strong> inside) ·{" "}
                 <strong className="text-[#1C1917]">{absentTodayCount}</strong> absent
               </>
             )}

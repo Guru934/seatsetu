@@ -1,6 +1,8 @@
 export type Language = "en" | "hinglish";
 
-export type Shift = "morning" | "evening" | "full_day";
+export type CoreShift = "morning" | "evening" | "full_day";
+
+export type Shift = CoreShift | (string & {});
 
 export type ExamTarget =
   | "BPSC"
@@ -417,13 +419,13 @@ export interface AdminDashboardData {
   libraries: AdminLibraryRow[];
 }
 
-export const SHIFT_LABELS: Record<Shift, string> = {
+export const SHIFT_LABELS: Record<string, string> = {
   morning: "Morning",
   evening: "Evening",
   full_day: "Full Day",
 };
 
-export const ALL_SHIFT_IDS: Shift[] = ["morning", "evening", "full_day"];
+export const ALL_SHIFT_IDS: CoreShift[] = ["morning", "evening", "full_day"];
 
 export const EXAM_TARGETS: ExamTarget[] = [
   "BPSC",

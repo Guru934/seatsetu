@@ -238,6 +238,7 @@ export function DemoApp({
   const [moreOpen, setMoreOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [demoPlanOpen, setDemoPlanOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [state, setState] = useState<AppState | null>(
     isLive && initialState ? initialState : null
   );
@@ -1233,10 +1234,14 @@ export function DemoApp({
   }
 
   function handleResetDemo() {
-    const ok = window.confirm(t.appShell.resetConfirm);
-    if (!ok) return;
+    setMoreOpen(false);
+    setResetConfirmOpen(true);
+  }
+
+  function confirmResetDemo() {
     setState(resetState());
     setDemoViewAs("owner");
+    setResetConfirmOpen(false);
     setMoreOpen(false);
     showToast(t.appShell.resetSuccess);
   }
@@ -2400,6 +2405,43 @@ return (
             libraryName={state.settings.libraryName}
             summary={demoSubscriptionSummary}
           />
+        </Modal>
+      )}
+
+      {/* In-app Reset Demo Confirmation Modal */}
+      {!isLive && (
+        <Modal
+          open={resetConfirmOpen}
+          onClose={() => setResetConfirmOpen(false)}
+          title={t.common.resetDemo}
+          subtitle={
+            lang === "hinglish"
+              ? "Ye action demo data ko seed state par wapas le jayega."
+              : "This will restore the demo data back to its initial seed state."
+          }
+          maxWidthClass="max-w-sm"
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-[#44403C]">
+              {t.appShell.resetConfirm}
+            </p>
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#E7E2D9] pt-3">
+              <button
+                type="button"
+                onClick={() => setResetConfirmOpen(false)}
+                className="min-h-[42px] rounded-xl border border-[#D6CFC2] bg-white px-4 text-xs font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={confirmResetDemo}
+                className="min-h-[42px] rounded-xl bg-rose-700 px-4 text-xs font-semibold text-white transition hover:bg-rose-800"
+              >
+                {t.common.resetDemo}
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 

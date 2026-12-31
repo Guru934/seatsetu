@@ -20,6 +20,7 @@ import {
 } from "@/lib/attendance";
 import { DEMO_JOIN_CODE } from "@/lib/join-utils";
 import { buildQrPosterPrintHtml, printHtmlSafely } from "@/lib/print";
+import { downloadQrPosterPng } from "@/lib/qr-poster";
 import { getSupabaseClient } from "@/lib/supabase";
 import { LibrarySettings } from "@/lib/types";
 
@@ -229,7 +230,7 @@ export function AttendanceQrCard({
     const url = getAttendUrl(resolvedJoinCode, staticCode);
     setAttendUrl(url);
     QRCode.toDataURL(url, {
-      width: 420,
+      width: 1024,
       margin: 2,
       color: { dark: "#1C1917", light: "#FFFFFF" },
     })
@@ -250,12 +251,17 @@ export function AttendanceQrCard({
 
   function handleDownload() {
     if (!qrDataUrl || !resolvedJoinCode) return;
-    const a = document.createElement("a");
-    a.href = qrDataUrl;
-    a.download = `${resolvedJoinCode}-attendance-poster.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    void downloadQrPosterPng({
+      filename: `${resolvedJoinCode}-attendance-poster.png`,
+      badge: t.attendance.posterBadge,
+      libraryName: settings.libraryName,
+      libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+      qrDataUrl,
+      headline: t.attendance.posterHeadline,
+      subline: t.attendance.posterSub,
+      footerNote: t.attendance.posterOptionalNote,
+      urlText: attendUrl,
+    });
   }
 
   function handlePrint() {

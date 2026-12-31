@@ -125,6 +125,12 @@ export function SettingsView({
   const [shiftAffected, setShiftAffected] = useState<Student[]>([]);
   const [shiftsSaved, setShiftsSaved] = useState(false);
 
+  const [showAddShift, setShowAddShift] = useState(false);
+  const [newShiftName, setNewShiftName] = useState("");
+  const [newShiftStart, setNewShiftStart] = useState("18:00");
+  const [newShiftEnd, setNewShiftEnd] = useState("23:00");
+  const [newShiftFee, setNewShiftFee] = useState("500");
+
   useEffect(() => {
     setLibraryName(settings.libraryName);
     setArea(settings.area);
@@ -278,6 +284,66 @@ export function SettingsView({
     window.setTimeout(() => setShiftsSaved(false), 2000);
   }
 
+  function makeCustomShiftId(name: string): string {
+    const slug = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 24);
+    const base = slug ? `s_${slug}` : "s_shift";
+    const existingIds = new Set(settings.shifts.map((s) => s.id));
+    if (!existingIds.has(base)) return base;
+    let i = 2;
+    while (existingIds.has(`${base}_${i}`)) i += 1;
+    return `${base}_${i}`;
+  }
+
+  function handleAddCustomShift() {
+    setShiftError(null);
+    setShiftAffected([]);
+    const trimmed = newShiftName.trim();
+    const fee = Math.round(Number(newShiftFee));
+
+    if (!trimmed) {
+      setShiftError(t.settings.errShiftName);
+      return;
+    }
+    if (!Number.isFinite(fee) || fee <= 0) {
+      setShiftError(t.settings.errShiftFee(trimmed));
+      return;
+    }
+    const nameExists = settings.shifts.some(
+      (s) => s.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (nameExists) {
+      setShiftError(
+        lang === "hinglish"
+          ? `"${trimmed}" naam ki shift pehle se maujood hai.`
+          : `A shift named "${trimmed}" already exists.`
+      );
+      return;
+    }
+
+    const created: ShiftConfig = {
+      id: makeCustomShiftId(trimmed),
+      name: trimmed,
+      startTime: newShiftStart || "18:00",
+      endTime: newShiftEnd || "23:00",
+      defaultFee: fee,
+    };
+
+    onUpdateSettings(
+      { ...settings, shifts: [...settings.shifts, created] },
+      t.settings.shiftAddedToast(created.name)
+    );
+    setNewShiftName("");
+    setNewShiftStart("18:00");
+    setNewShiftEnd("23:00");
+    setNewShiftFee("500");
+    setShowAddShift(false);
+  }
+
   function handleDeleteShift(shiftId: Shift) {
     setShiftError(null);
     setShiftAffected([]);
@@ -291,9 +357,13 @@ export function SettingsView({
       setShiftError(t.settings.errShiftHasStudents(affected.length));
       return;
     }
+    const targetName =
+      settings.shifts.find((s) => s.id === shiftId)?.name ??
+      SHIFT_LABELS[shiftId] ??
+      shiftId;
     onUpdateSettings(
       { ...settings, shifts: settings.shifts.filter((s) => s.id !== shiftId) },
-      t.settings.shiftRemovedToast(SHIFT_LABELS[shiftId])
+      t.settings.shiftRemovedToast(targetName)
     );
   }
 
@@ -749,22 +819,110 @@ export function SettingsView({
             </h2>
             <p className="text-xs text-[#57534E]">{t.settings.shiftsSub}</p>
           </div>
-          {missingShifts.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {missingShifts.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleRestoreShift(id)}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-xs font-semibold text-[#115E59] hover:bg-[#dcece9]"
-                >
-                  <IconPlus className="h-3 w-3" />
-                  {t.settings.addShiftBtn(SHIFT_LABELS[id])}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {missingShifts.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleRestoreShift(id)}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 text-xs font-semibold text-[#115E59] hover:bg-[#dcece9]"
+              >
+                <IconPlus className="h-3 w-3" />
+                {t.settings.addShiftBtn(SHIFT_LABELS[id])}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setShiftError(null);
+                setShiftAffected([]);
+                setShowAddShift((v) => !v);
+              }}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              {lang === "hinglish" ? "Shift jodein" : "Add shift"}
+            </button>
+          </div>
         </div>
+
+        {showAddShift && (
+          <div className="mt-4 space-y-3 rounded-xl border-2 border-dashed border-[#8CB8B2] bg-[#EEF6F4]/60 p-3.5">
+            <p className="text-xs font-semibold text-[#134E4A]">
+              {lang === "hinglish"
+                ? "Nayi shift banayein (jaise Afternoon, Night)"
+                : "Create new shift (e.g. Afternoon, Night)"}
+            </p>
+            <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-12">
+              <div className="col-span-2 sm:col-span-4">
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftName}
+                </label>
+                <input
+                  type="text"
+                  value={newShiftName}
+                  onChange={(e) => setNewShiftName(e.target.value)}
+                  placeholder={lang === "hinglish" ? "Jaise Night" : "e.g. Night"}
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-sm outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftStart}
+                </label>
+                <input
+                  type="time"
+                  value={newShiftStart}
+                  onChange={(e) => setNewShiftStart(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2 text-sm outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftEnd}
+                </label>
+                <input
+                  type="time"
+                  value={newShiftEnd}
+                  onChange={(e) => setNewShiftEnd(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2 text-sm outline-none focus:border-teal-700"
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-4">
+                <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                  {t.settings.shiftDefaultFee}
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  step={50}
+                  value={newShiftFee}
+                  onChange={(e) => setNewShiftFee(e.target.value)}
+                  className="min-h-[40px] w-full rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-sm outline-none focus:border-teal-700"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddShift(false);
+                  setShiftError(null);
+                }}
+                className="min-h-[38px] rounded-lg border border-[#D6CFC2] bg-white px-3.5 text-xs font-semibold text-[#44403C]"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleAddCustomShift}
+                className="min-h-[38px] rounded-lg bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                {lang === "hinglish" ? "Shift add karein" : "Create shift"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {shiftError && (
           <div className="mt-3 rounded-xl border border-rose-200 bg-[#FDF0F2] p-3 text-xs text-[#881337]">

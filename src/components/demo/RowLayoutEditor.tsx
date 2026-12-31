@@ -189,7 +189,7 @@ export function RowLayoutEditor({
                 <li key={st.id}>
                   <span className="font-semibold">{st.name}</span> —{" "}
                   {t.common.seat} {getSeatDisplayLabel(block, st.seatNumber)} (
-                  {SHIFT_LABELS[st.shift]})
+                  {SHIFT_LABELS[st.shift] ?? st.shift})
                 </li>
               ))}
             </ul>

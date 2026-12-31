@@ -256,15 +256,14 @@ export function StudentsView({
           {/* Desktop Table */}
           <div className="hidden overflow-hidden rounded-2xl border border-[#E7E2D9] bg-white md:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-left text-sm">
+              <table className="w-full text-left text-sm">
                 <thead className="border-b border-[#E7E2D9] bg-[#FAF7F2] text-[11px] font-semibold uppercase tracking-wide text-[#57534E]">
                   <tr>
-                    <th className="whitespace-nowrap px-4 py-3">{t.students.colStudent}</th>
-                    <th className="whitespace-nowrap px-4 py-3">{t.students.colSeatShift}</th>
-                    <th className="whitespace-nowrap px-4 py-3">{t.students.colExam}</th>
-                    <th className="whitespace-nowrap px-4 py-3">{t.students.colFee}</th>
-                    <th className="whitespace-nowrap px-4 py-3">{t.students.colDue}</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right">{t.students.colActions}</th>
+                    <th className="whitespace-nowrap px-3 py-3">{t.students.colStudent}</th>
+                    <th className="whitespace-nowrap px-3 py-3">{t.students.colSeatShift}</th>
+                    <th className="whitespace-nowrap px-3 py-3">{t.students.colFee}</th>
+                    <th className="whitespace-nowrap px-3 py-3">{t.students.colDue}</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right">{t.students.colActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E7E2D9]">
@@ -286,29 +285,34 @@ export function StudentsView({
                             : "hover:bg-[#FAF7F2]/70"
                         }`}
                       >
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <p className="whitespace-nowrap font-semibold text-[#1C1917]">
+                        <td className="px-3 py-2.5 align-top">
+                          <p className="font-semibold text-[#1C1917]">
                             {student.name}
                           </p>
-                          <p className="whitespace-nowrap text-xs text-[#57534E]">
-                            +91 {student.phone} · {t.students.joinedPrefix}{" "}
-                            {formatDateShort(student.joinDate)}
+                          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#57534E]">
+                            <span className="whitespace-nowrap">+91 {student.phone}</span>
+                            {student.examTarget && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-1.5 py-0 text-[10px] font-semibold text-[#115E59]">
+                                  {student.examTarget}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#78716C]">
+                            {t.students.joinedPrefix} {formatDateShort(student.joinDate)}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <span className="inline-flex items-center rounded-lg border border-[#E7E2D9] bg-[#FAF7F2] px-2 py-0.5 text-xs font-semibold text-[#1C1917]">
+                        <td className="px-3 py-2.5 align-top">
+                          <span className="inline-flex items-center whitespace-nowrap rounded-lg border border-[#E7E2D9] bg-[#FAF7F2] px-2 py-0.5 text-xs font-semibold text-[#1C1917]">
                             {seatLabel}
                           </span>
-                          <span className="ml-2 text-xs font-medium text-[#57534E]">
+                          <p className="mt-1 text-xs font-medium text-[#57534E]">
                             {getShiftLabel(settings, student.shift)}
-                          </span>
+                          </p>
                         </td>
-                        <td className="px-4 py-3">
-                          <span className="rounded-full border border-[#CCE3DF] bg-[#EEF6F4] px-2.5 py-0.5 text-xs font-semibold text-[#115E59]">
-                            {student.examTarget}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#1C1917]">
+                        <td className="whitespace-nowrap px-3 py-2.5 align-top font-semibold text-[#1C1917]">
                           {(() => {
                             const bal = getStudentBalanceSummary(student);
                             return (
@@ -327,9 +331,9 @@ export function StudentsView({
                             );
                           })()}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="whitespace-nowrap px-3 py-2.5 align-top">
                           <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
                               diff < 0
                                 ? "bg-[#FDF0F2] text-[#881337]"
                                 : diff <= 3
@@ -343,13 +347,13 @@ export function StudentsView({
                             {formatDateShort(student.feeDueDate)}
                           </p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <div className="flex flex-nowrap items-center justify-end gap-1.5">
+                        <td className="whitespace-nowrap px-3 py-2.5 align-top">
+                          <div className="flex flex-nowrap items-center justify-end gap-1">
                             <a
                               href={getPhoneCallUrl(student.phone)}
                               title={lang === "hinglish" ? "Call karein" : "Call"}
                               aria-label={`Call ${student.name}`}
-                              className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                              className="rounded-lg border border-[#D6CFC2] bg-white p-1.5 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
                             >
                               <IconPhone className="h-4 w-4" />
                             </a>
@@ -363,7 +367,7 @@ export function StudentsView({
                                   : "WhatsApp chat"
                               }
                               aria-label={`WhatsApp chat with ${student.name}`}
-                              className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-2 text-[#065F46] transition hover:bg-emerald-100"
+                              className="rounded-lg border border-emerald-200 bg-[#EFFAF5] p-1.5 text-[#065F46] transition hover:bg-emerald-100"
                             >
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
@@ -386,7 +390,7 @@ export function StudentsView({
                                 className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
                               >
                                 <IconLink className="h-3.5 w-3.5" />
-                                <span>Portal</span>
+                                <span className="hidden xl:inline">Portal</span>
                               </a>
                             )}
                             <div className="relative">
@@ -406,7 +410,7 @@ export function StudentsView({
                                     : "More options"
                                 }
                                 aria-label="More options"
-                                className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#57534E] transition hover:bg-[#FAF7F2]"
+                                className="rounded-lg border border-[#D6CFC2] bg-white p-1.5 text-[#57534E] transition hover:bg-[#FAF7F2]"
                               >
                                 <IconMore className="h-4 w-4" />
                               </button>
@@ -471,7 +475,7 @@ export function StudentsView({
                                   onClick={() => onEditStudent(student)}
                                   title={t.students.editAria}
                                   aria-label={t.students.editAria}
-                                  className="rounded-lg border border-[#D6CFC2] bg-white p-2 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
+                                  className="rounded-lg border border-[#D6CFC2] bg-white p-1.5 text-[#44403C] transition hover:bg-[#FAF7F2] hover:text-[#1C1917]"
                                 >
                                   <IconEdit className="h-4 w-4" />
                                 </button>
@@ -480,7 +484,7 @@ export function StudentsView({
                                   onClick={() => onDeleteStudent(student)}
                                   title={t.students.deleteAria}
                                   aria-label={t.students.deleteAria}
-                                  className="rounded-lg border border-rose-200 bg-white p-2 text-rose-700 transition hover:bg-[#FDF0F2]"
+                                  className="rounded-lg border border-rose-200 bg-white p-1.5 text-rose-700 transition hover:bg-[#FDF0F2]"
                                 >
                                   <IconTrash className="h-4 w-4" />
                                 </button>
