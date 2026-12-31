@@ -452,7 +452,7 @@ const EN = {
     halfBadge: "Half",
     filterAll: "All seats",
     filterFullyFree: "Fully free",
-    filterAnyFree: "Has a free shift",
+    filterAnyFree: "At least 1 shift free",
     filterHalf: "Half-booked",
     filterFreeShift: (shift: string) => `Free in ${shift}`,
     filterFull: "Full booked",
@@ -551,7 +551,7 @@ const EN = {
   fees: {
     title: "Fees & Reminders",
     subtitle: "Sorted by due date — send a WhatsApp reminder or mark paid in one tap",
-    tabDue: (n: number) => `Due list (${n})`,
+    tabDue: (n: number) => `Fees list · ${n} due`,
     tabHistory: (n: number) => `History (${n})`,
     overdueCard: "Overdue fees",
     overduePending: (n: number) => `${n} ${n === 1 ? "student" : "students"} pending`,
@@ -1651,7 +1651,7 @@ const HINGLISH: TranslationDict = {
     halfBadge: "Half",
     filterAll: "Sab seats",
     filterFullyFree: "Poori free",
-    filterAnyFree: "Ek shift free",
+    filterAnyFree: "Kam se kam ek shift free",
     filterHalf: "Half-booked",
     filterFreeShift: (shift: string) => `${shift} me free`,
     filterFull: "Full booked",
@@ -1750,7 +1750,7 @@ const HINGLISH: TranslationDict = {
   fees: {
     title: "Fees & Reminders",
     subtitle: "Due date sorted list — 1 tap me WhatsApp reminder ya Mark Paid",
-    tabDue: (n: number) => `Due List (${n})`,
+    tabDue: (n: number) => `Fees list · ${n} due`,
     tabHistory: (n: number) => `History (${n})`,
     overdueCard: "Overdue fees",
     overduePending: (n: number) =>

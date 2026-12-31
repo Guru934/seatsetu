@@ -38,45 +38,50 @@ export async function GET(
     );
   }
 
-  // Strictly lookup single student by unique portal_token
+  // Strictly lookup single student by unique portal_token.
+  // Ordered column fallbacks preserve 0012/0013 fields while 0017 is pending.
+  const studentSelectAttempts = [
+    "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason, claims_disabled, review_done_at",
+    "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason, claims_disabled",
+    "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status, paid_towards_due, discount_amount, discount_reason",
+  ];
   let student: Record<string, unknown> | null = null;
-  const { data: fullStudent, error: stuErr } = await admin
-    .from("students")
-    .select(
-      "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, exam_name, exam_date, daily_goal_minutes, status, paid_towards_due, discount_amount, discount_reason, claims_disabled"
-    )
-    .eq("portal_token", cleanToken)
-    .maybeSingle();
-
-  if (stuErr && stuErr.message?.toLowerCase().includes("column")) {
-    // Graceful fallback if migrations 0012/0013 haven't been applied yet
-    const { data: fallbackStudent, error: fbErr } = await admin
+  for (let i = 0; i < studentSelectAttempts.length; i += 1) {
+    const { data: row, error: stuErr } = await admin
       .from("students")
-      .select(
-        "id, library_id, block_id, seat_number, shift_id, name, monthly_fee, join_date, due_date, exam_target, status, paid_towards_due, discount_amount, discount_reason"
-      )
+      .select(studentSelectAttempts[i])
       .eq("portal_token", cleanToken)
       .maybeSingle();
-    if (fbErr || !fallbackStudent) {
+
+    if (stuErr && stuErr.message?.toLowerCase().includes("column") && i < studentSelectAttempts.length - 1) {
+      continue;
+    }
+    if (stuErr || !row) {
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    student = fallbackStudent as Record<string, unknown>;
-  } else if (stuErr || !fullStudent) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
-  } else {
-    student = fullStudent as Record<string, unknown>;
+    student = row as unknown as Record<string, unknown>;
+    break;
   }
 
   if (!student || student.status !== "active") {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const [libRes, blockRes, shiftRes, payRes, claimsRes, attRes] = await Promise.all([
-    admin
+  let libRes = await admin
+    .from("libraries")
+    .select("name, area, city, owner_phone, upi_id, google_review_url, notice_text, notice_updated_at")
+    .eq("id", String(student.library_id))
+    .maybeSingle();
+
+  if (libRes.error && libRes.error.message?.toLowerCase().includes("column")) {
+    libRes = await admin
       .from("libraries")
       .select("name, area, city, owner_phone, upi_id")
       .eq("id", String(student.library_id))
-      .maybeSingle(),
+      .maybeSingle() as typeof libRes;
+  }
+
+  const [blockRes, shiftRes, payRes, claimsRes, attRes] = await Promise.all([
     admin
       .from("blocks")
       .select("name, seat_prefix, seat_start, seat_count, seats_per_row, disabled_seats, layout")
@@ -172,12 +177,37 @@ export async function GET(
         : undefined,
   });
 
+  const libData = libRes.data as {
+    name: string;
+    area: string;
+    city: string | null;
+    owner_phone: string | null;
+    upi_id: string | null;
+    google_review_url?: string | null;
+    notice_text?: string | null;
+    notice_updated_at?: string | null;
+  };
+
   const payload: StudentPortalData = {
-    libraryName: libRes.data.name,
-    area: libRes.data.area,
-    city: libRes.data.city || "Patna",
-    ownerPhone: libRes.data.owner_phone || "",
-    upiId: libRes.data.upi_id || "",
+    libraryName: libData.name,
+    area: libData.area,
+    city: libData.city || "Patna",
+    ownerPhone: libData.owner_phone || "",
+    upiId: libData.upi_id || "",
+    googleReviewUrl:
+      typeof libData.google_review_url === "string" &&
+      libData.google_review_url.trim()
+        ? libData.google_review_url.trim()
+        : undefined,
+    noticeText:
+      typeof libData.notice_text === "string" && libData.notice_text.trim()
+        ? libData.notice_text.trim()
+        : undefined,
+    noticeUpdatedAt:
+      typeof libData.notice_updated_at === "string" &&
+      libData.notice_updated_at.trim()
+        ? libData.notice_updated_at.trim()
+        : undefined,
     student: {
       name: String(student.name ?? ""),
       seatLabel,
@@ -206,6 +236,11 @@ export async function GET(
       discountReason: balanceSummary.discountReason,
       balanceDue: balanceSummary.balanceDue,
       claimsDisabled: Boolean(student.claims_disabled),
+      reviewDoneAt:
+        typeof student.review_done_at === "string" &&
+        student.review_done_at.trim()
+          ? student.review_done_at.trim()
+          : undefined,
     },
     payments: (payRes.data ?? []).map((p) => ({
       id: p.id,

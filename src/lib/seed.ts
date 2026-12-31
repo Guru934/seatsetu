@@ -30,6 +30,10 @@ export function createDefaultSettings(): LibrarySettings {
     attendanceCode: getDemoStaticAttendanceCode(DEMO_JOIN_CODE),
     reportDay: 0, // Sunday
     kioskPin: "1234",
+    googleReviewUrl: "https://g.page/r/nalanda-library-patna/review",
+    noticeText:
+      "Kal Sunday library subah 8 baje khulegi. Hall A me subah cleaning hogi.",
+    noticeUpdatedAt: new Date(`${getISTDateISO()}T08:00:00+05:30`).toISOString(),
     blocks: [
       {
         id: DEFAULT_BLOCK_ID,
@@ -708,13 +712,6 @@ export function createSeedState(): AppState {
   const makeISTTime = (dateISO: string, hour: number, minute: number) =>
     new Date(`${dateISO}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:30`).toISOString();
 
-  // Keep live check-ins safely within today IST (3–5h ago) so avg stay is always realistic (4–6.5h)
-  const makeLiveCheckInToday = (hoursAgo: number, extraMin = 0) => {
-    const target = Date.now() - (hoursAgo * 60 + extraMin) * 60 * 1000;
-    const startOfDayIST = new Date(`${todayIST}T06:00:00+05:30`).getTime();
-    return new Date(Math.max(startOfDayIST, target)).toISOString();
-  };
-
   // Every student with insideToday=true sits on a UNIQUE physical seat (no simultaneous overlap!)
   // Durations are realistic 4–7 hours.
   const attendance: AttendanceRecord[] = [];
@@ -759,7 +756,12 @@ export function createSeedState(): AppState {
       let checkOutISO: string | null;
 
       if (isLiveToday) {
-        checkInISO = makeLiveCheckInToday(prof.liveHoursAgo ?? 4, checkInMin);
+        const scheduledInMs = new Date(
+          makeISTTime(dateStr, prof.startH, checkInMin)
+        ).getTime();
+        checkInISO = new Date(
+          Math.min(scheduledInMs, safePastCutoffMs)
+        ).toISOString();
         checkOutISO = null;
       } else if (dayAgo === 0) {
         const scheduledInMs = new Date(

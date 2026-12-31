@@ -328,6 +328,7 @@ export function FeesView({
           discountAmount: selectedPayment.discountAmount,
           utrRef: selectedPayment.utrRef,
           note: selectedPayment.note,
+          googleReviewUrl: settings.googleReviewUrl,
           collectedByName: selectedPayment.collectedByName,
         };
       })()

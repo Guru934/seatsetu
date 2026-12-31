@@ -147,6 +147,18 @@ export function loadState(): AppState {
           typeof parsed.settings.reportDay === "number"
             ? parsed.settings.reportDay
             : 0,
+        googleReviewUrl:
+          typeof parsed.settings.googleReviewUrl === "string"
+            ? parsed.settings.googleReviewUrl
+            : undefined,
+        noticeText:
+          typeof parsed.settings.noticeText === "string"
+            ? parsed.settings.noticeText
+            : undefined,
+        noticeUpdatedAt:
+          typeof parsed.settings.noticeUpdatedAt === "string"
+            ? parsed.settings.noticeUpdatedAt
+            : undefined,
       },
       students: parsed.students.map((s) => ({
         ...s,

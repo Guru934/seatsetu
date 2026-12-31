@@ -70,6 +70,9 @@ interface LibraryRow {
   join_code?: string | null;
   report_day?: number | null;
   kiosk_pin?: string | null;
+  google_review_url?: string | null;
+  notice_text?: string | null;
+  notice_updated_at?: string | null;
 }
 
 interface BlockRow {
@@ -779,6 +782,9 @@ export async function loadLibraryStateById(
     joinCode: library.join_code ?? undefined,
     reportDay: typeof library.report_day === "number" ? library.report_day : 0,
     kioskPin: library.kiosk_pin ?? undefined,
+    googleReviewUrl: library.google_review_url ?? undefined,
+    noticeText: library.notice_text ?? undefined,
+    noticeUpdatedAt: library.notice_updated_at ?? undefined,
     blocks,
     shifts,
   };
@@ -939,6 +945,9 @@ export async function createLibraryFromOnboarding(
         joinCode: library.join_code ?? undefined,
         reportDay: typeof library.report_day === "number" ? library.report_day : 0,
         kioskPin: library.kiosk_pin ?? undefined,
+        googleReviewUrl: library.google_review_url ?? undefined,
+        noticeText: library.notice_text ?? undefined,
+        noticeUpdatedAt: library.notice_updated_at ?? undefined,
         blocks: [block],
         shifts,
       },
@@ -961,22 +970,39 @@ export async function saveSettings(
   next: LibrarySettings,
   prev: LibrarySettings
 ): Promise<LibrarySettings> {
+  const baseUpdate = {
+    name: next.libraryName,
+    area: next.area,
+    city: next.city ?? "Patna",
+    owner_name: next.ownerName ?? null,
+    owner_phone: next.ownerPhone,
+    upi_id: next.upiId,
+    whatsapp_template: next.whatsappTemplate?.trim() || null,
+    report_day: typeof next.reportDay === "number" ? next.reportDay : 0,
+    kiosk_pin: next.kioskPin?.trim() ? next.kioskPin.trim() : null,
+  };
+
   const { error: libErr } = await supabase
     .from("libraries")
     .update({
-      name: next.libraryName,
-      area: next.area,
-      city: next.city ?? "Patna",
-      owner_name: next.ownerName ?? null,
-      owner_phone: next.ownerPhone,
-      upi_id: next.upiId,
-      whatsapp_template: next.whatsappTemplate?.trim() || null,
-      report_day: typeof next.reportDay === "number" ? next.reportDay : 0,
-      kiosk_pin: next.kioskPin?.trim() ? next.kioskPin.trim() : null,
+      ...baseUpdate,
+      google_review_url: next.googleReviewUrl?.trim() || null,
+      notice_text: next.noticeText?.trim() || null,
+      notice_updated_at: next.noticeText?.trim()
+        ? next.noticeUpdatedAt || new Date().toISOString()
+        : null,
     })
     .eq("id", libraryId);
 
-  if (libErr) throw libErr;
+  if (libErr && libErr.message?.toLowerCase().includes("column")) {
+    const { error: fallbackErr } = await supabase
+      .from("libraries")
+      .update(baseUpdate)
+      .eq("id", libraryId);
+    if (fallbackErr) throw fallbackErr;
+  } else if (libErr) {
+    throw libErr;
+  }
 
   // Normalize block IDs to UUIDs
   const normalizedBlocks: Block[] = next.blocks.map((b) =>

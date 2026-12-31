@@ -36,8 +36,9 @@ import {
   getShiftTimeRange,
 } from "@/lib/seat-utils";
 import { SubscriptionSummary } from "@/lib/subscription";
-import { AppState, Student } from "@/lib/types";
+import { AppState, LibrarySettings, Student } from "@/lib/types";
 import { AlertsCard } from "./AlertsCard";
+import { NoticeBoardCard } from "./NoticeBoardCard";
 
 interface DashboardViewProps {
   state: AppState;
@@ -60,6 +61,7 @@ interface DashboardViewProps {
       | "settings"
   ) => void;
   onOpenAddStudent: () => void;
+  onUpdateSettings?: (next: LibrarySettings, toastMessage?: string) => void;
 }
 
 export function DashboardView({
@@ -72,6 +74,7 @@ export function DashboardView({
   canReports = true,
   onNavigate,
   onOpenAddStudent,
+  onUpdateSettings,
 }: DashboardViewProps) {
   const { t, lang } = useLanguage();
   const [waPreviewStudent, setWaPreviewStudent] = useState<Student | null>(null);
@@ -260,6 +263,15 @@ export function DashboardView({
             </button>
           )}
         </div>
+      )}
+
+      {/* Owner Notice Board (compact) */}
+      {isOwner && onUpdateSettings && (
+        <NoticeBoardCard
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+          compact
+        />
       )}
 
       {/* KPI Cards */}

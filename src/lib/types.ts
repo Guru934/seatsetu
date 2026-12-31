@@ -117,6 +117,9 @@ export interface LibrarySettings {
   reportDay?: number; // 0 = Sunday .. 6 = Saturday (weekly report reminder day)
   kioskPin?: string; // optional 4-6 digit PIN for staff/kiosk attendance mode
   attendanceCode?: string; // static entrance QR code (demo mode; live mode uses server API)
+  googleReviewUrl?: string; // optional Google review link shown on portal & receipts
+  noticeText?: string; // optional single active owner notice for student portal
+  noticeUpdatedAt?: string; // ISO timestamp when notice was posted/updated
   blocks: Block[];
   shifts: ShiftConfig[];
 }
@@ -150,6 +153,7 @@ export interface Student {
   discountAmount?: number; // discount/waiver applied to current cycle due
   discountReason?: string; // optional reason for discount/waiver
   claimsDisabled?: boolean; // owner disabled "I have paid" claims for this student
+  reviewDoneAt?: string; // ISO timestamp when student clicked/confirmed Google review
 }
 
 export interface PaymentRecord {
@@ -294,6 +298,9 @@ export interface StudentPortalData {
   city: string;
   ownerPhone: string;
   upiId: string;
+  googleReviewUrl?: string;
+  noticeText?: string;
+  noticeUpdatedAt?: string;
   student: {
     name: string;
     seatLabel: string;
@@ -311,6 +318,7 @@ export interface StudentPortalData {
     discountReason?: string;
     balanceDue: number;
     claimsDisabled?: boolean;
+    reviewDoneAt?: string;
   };
   payments: {
     id: string;

@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import {
   IconCopy,
   IconEdit,
+  IconEye,
   IconLink,
   IconMore,
   IconPhone,
@@ -372,26 +373,45 @@ export function StudentsView({
                               <IconWhatsApp className="h-4 w-4" />
                             </a>
                             {student.portalToken && (
-                              <a
-                                href={buildPortalLinkWhatsAppUrl(
-                                  student,
-                                  getPortalUrl(student.portalToken),
-                                  settings,
-                                  lang
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={
-                                  lang === "hinglish"
-                                    ? "Portal link WhatsApp bhejein"
-                                    : "Send portal link on WhatsApp"
-                                }
-                                aria-label="Send portal link on WhatsApp"
-                                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
-                              >
-                                <IconLink className="h-3.5 w-3.5" />
-                                <span className="hidden xl:inline">Portal</span>
-                              </a>
+                              <>
+                                <a
+                                  href={getPortalUrl(student.portalToken)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={
+                                    lang === "hinglish"
+                                      ? "Portal dekhein"
+                                      : "Preview student portal"
+                                  }
+                                  aria-label="Preview student portal"
+                                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-white px-2 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#EEF6F4]"
+                                >
+                                  <IconEye className="h-3.5 w-3.5" />
+                                  <span className="hidden xl:inline">
+                                    {lang === "hinglish" ? "Dekhein" : "View"}
+                                  </span>
+                                </a>
+                                <a
+                                  href={buildPortalLinkWhatsAppUrl(
+                                    student,
+                                    getPortalUrl(student.portalToken),
+                                    settings,
+                                    lang
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={
+                                    lang === "hinglish"
+                                      ? "Portal link WhatsApp bhejein"
+                                      : "Send portal link on WhatsApp"
+                                  }
+                                  aria-label="Send portal link on WhatsApp"
+                                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-[#EEF6F4] px-2 text-[11px] font-semibold text-[#115E59] transition hover:bg-[#dcece9]"
+                                >
+                                  <IconLink className="h-3.5 w-3.5" />
+                                  <span className="hidden xl:inline">Portal</span>
+                                </a>
+                              </>
                             )}
                             <div className="relative">
                               <button
@@ -435,6 +455,20 @@ export function StudentsView({
                                       ? "Fee reminder WA"
                                       : "Fee reminder WA"}
                                   </a>
+                                  {student.portalToken && (
+                                    <a
+                                      href={getPortalUrl(student.portalToken)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={() => setOpenPortalMenuId(null)}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#115E59] hover:bg-[#EEF6F4]"
+                                    >
+                                      <IconEye className="h-3.5 w-3.5 text-teal-700" />
+                                      {lang === "hinglish"
+                                        ? "Portal dekhein"
+                                        : "Preview portal"}
+                                    </a>
+                                  )}
                                   {student.portalToken && (
                                     <button
                                       type="button"
@@ -650,6 +684,20 @@ export function StudentsView({
                             <IconWhatsApp className="h-3.5 w-3.5" />
                             Fee reminder WA
                           </a>
+                          {student.portalToken && (
+                            <a
+                              href={getPortalUrl(student.portalToken)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => setOpenPortalMenuId(null)}
+                              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#115E59] hover:bg-[#EEF6F4]"
+                            >
+                              <IconEye className="h-3.5 w-3.5 text-teal-700" />
+                              {lang === "hinglish"
+                                ? "Portal dekhein"
+                                : "Preview portal"}
+                            </a>
+                          )}
                           {student.portalToken && (
                             <button
                               type="button"

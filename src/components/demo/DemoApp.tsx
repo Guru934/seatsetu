@@ -1842,6 +1842,7 @@ return (
                 setPrefillStudent(null);
                 setStudentModalOpen(true);
               }}
+              onUpdateSettings={handleUpdateSettings}
             />
           )}
 

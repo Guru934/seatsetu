@@ -159,7 +159,7 @@ export function GoalTrackerCard({
         <div className="flex items-center gap-2">
           <IconSparkle className="h-4.5 w-4.5 text-teal-700" />
           <h2 className="text-sm font-semibold text-[#1C1917]">
-            {isHi ? "Goal Tracker" : "Goal Tracker"}
+            {isHi ? "Exam & Goal Tracker" : "Goal Tracker"}
           </h2>
         </div>
         {!editing && (

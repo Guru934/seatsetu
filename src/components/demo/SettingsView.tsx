@@ -36,6 +36,7 @@ import { SupportCard } from "@/components/SupportCard";
 import { AttendanceQrCard } from "./AttendanceQrCard";
 import { BlockEditorCard } from "./BlockEditorCard";
 import { BulkLayoutWizard } from "./BulkLayoutWizard";
+import { NoticeBoardCard } from "./NoticeBoardCard";
 import { NotificationsCard } from "./NotificationsCard";
 import { QrPosterCard } from "./QrPosterCard";
 import { StaffManagementCard } from "./StaffManagementCard";
@@ -108,6 +109,9 @@ export function SettingsView({
   const [ownerName, setOwnerName] = useState(settings.ownerName ?? "");
   const [ownerPhone, setOwnerPhone] = useState(settings.ownerPhone);
   const [upiId, setUpiId] = useState(settings.upiId);
+  const [googleReviewUrl, setGoogleReviewUrl] = useState(
+    settings.googleReviewUrl ?? ""
+  );
   const [reportDay, setReportDay] = useState(settings.reportDay ?? 0);
   const [profileSaved, setProfileSaved] = useState(false);
 
@@ -138,6 +142,7 @@ export function SettingsView({
     setOwnerName(settings.ownerName ?? "");
     setOwnerPhone(settings.ownerPhone);
     setUpiId(settings.upiId);
+    setGoogleReviewUrl(settings.googleReviewUrl ?? "");
     setReportDay(settings.reportDay ?? 0);
     setShiftDrafts(settings.shifts);
   }, [settings]);
@@ -159,6 +164,7 @@ export function SettingsView({
         ownerName: ownerName.trim() || undefined,
         ownerPhone: ownerPhone.replace(/\D/g, "").slice(-10),
         upiId: upiId.trim(),
+        googleReviewUrl: googleReviewUrl.trim() || undefined,
         reportDay,
       },
       t.settings.profileSavedToast
@@ -573,23 +579,44 @@ export function SettingsView({
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-              {lang === "hinglish"
-                ? "Weekly Report Reminder Day"
-                : "Weekly Report Reminder Day"}
-            </label>
-            <select
-              value={reportDay}
-              onChange={(e) => setReportDay(Number(e.target.value))}
-              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 sm:max-w-xs"
-            >
-              {WEEKDAY_NAMES[lang].map((name, idx) => (
-                <option key={name} value={idx}>
-                  {name}
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {lang === "hinglish"
+                  ? "Weekly Report Reminder Day"
+                  : "Weekly Report Reminder Day"}
+              </label>
+              <select
+                value={reportDay}
+                onChange={(e) => setReportDay(Number(e.target.value))}
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              >
+                {WEEKDAY_NAMES[lang].map((name, idx) => (
+                  <option key={name} value={idx}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+                {lang === "hinglish"
+                  ? "Google Review Link (optional)"
+                  : "Google Review Link (optional)"}
+              </label>
+              <input
+                type="url"
+                value={googleReviewUrl}
+                onChange={(e) => setGoogleReviewUrl(e.target.value)}
+                placeholder="https://g.page/r/.../review"
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              />
+              <p className="mt-1 text-[11px] text-[#78716C]">
+                {lang === "hinglish"
+                  ? "Khaali chhodein to student portal aur receipt par nahi dikhega."
+                  : "Leave blank to hide review links on the portal & receipts."}
+              </p>
+            </div>
           </div>
 
           <div className="flex justify-end pt-1">
@@ -609,6 +636,12 @@ export function SettingsView({
           </div>
         </form>
       </section>
+
+      {/* Owner Notice Board for Student Portal */}
+      <NoticeBoardCard
+        settings={settings}
+        onUpdateSettings={onUpdateSettings}
+      />
 
       {/* Notifications & PWA Install */}
       <NotificationsCard isDemo={isDemo} libraryId={libraryId} />

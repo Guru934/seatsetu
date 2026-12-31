@@ -5,6 +5,60 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 35 complete: Google review card one-time display + 90-day dismiss (agy)
+- **Migration (NOT applied — supervisor applies)**:
+  - `supabase/migrations/0017_phase35_student_review_done.sql` adds nullable `review_done_at timestamptz` column to `public.students` (no anon RLS policy; writes happen solely via `POST /api/portal/[token]/review`).
+- **Changes**:
+  1. **One-time click & student-scoped persistence (`src/lib/review-prompt.ts`, `src/components/portal/StudentPortalPage.tsx`)**:
+     - Added pure helper module using hashed per-token `localStorage` keys (`seatsetu_review_done:<hash>` and `seatsetu_review_dismissed_at:<hash>`) so each student/library has isolated state without storing raw portal tokens in key names.
+     - Clicking the review card/link permanently hides it on that device immediately and records `review_done_at` on the student record (`POST /api/portal/[token]/review` with `keepalive: true` in live mode, `student.reviewDoneAt` in demo mode). Card unmount is deferred 150ms on link clicks so mobile browsers never cancel `target="_blank"` navigation.
+  2. **"Review de diya hai" / "I already reviewed" button (`src/components/portal/GoogleReviewCard.tsx`)**:
+     - Extracted compact mobile-first review card (`p-3.5`, wrapping headline + `whitespace-normal` button fitting cleanly inside 380px with zero overflow) with `"Review de diya hai"` (Hinglish) / `"I already reviewed"` (EN) button that permanently hides the card and persists `review_done_at`.
+  3. **90-day `(×)` dismiss + legacy key support (`src/lib/review-prompt.ts`)**:
+     - Dismissing with `(×)` stores a timestamp (`seatsetu_review_dismissed_at:<hash>`) and hides the card for 90 days; after 90 days it may reappear.
+     - Legacy permanent key `"seatsetu_review_dismissed" === "1"` continues to keep the card permanently hidden. New writes never touch the legacy global key.
+  4. **Secure portal-token API + safe fallback (`src/app/api/portal/[token]/review/route.ts`, `src/app/api/portal/[token]/route.ts`, `src/lib/types.ts`)**:
+     - `POST /api/portal/[token]/review` validates active `portal_token`, applies sliding-window rate limiting (`10/10m` per IP+token scope, `30/10m` per IP), accepts no request body fields, and idempotently sets `review_done_at` once (`.is("review_done_at", null)`). Returns `503 migration_pending` gracefully if `0017` is not yet applied.
+     - Updated `GET /api/portal/[token]` to return `student.reviewDoneAt` with ordered column fallbacks so `0012`/`0013` fields (`exam_name`, `exam_date`, `daily_goal_minutes`, `claims_disabled`) are preserved while `0017` is pending.
+  5. **Phase 34 rules preserved**: Card stays hidden when `googleReviewUrl` is empty or fees are overdue (`dueDiff < 0`); receipt review link & print preview (`ReceiptModal.tsx`, `print.ts`) untouched.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages, `/api/portal/[token]/review` built). Verified distinct token hashes, 90-day cutoff math, and untouched legacy key via Node check.
+- **Dependencies**: none added. No deploy/push performed. Migration `0017` NOT applied.
+- **Files touched**: `supabase/migrations/0017_phase35_student_review_done.sql` (new), `src/lib/review-prompt.ts` (new), `src/app/api/portal/[token]/review/route.ts` (new), `src/components/portal/GoogleReviewCard.tsx` (new), `src/lib/types.ts`, `src/app/api/portal/[token]/route.ts`, `src/components/portal/StudentPortalPage.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor applies `0016_phase34_review_notice.sql` and `0017_phase35_student_review_done.sql` in Supabase, reviews git diff, pushes & deploys.
+
+---
+
+## 2026-12-31 — Phase 34 complete: Google review link + Notice board + student portal fixes (10 items, agy)
+- **Migration (NOT applied — supervisor applies)**:
+  - `supabase/migrations/0016_phase34_review_notice.sql` adds nullable `google_review_url`, `notice_text`, and `notice_updated_at` columns to `public.libraries`.
+  - Both `src/lib/db.ts` (`saveSettings`) and `src/app/api/portal/[token]/route.ts` gracefully fall back if the new columns are not yet present.
+- **Changes**:
+  1. **Google Review Link**:
+     - Added optional `googleReviewUrl` field in `SettingsView.tsx` (persisted via `db.ts` / `store.ts` with `http(s)` safety check via `getSafeHttpUrl` in `print.ts`).
+     - Added dismissible Google Review card on `StudentPortalPage.tsx` (star icon, `"Library pasand aayi? Google par review dein"`, hidden when empty, overdue, or dismissed via `localStorage`).
+     - Added `"Google par review dein"` link below `ReceiptModal.tsx` and compact QR + link on print preview & printed receipt HTML (`print.ts`).
+     - Sample Google review URL added to demo seed (`seed.ts`).
+  2. **Notice Board**:
+     - Created reusable `src/components/demo/NoticeBoardCard.tsx` for Dashboard (compact, owner-only) and Settings (one active notice at a time, 240 chars, date badge, clear/remove button).
+     - Added dismissible amber strip on `StudentPortalPage.tsx` right below the seat card and above the fee card (`"Owner notice · 31 Dec — <text>"`), persisted per notice key in `localStorage` so a new notice shows again.
+     - Sample notice added to demo seed (`seed.ts`).
+  3. **Demo attendance sync**:
+     - Replaced `Date.now()`-based live check-in jitter in `seed.ts` with deterministic IST schedule timestamps (clamped safely before `now - 5 min`).
+     - Added `storage` & `visibilitychange` listeners in `StudentPortalPage.tsx` (demo mode) so owner check-in/out edits immediately sync with the portal.
+  4. **New student empty-state line**: Added `"Pehla QR scan karte hi aapke study hours yahan dikhenge."` in Study Hours & Streak (when 0 attendance/minutes) and Recent Attendance.
+  5. **Far-due fee buttons muted**: When `dueDiff >= 14` days and no partial payment is pending, `"UPI se pay karein"` and `"Maine pay kar diya"` render smaller/muted with a paid reassurance note; close/overdue dues stay prominent.
+  6. **Hinglish portal headings**: Localized `Seat aur Table`, `Padhai ke ghante & Streak`, `Exam & Goal Tracker`, `Fees ki Raseed`, `Haal ki Haaziri`, `Owner ko Call`, `Abhi Andar`, and `Lagatar` in Hinglish mode (`StudentPortalPage.tsx`, `GoalTrackerCard.tsx`).
+  7. **Portal preview button**: Added `"Portal dekhein"` (`Preview portal`) link opening `/me/<token>` in a new tab on desktop table + desktop/mobile overflow menus in `StudentsView.tsx`.
+  8. **Install banner repositioned**: Moved the `"Add to Home Screen"` hint below the hero/seat/notice/fee/receipt/attendance cards as a compact single strip so student details appear immediately on first load.
+  9. **Seat map filter & legend**: Renamed `any_free` to `"Kam se kam ek shift free"` / `"At least 1 shift free"` (`i18n.ts`), and made the legend `Free` count reflect the active shift view (`SeatMapView.tsx`).
+  10. **Fees heading clarity**: Updated `tabDue` to `"Fees list · ${n} due"` in both EN and Hinglish (`i18n.ts`).
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages).
+- **Dependencies**: none added (`qrcode` already installed). No deploy/push performed. Migration `0016` NOT applied.
+- **Files touched**: `supabase/migrations/0016_phase34_review_notice.sql` (new), `src/components/demo/NoticeBoardCard.tsx` (new), `src/lib/types.ts`, `src/lib/db.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `src/lib/print.ts`, `src/lib/i18n.ts`, `src/app/api/portal/[token]/route.ts`, `src/components/Icons.tsx`, `src/components/ReceiptModal.tsx`, `src/components/portal/StudentPortalPage.tsx`, `src/components/portal/GoalTrackerCard.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/StudentsView.tsx`, `src/components/demo/SeatMapView.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor applies `0016_phase34_review_notice.sql` in Supabase, reviews git diff, pushes & deploys.
+
+---
+
 ## 2026-12-31 — Phase 33 complete: live demo QA fixes (8 items, agy)
 - **Changes**:
   1. **Seat Map header & Dashboard free-seat label (`src/components/demo/SeatMapView.tsx`, `src/components/demo/DashboardView.tsx`)**:

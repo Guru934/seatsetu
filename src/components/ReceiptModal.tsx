@@ -1,11 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
-import { IconPrinter, IconWhatsApp } from "@/components/Icons";
+import { IconPrinter, IconStar, IconWhatsApp } from "@/components/Icons";
 import { formatDateFull, formatINR } from "@/lib/date";
-import { buildReceiptPrintHtml, printHtmlSafely } from "@/lib/print";
+import {
+  buildReceiptPrintHtml,
+  getSafeHttpUrl,
+  printHtmlSafely,
+} from "@/lib/print";
 import { PaymentMethod } from "@/lib/types";
 
 export interface ReceiptViewData {
@@ -26,6 +31,7 @@ export interface ReceiptViewData {
   utrRef?: string;
   note?: string;
   collectedByName?: string;
+  googleReviewUrl?: string;
 }
 
 interface ReceiptModalProps {
@@ -42,10 +48,35 @@ export function ReceiptModal({
   const { t, lang } = useLanguage();
   const isHi = lang === "hinglish";
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [reviewQrDataUrl, setReviewQrDataUrl] = useState<string>("");
+
+  const safeReviewUrl = getSafeHttpUrl(receipt?.googleReviewUrl);
 
   useEffect(() => {
     setPreviewOpen(false);
   }, [receipt]);
+
+  useEffect(() => {
+    let active = true;
+    if (!safeReviewUrl) {
+      setReviewQrDataUrl("");
+      return;
+    }
+    QRCode.toDataURL(safeReviewUrl, {
+      width: 160,
+      margin: 1,
+      errorCorrectionLevel: "M",
+    })
+      .then((url) => {
+        if (active) setReviewQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setReviewQrDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [safeReviewUrl]);
 
   function handleModalClose() {
     setPreviewOpen(false);
@@ -73,6 +104,8 @@ export function ReceiptModal({
         utrRef: receipt.utrRef,
         note: receipt.note,
         collectedByName: receipt.collectedByName,
+        googleReviewUrl: safeReviewUrl ?? undefined,
+        googleReviewQrDataUrl: reviewQrDataUrl || undefined,
       })
     );
   }
@@ -230,6 +263,27 @@ export function ReceiptModal({
                 </div>
               )}
             </dl>
+
+            {safeReviewUrl && (
+              <div className="mt-4 flex items-center justify-center gap-3 border-t border-dashed border-[#D6CFC2] pt-3">
+                {reviewQrDataUrl && (
+                  <img
+                    src={reviewQrDataUrl}
+                    alt="Google Review QR"
+                    className="h-14 w-14 shrink-0 rounded-lg border border-[#E7E2D9] bg-white p-1"
+                  />
+                )}
+                <div className="min-w-0 text-left text-[11px] text-[#57534E]">
+                  <p className="flex items-center gap-1 font-semibold text-[#115E59]">
+                    <IconStar className="h-3 w-3 text-amber-500" />
+                    {isHi ? "Google par review dein" : "Leave a Google review"}
+                  </p>
+                  <p className="mt-0.5 break-all text-[10px] text-[#78716C]">
+                    {safeReviewUrl}
+                  </p>
+                </div>
+              </div>
+            )}
 
             <p className="mt-4 text-center text-[11px] text-[#78716C]">
               Powered by SeatSetu · Thank you!
@@ -404,6 +458,21 @@ export function ReceiptModal({
               )}
             </dl>
           </div>
+
+          {/* Optional Google Review Link */}
+          {safeReviewUrl && (
+            <div className="text-center">
+              <a
+                href={safeReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-900"
+              >
+                <IconStar className="h-3 w-3 text-amber-500" />
+                {isHi ? "Google par review dein" : "Leave a Google review"}
+              </a>
+            </div>
+          )}
 
           {/* Actions */}
           <div className="flex flex-wrap gap-2">

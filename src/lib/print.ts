@@ -65,6 +65,13 @@ export function printHtmlSafely(html: string): boolean {
   }
 }
 
+export function getSafeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
 export interface PrintableReceiptPayload {
   libraryName: string;
   libraryArea?: string;
@@ -83,6 +90,8 @@ export interface PrintableReceiptPayload {
   utrRef?: string;
   note?: string;
   collectedByName?: string;
+  googleReviewUrl?: string;
+  googleReviewQrDataUrl?: string;
 }
 
 export function buildReceiptPrintHtml(r: PrintableReceiptPayload): string {
@@ -135,6 +144,24 @@ export function buildReceiptPrintHtml(r: PrintableReceiptPayload): string {
     ${r.utrRef ? row("UTR / Ref", r.utrRef) : ""}
     ${r.note ? row("Note", r.note) : ""}
     ${r.collectedByName ? row("Received By", r.collectedByName) : ""}
+
+    ${
+      getSafeHttpUrl(r.googleReviewUrl)
+        ? `<div style="margin-top:16px;padding-top:12px;border-top:1.5px dashed #d6cfc2;display:flex;align-items:center;justify-content:center;gap:12px;">
+            ${
+              r.googleReviewQrDataUrl
+                ? `<img src="${r.googleReviewQrDataUrl}" alt="Google Review QR" style="width:56px;height:56px;border:1px solid #e7e2d9;border-radius:8px;padding:3px;background:#fff;" />`
+                : ""
+            }
+            <div style="text-align:left;font-size:11px;color:#57534e;max-width:260px;">
+              <div style="font-weight:700;color:#115e59;">Google par review dein</div>
+              <div style="margin-top:2px;word-break:break-all;font-size:10px;">${escapeHtml(
+                getSafeHttpUrl(r.googleReviewUrl)!
+              )}</div>
+            </div>
+          </div>`
+        : ""
+    }
 
     <div style="margin-top:18px;text-align:center;font-size:11px;color:#78716c;">
       Powered by SeatSetu · Thank you!

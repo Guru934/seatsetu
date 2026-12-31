@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -12,8 +12,10 @@ import {
   IconAlert,
   IconCheck,
   IconClock,
+  IconMegaphone,
   IconPhone,
   IconWallet,
+  IconX,
 } from "@/components/Icons";
 import {
   computeSessionMinutes,
@@ -29,7 +31,13 @@ import {
   formatINR,
 } from "@/lib/date";
 import { GoalTrackerCard } from "@/components/portal/GoalTrackerCard";
+import { GoogleReviewCard } from "@/components/portal/GoogleReviewCard";
 import { getStreakMotivation } from "@/lib/goals";
+import {
+  isReviewHiddenLocally,
+  markReviewDismissedLocally,
+  markReviewDoneLocally,
+} from "@/lib/review-prompt";
 import {
   CLAIM_EXPIRY_DAYS,
   CLAIM_EXPIRY_MS,
@@ -41,6 +49,7 @@ import {
   isValidUtr,
   normalizeUtr,
 } from "@/lib/payments";
+import { getSafeHttpUrl } from "@/lib/print";
 import {
   formatStudentSeatLabel,
   getShiftLabel,
@@ -59,6 +68,11 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
   const [data, setData] = useState<StudentPortalData | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
+  const [reviewHidden, setReviewHidden] = useState(false);
+  const hideReviewTimerRef = useRef<number | null>(null);
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState<string | null>(
+    null
+  );
 
   // Payment claim modal state
   const [claimModalOpen, setClaimModalOpen] = useState(false);
@@ -79,10 +93,26 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
       if (localStorage.getItem("seatsetu_portal_a2hs_dismissed") === "1") {
         setHintDismissed(true);
       }
+      const savedNoticeKey = localStorage.getItem(
+        "seatsetu_portal_dismissed_notice"
+      );
+      if (savedNoticeKey) {
+        setDismissedNoticeKey(savedNoticeKey);
+      }
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    setReviewHidden(isReviewHiddenLocally(token));
+    return () => {
+      if (hideReviewTimerRef.current !== null) {
+        window.clearTimeout(hideReviewTimerRef.current);
+        hideReviewTimerRef.current = null;
+      }
+    };
+  }, [token]);
 
   useEffect(() => {
     let active = true;
@@ -119,6 +149,9 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           city: state.settings.city || "Patna",
           ownerPhone: state.settings.ownerPhone,
           upiId: state.settings.upiId,
+          googleReviewUrl: state.settings.googleReviewUrl?.trim() || undefined,
+          noticeText: state.settings.noticeText?.trim() || undefined,
+          noticeUpdatedAt: state.settings.noticeUpdatedAt?.trim() || undefined,
           student: {
             name: student.name,
             seatLabel: formatStudentSeatLabel(
@@ -142,6 +175,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             discountReason: bal.discountReason,
             balanceDue: bal.balanceDue,
             claimsDisabled: Boolean(student.claimsDisabled),
+            reviewDoneAt: student.reviewDoneAt,
           },
           payments: myPayments.map((p) => ({
             id: p.id,
@@ -213,8 +247,29 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
       }
     }
     load();
+
+    // Keep demo portal in sync with owner tab check-in/out edits
+    const onStorageSync = () => {
+      if (isDemoToken) {
+        load();
+      }
+    };
+    const onVisibilitySync = () => {
+      if (isDemoToken && document.visibilityState === "visible") {
+        load();
+      }
+    };
+    if (isDemoToken) {
+      window.addEventListener("storage", onStorageSync);
+      document.addEventListener("visibilitychange", onVisibilitySync);
+    }
+
     return () => {
       active = false;
+      if (isDemoToken) {
+        window.removeEventListener("storage", onStorageSync);
+        document.removeEventListener("visibilitychange", onVisibilitySync);
+      }
     };
   }, [token, isDemoToken]);
 
@@ -454,6 +509,68 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
   }
 
   const dueDiff = daysUntil(data.student.feeDueDate);
+  const feeFarAway = dueDiff >= 14 && data.student.paidTowardsDue === 0;
+  const safeReviewUrl = getSafeHttpUrl(data.googleReviewUrl);
+  const showReviewCard =
+    Boolean(safeReviewUrl) &&
+    dueDiff >= 0 &&
+    !data.student.reviewDoneAt &&
+    !reviewHidden;
+
+  function persistReviewDone(deferHide: boolean) {
+    markReviewDoneLocally(token);
+    const nowIso = new Date().toISOString();
+    if (isDemoToken) {
+      const state = loadState();
+      saveState({
+        ...state,
+        students: state.students.map((s) =>
+          s.portalToken === token && !s.reviewDoneAt
+            ? { ...s, reviewDoneAt: nowIso }
+            : s
+        ),
+      });
+    } else {
+      fetch(`/api/portal/${encodeURIComponent(token)}/review`, {
+        method: "POST",
+        keepalive: true,
+      }).catch(() => {
+        // localStorage already hides the card on this device
+      });
+    }
+
+    if (deferHide) {
+      // Defer unmounting slightly so mobile browsers never cancel target="_blank" navigation
+      if (hideReviewTimerRef.current !== null) {
+        window.clearTimeout(hideReviewTimerRef.current);
+      }
+      hideReviewTimerRef.current = window.setTimeout(() => {
+        setReviewHidden(true);
+        hideReviewTimerRef.current = null;
+      }, 150);
+    } else {
+      setReviewHidden(true);
+    }
+  }
+
+  function handleReviewDismiss() {
+    markReviewDismissedLocally(token);
+    setReviewHidden(true);
+  }
+
+  const activeNoticeText = data.noticeText?.trim() || "";
+  const noticeKey = activeNoticeText
+    ? `${data.noticeUpdatedAt || ""}|${activeNoticeText}`
+    : "";
+  const showNoticeStrip =
+    Boolean(activeNoticeText) && dismissedNoticeKey !== noticeKey;
+  const noticeDateLabel = data.noticeUpdatedAt
+    ? new Date(data.noticeUpdatedAt).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+      })
+    : "";
+
   const payableAmount =
     data.student.balanceDue > 0
       ? data.student.balanceDue
@@ -502,6 +619,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         discountAmount: selectedReceipt.discountAmount,
         utrRef: selectedReceipt.utrRef,
         note: selectedReceipt.note,
+        googleReviewUrl: safeReviewUrl ?? undefined,
       }
     : null;
 
@@ -515,39 +633,6 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           </div>
           <LanguageToggle compact />
         </div>
-
-        {/* Add to Home Screen hint */}
-        {!hintDismissed && (
-          <div className="flex items-start justify-between gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-3 text-xs text-[#134E4A]">
-            <div>
-              <p className="font-semibold">
-                {lang === "hinglish"
-                  ? "Apne phone ki Home Screen par add karein"
-                  : "Add this portal to your Home Screen"}
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#0F766E]">
-                {lang === "hinglish"
-                  ? "Browser menu (⋮ ya Share button) → 'Add to Home screen' — seat, fee aur study hours ek tap me khulenge."
-                  : "Open browser menu (⋮ or Share) → 'Add to Home screen' for one-tap access to seat, fee & study hours."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setHintDismissed(true);
-                try {
-                  localStorage.setItem("seatsetu_portal_a2hs_dismissed", "1");
-                } catch {
-                  // ignore
-                }
-              }}
-              aria-label="Dismiss"
-              className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#115E59] hover:bg-white/60"
-            >
-              {lang === "hinglish" ? "OK" : "Got it"}
-            </button>
-          </div>
-        )}
 
         {/* Hero identity card */}
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5 shadow-[0_6px_24px_rgba(28,25,23,0.04)]">
@@ -565,7 +650,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
             {data.studyStats.isInsideNow && (
               <span className="shrink-0 rounded-full bg-[#EFFAF5] px-2.5 py-1 text-[11px] font-semibold text-[#065F46]">
-                {lang === "hinglish" ? "Inside Now" : "Checked In"}
+                {lang === "hinglish" ? "Abhi Andar" : "Checked In"}
               </span>
             )}
           </div>
@@ -573,7 +658,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] p-3 text-xs">
             <div>
               <p className="text-[10px] font-semibold uppercase text-[#57534E]">
-                {lang === "hinglish" ? "Seat & Table" : "Seat & Table"}
+                {lang === "hinglish" ? "Seat aur Table" : "Seat & Table"}
               </p>
               <p className="mt-0.5 text-sm font-bold text-[#1C1917]">
                 {data.student.seatLabel}
@@ -592,6 +677,41 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
           </div>
         </div>
+
+        {/* Owner Notice Board strip (below seat card, above fee card) */}
+        {showNoticeStrip && (
+          <div className="flex items-start justify-between gap-2.5 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] px-3.5 py-2.5 text-xs text-[#78350F]">
+            <div className="flex min-w-0 items-start gap-2">
+              <IconMegaphone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+              <p className="leading-relaxed">
+                <span className="font-semibold">
+                  {lang === "hinglish" ? "Owner notice" : "Owner notice"}
+                  {noticeDateLabel ? ` · ${noticeDateLabel}` : ""}
+                </span>
+                {" — "}
+                <span>{activeNoticeText}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedNoticeKey(noticeKey);
+                try {
+                  localStorage.setItem(
+                    "seatsetu_portal_dismissed_notice",
+                    noticeKey
+                  );
+                } catch {
+                  // ignore
+                }
+              }}
+              aria-label={lang === "hinglish" ? "Notice band karein" : "Dismiss notice"}
+              className="shrink-0 rounded-lg p-1 text-[#92400E] hover:bg-amber-200/60"
+            >
+              <IconX className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Fee due, balance breakdown, UPI pay & claim verify */}
         <div
@@ -655,9 +775,13 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             {upiPayUrl && (
               <a
                 href={upiPayUrl}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
+                className={
+                  feeFarAway
+                    ? "inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-[11px] font-medium text-[#44403C] transition hover:bg-[#F4EFE6]"
+                    : "inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white transition hover:bg-teal-800"
+                }
               >
-                <IconWallet className="h-4 w-4" />
+                <IconWallet className={feeFarAway ? "h-3.5 w-3.5" : "h-4 w-4"} />
                 {lang === "hinglish"
                   ? `UPI se ${formatINR(payableAmount)} pay karein`
                   : `Pay ${formatINR(payableAmount)} via UPI`}
@@ -666,13 +790,22 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             {data.ownerPhone && (
               <a
                 href={`tel:+91${data.ownerPhone.replace(/\D/g, "").slice(-10)}`}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-4 text-xs font-semibold text-[#1C1917]"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-4 text-xs font-semibold text-[#1C1917] ${
+                  feeFarAway ? "min-h-[36px]" : "min-h-[44px]"
+                }`}
               >
-                <IconPhone className="h-4 w-4" />
-                {lang === "hinglish" ? "Call Owner" : "Call Owner"}
+                <IconPhone className={feeFarAway ? "h-3.5 w-3.5" : "h-4 w-4"} />
+                {lang === "hinglish" ? "Owner ko Call" : "Call Owner"}
               </a>
             )}
           </div>
+          {feeFarAway && (
+            <p className="mt-2 text-[11px] text-[#065F46]">
+              {lang === "hinglish"
+                ? `Aapki fees abhi paid hai (${dueDiff} din baaki). Jaldi pay karne ki zarurat nahi hai.`
+                : `Your fee is paid (${dueDiff} days left). No need to pay right now.`}
+            </p>
+          )}
 
           {/* Pending Claim Status OR Claims Disabled OR "I have paid" button */}
           <div className="mt-3">
@@ -732,9 +865,13 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
                   setClaimError(null);
                   setClaimModalOpen(true);
                 }}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-teal-700 bg-white px-4 text-xs font-semibold text-teal-800 transition hover:bg-[#EEF6F4]"
+                className={
+                  feeFarAway
+                    ? "inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#E7E2D9] bg-white px-3 text-[11px] font-medium text-[#57534E] transition hover:bg-[#FAF7F2]"
+                    : "inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-teal-700 bg-white px-4 text-xs font-semibold text-teal-800 transition hover:bg-[#EEF6F4]"
+                }
               >
-                <IconCheck className="h-4 w-4" />
+                <IconCheck className={feeFarAway ? "h-3.5 w-3.5" : "h-4 w-4"} />
                 {lang === "hinglish" ? "Maine pay kar diya" : "I have paid"}
               </button>
             )}
@@ -784,7 +921,9 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           <div className="flex items-center gap-2">
             <IconClock className="h-4.5 w-4.5 text-teal-700" />
             <h2 className="text-sm font-semibold text-[#1C1917]">
-              Study Hours &amp; Streak
+              {lang === "hinglish"
+                ? "Padhai ke ghante & Streak"
+                : "Study Hours & Streak"}
             </h2>
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -814,7 +953,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
             <div className="rounded-xl bg-[#FEF6E4] p-2.5">
               <p className="text-[10px] font-semibold uppercase text-[#92400E]">
-                Streak
+                {lang === "hinglish" ? "Lagatar" : "Streak"}
               </p>
               <p className="mt-1 text-sm font-bold text-[#78350F]">
                 {data.studyStats.streakDays}d
@@ -822,7 +961,14 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
           </div>
 
-          {(() => {
+          {data.recentAttendance.length === 0 &&
+          data.studyStats.monthMinutes === 0 ? (
+            <div className="mt-3 rounded-xl border border-dashed border-[#CCE3DF] bg-[#EEF6F4] px-3.5 py-2.5 text-xs text-[#134E4A]">
+              {lang === "hinglish"
+                ? "Pehla QR scan karte hi aapke study hours yahan dikhenge."
+                : "Your study hours will appear here after your first QR scan."}
+            </div>
+          ) : (() => {
             const attendedToday =
               data.studyStats.attendedToday ?? data.studyStats.todayMinutes > 0;
             const motivation = getStreakMotivation({
@@ -900,7 +1046,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         {/* Receipt / Payment History */}
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5">
           <h2 className="text-sm font-semibold text-[#1C1917]">
-            {lang === "hinglish" ? "Payment Receipts" : "Payment Receipts"}
+            {lang === "hinglish" ? "Fees ki Raseed" : "Payment Receipts"}
           </h2>
           {data.payments.length === 0 ? (
             <p className="mt-2 text-xs text-[#57534E]">
@@ -954,13 +1100,13 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         {/* Recent Attendance */}
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-5">
           <h2 className="text-sm font-semibold text-[#1C1917]">
-            {lang === "hinglish" ? "Recent Attendance" : "Recent Attendance"}
+            {lang === "hinglish" ? "Haal ki Haaziri" : "Recent Attendance"}
           </h2>
           {data.recentAttendance.length === 0 ? (
             <p className="mt-2 text-xs text-[#57534E]">
               {lang === "hinglish"
-                ? "Abhi koi attendance record nahi hai."
-                : "No attendance sessions recorded yet."}
+                ? "Pehla QR scan karte hi aapke study hours yahan dikhenge."
+                : "Your study hours will appear here after your first QR scan."}
             </p>
           ) : (
             <div className="mt-3 divide-y divide-[#E7E2D9]">
@@ -990,6 +1136,48 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             </div>
           )}
         </div>
+
+        {/* Google Review Card (after receipts/attendance, hidden when empty, overdue, done, or dismissed) */}
+        {showReviewCard && safeReviewUrl && (
+          <GoogleReviewCard
+            reviewUrl={safeReviewUrl}
+            lang={lang}
+            onReviewLinkClick={() => persistReviewDone(true)}
+            onAlreadyReviewed={() => persistReviewDone(false)}
+            onDismiss={handleReviewDismiss}
+          />
+        )}
+
+        {/* Compact Add to Home Screen hint (moved to bottom so hero/seat/fees stay on first screen) */}
+        {!hintDismissed && (
+          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3.5 py-2 text-[11px] text-[#134E4A]">
+            <p className="min-w-0 flex-1">
+              <span className="font-semibold">
+                {lang === "hinglish"
+                  ? "Home Screen par add karein:"
+                  : "Add to Home Screen:"}
+              </span>{" "}
+              {lang === "hinglish"
+                ? "Menu (⋮ / Share) → Add to Home screen"
+                : "Menu (⋮ / Share) → Add to Home screen"}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setHintDismissed(true);
+                try {
+                  localStorage.setItem("seatsetu_portal_a2hs_dismissed", "1");
+                } catch {
+                  // ignore
+                }
+              }}
+              aria-label="Dismiss"
+              className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#115E59] hover:bg-white/60"
+            >
+              {lang === "hinglish" ? "OK" : "Got it"}
+            </button>
+          </div>
+        )}
 
         <FeedbackFooter subject="SeatSetu Student Portal Feedback" />
       </div>

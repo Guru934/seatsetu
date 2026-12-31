@@ -499,7 +499,13 @@ export function SeatMapView({
         <div className="flex flex-nowrap items-center gap-x-3 text-[11px] font-semibold text-[#44403C] sm:flex-wrap sm:gap-x-4 sm:gap-y-1.5 sm:text-xs">
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="free" />
-            {t.seatMap.legendFree} ({filterCounts.completelyFree})
+            {t.seatMap.legendFree} (
+            {effectiveViewMode === "all"
+              ? filterCounts.completelyFree
+              : allSummaries.filter((s) =>
+                  isSeatFreeForShift(s, effectiveViewMode)
+                ).length}
+            )
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
             <SeatLegendSwatch kind="half" />
