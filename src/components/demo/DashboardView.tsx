@@ -25,7 +25,10 @@ import {
   formatDueBadge,
   formatINR,
 } from "@/lib/date";
-import { getStudentBalanceSummary } from "@/lib/payments";
+import {
+  getEffectiveClaimStatus,
+  getStudentBalanceSummary,
+} from "@/lib/payments";
 import { computeLibraryOccupancySummary } from "@/lib/seat-occupancy";
 import {
   formatStudentSeatLabel,
@@ -73,7 +76,9 @@ export function DashboardView({
     ? (state.joinRequests ?? []).filter((r) => r.status === "pending").length
     : 0;
   const pendingClaimsCount = canFees
-    ? (state.paymentClaims ?? []).filter((c) => c.status === "pending").length
+    ? (state.paymentClaims ?? []).filter(
+        (c) => getEffectiveClaimStatus(c) === "pending"
+      ).length
     : 0;
 
   const occupancy = computeLibraryOccupancySummary(settings, students);
@@ -173,6 +178,73 @@ export function DashboardView({
         )}
       </div>
 
+      {/* Prominent Top Action Banners (Join Requests & Payment Claims) */}
+      {((canAdmission && pendingJoinCount > 0) ||
+        (canFees && pendingClaimsCount > 0)) && (
+        <div
+          className={`grid gap-2.5 ${
+            canAdmission &&
+            pendingJoinCount > 0 &&
+            canFees &&
+            pendingClaimsCount > 0
+              ? "sm:grid-cols-2"
+              : "grid-cols-1"
+          }`}
+        >
+          {canAdmission && pendingJoinCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate("requests")}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] px-4 py-3 text-left transition hover:border-[#E5C17B] active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
+                  <IconInbox className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#78350F]">
+                    {t.joinRequests.dashboardJoinBanner(pendingJoinCount)}
+                  </p>
+                  <p className="text-xs text-[#92400E]">
+                    {t.joinRequests.dashboardCardSub(pendingJoinCount)}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#B45309] px-3 py-1.5 text-xs font-semibold text-white">
+                {t.joinRequests.dashboardBannerBtn}
+                <IconArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
+
+          {canFees && pendingClaimsCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate("fees")}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#CCE3DF] bg-[#EEF6F4] px-4 py-3 text-left transition hover:border-[#99C5C0] active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
+                  <IconRupee className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#134E4A]">
+                    {t.joinRequests.dashboardClaimBanner(pendingClaimsCount)}
+                  </p>
+                  <p className="text-xs text-[#115E59]">
+                    {t.alertsCard.pendingClaims(pendingClaimsCount)}
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">
+                {t.joinRequests.dashboardBannerBtn}
+                <IconArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4">
@@ -252,11 +324,11 @@ export function DashboardView({
         )}
       </div>
 
-      {/* In-app Reminder Center (strictly permission-scoped) */}
+      {/* In-app Reminder Center (strictly permission-scoped; pending join/claims shown above) */}
       {(canFees || canAdmission) && (
         <AlertsCard
-          pendingJoinCount={canAdmission ? pendingJoinCount : 0}
-          pendingClaimsCount={canFees ? pendingClaimsCount : 0}
+          pendingJoinCount={0}
+          pendingClaimsCount={0}
           overdueCount={canFees ? overdueCount : 0}
           overdueAmount={canFees ? overdueAmount : 0}
           dueSoonCount={canFees ? dueSoonCount : 0}
@@ -302,37 +374,6 @@ export function DashboardView({
           <IconArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
-
-      {/* Pending QR Join Requests (admission permission only) */}
-      {canAdmission && pendingJoinCount > 0 && (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-4 sm:flex-row sm:items-center">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#B45309] text-white">
-              <IconInbox className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-[#78350F]">
-                  {t.joinRequests.dashboardCardTitle}
-                </h2>
-                <span className="rounded-full bg-[#B45309] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
-                  {pendingJoinCount}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-[#92400E]">
-                {t.joinRequests.dashboardCardSub(pendingJoinCount)}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("requests")}
-            className="min-h-[38px] shrink-0 rounded-xl bg-[#B45309] px-3.5 text-xs font-semibold text-white transition hover:bg-[#92400E]"
-          >
-            {t.joinRequests.dashboardReviewBtn}
-          </button>
-        </div>
-      )}
 
       {/* Shift availability */}
       <div className="rounded-2xl border border-[#E7E2D9] bg-white p-4 sm:p-5">

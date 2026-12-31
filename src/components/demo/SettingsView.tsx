@@ -109,7 +109,6 @@ export function SettingsView({
   const [ownerPhone, setOwnerPhone] = useState(settings.ownerPhone);
   const [upiId, setUpiId] = useState(settings.upiId);
   const [reportDay, setReportDay] = useState(settings.reportDay ?? 0);
-  const [kioskPin, setKioskPin] = useState(settings.kioskPin ?? "");
   const [profileSaved, setProfileSaved] = useState(false);
 
   const [showAddBlock, setShowAddBlock] = useState(false);
@@ -134,7 +133,6 @@ export function SettingsView({
     setOwnerPhone(settings.ownerPhone);
     setUpiId(settings.upiId);
     setReportDay(settings.reportDay ?? 0);
-    setKioskPin(settings.kioskPin ?? "");
     setShiftDrafts(settings.shifts);
   }, [settings]);
 
@@ -156,7 +154,6 @@ export function SettingsView({
         ownerPhone: ownerPhone.replace(/\D/g, "").slice(-10),
         upiId: upiId.trim(),
         reportDay,
-        kioskPin: kioskPin.replace(/\D/g, "").slice(0, 6) || undefined,
       },
       t.settings.profileSavedToast
     );
@@ -506,41 +503,23 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-                {lang === "hinglish"
-                  ? "Weekly Report Reminder Day"
-                  : "Weekly Report Reminder Day"}
-              </label>
-              <select
-                value={reportDay}
-                onChange={(e) => setReportDay(Number(e.target.value))}
-                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-              >
-                {WEEKDAY_NAMES[lang].map((name, idx) => (
-                  <option key={name} value={idx}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#44403C]">
-                {lang === "hinglish"
-                  ? "Optional Kiosk PIN (4–6 digits)"
-                  : "Optional Kiosk PIN (4–6 digits)"}
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={kioskPin}
-                onChange={(e) => setKioskPin(e.target.value.replace(/\D/g, ""))}
-                placeholder="1234"
-                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-[#44403C]">
+              {lang === "hinglish"
+                ? "Weekly Report Reminder Day"
+                : "Weekly Report Reminder Day"}
+            </label>
+            <select
+              value={reportDay}
+              onChange={(e) => setReportDay(Number(e.target.value))}
+              className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 sm:max-w-xs"
+            >
+              {WEEKDAY_NAMES[lang].map((name, idx) => (
+                <option key={name} value={idx}>
+                  {name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex justify-end pt-1">

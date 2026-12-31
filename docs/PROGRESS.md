@@ -5,6 +5,24 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 25 complete: Dashboard top Join Requests & Payment Claims cards + remove unused Kiosk PIN UI (agy)
+- **Changes**:
+  1. **Dashboard top action cards (`src/components/demo/DashboardView.tsx`, `src/lib/i18n.ts`)**:
+     - Added prominent top cards right below the Dashboard header (above KPI cards) so owners immediately see pending items on mobile without scrolling:
+       - **Pending Join Requests** (`canAdmission`): amber card `"2 naye join request aaye hain"` / `"2 new join requests waiting"` with `"Dekhein →"` / `"View →"` button opening `Join Requests` directly.
+       - **Pending Payment Claims** (`canFees`): teal card `"2 naye payment claim verify karna hai"` / `"2 payment claims waiting to verify"` with `"Dekhein →"` / `"View →"` button opening `Fees` directly.
+     - Switched `pendingClaimsCount` in `DashboardView.tsx` to use `getEffectiveClaimStatus` so counts match `DemoApp.tsx` and `FeesView.tsx`.
+     - Removed the duplicate lower Join Requests card and passed `0` for `pendingJoinCount`/`pendingClaimsCount` into `AlertsCard` to avoid showing the same alert twice. More menu badge left unchanged.
+  2. **Removed unused Optional Kiosk PIN field (`src/components/demo/SettingsView.tsx`)**:
+     - Removed the `Optional Kiosk PIN (4–6 digits)` input and its local state from Settings UI; Weekly Report Reminder Day now sits cleanly on its own row (`sm:max-w-xs`).
+     - DB column (`kiosk_pin`) and `settings` spread left untouched so existing DB values are preserved.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/components/demo/DashboardView.tsx`, `src/components/demo/SettingsView.tsx`, `src/lib/i18n.ts`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff, then deploys & pushes.
+
+---
+
 ## 2026-12-31 — Phase 24 complete: visual seat picker across all seat-assignment flows (agy)
 - **Why**: Replaced plain number-list `<select>` dropdowns with a visual table/row seat picker so the owner can see exactly where a seat is, its facing side, section label, and who sits nearby / shares the other shift.
 - **Changes**:

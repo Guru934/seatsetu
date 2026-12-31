@@ -965,6 +965,13 @@ const EN = {
     dashboardCardSub: (n: number) =>
       n === 1 ? "1 student waiting for your confirmation" : `${n} students waiting for your confirmation`,
     dashboardReviewBtn: "Review requests",
+    dashboardJoinBanner: (n: number) =>
+      n === 1 ? "1 new join request waiting" : `${n} new join requests waiting`,
+    dashboardClaimBanner: (n: number) =>
+      n === 1
+        ? "1 payment claim waiting to verify"
+        : `${n} payment claims waiting to verify`,
+    dashboardBannerBtn: "View",
     joinDateLabel: "Wants to join",
     approveBtn: "Approve & Assign",
     rejectBtn: "Reject",
@@ -2155,6 +2162,13 @@ const HINGLISH: TranslationDict = {
     dashboardCardSub: (n: number) =>
       n === 1 ? "1 student confirmation ka wait kar raha hai" : `${n} students confirmation ka wait kar rahe hain`,
     dashboardReviewBtn: "Requests dekhein",
+    dashboardJoinBanner: (n: number) =>
+      n === 1 ? "1 naya join request aaya hai" : `${n} naye join request aaye hain`,
+    dashboardClaimBanner: (n: number) =>
+      n === 1
+        ? "1 naya payment claim verify karna hai"
+        : `${n} naye payment claim verify karne hain`,
+    dashboardBannerBtn: "Dekhein",
     joinDateLabel: "Kab se join",
     approveBtn: "Approve & Seat dein",
     rejectBtn: "Reject",
