@@ -5,6 +5,41 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 30 complete: external AI review security fixes + README (agy)
+- **Fixes & Proof**:
+  1. **PORTAL TOKEN LEAK fixed (`src/app/api/attendance/check/route.ts`, `src/app/api/attendance/status/route.ts`, `src/components/attend/AttendCheckInPage.tsx`)**:
+     - `portalToken` ab **sirf** tab return hota hai jab caller ne pehle se valid `portalToken` bheja ho (`verifiedByToken ? student.portal_token || null : null`). Phone-only request par hamesha `portalToken: null` return hota hai.
+     - One-tap saved-device flow naam/seat/stats aur Check-In/Check-Out button ke saath bina portal link expose kiye kaam karta hai.
+     - Demo mode (`AttendCheckInPage.tsx`) me bhi same parity lagayi gayi (phone-only par `portalToken: null`).
+     - Audit proof: `grep -rn "portal_token" src/app/api/` confirms `/api/portal/[token]/*` sirf URL token match par lookup karte hain aur kabhi token return nahi karte; `/api/attendance/{check,status}` sirf `verifiedByToken` true hone par echo karte hain.
+  2. **STAFF QR RESET blocked (`src/app/api/attendance/code/route.ts`)**:
+     - `POST` ab RLS row visibility par bharosa nahi karta (kyunki `libraries_owner_select` active staff ko bhi SELECT deta hai).
+     - Ab `ctx.client.rpc("is_library_owner", { p_library_id: libraryId })` **aur** `owned.owner_id === ctx.user.id` dono verify hote hain; staff ko `403 Only the library owner can reset the attendance QR code` milta hai.
+  3. **RATE LIMIT added (`src/lib/rate-limit.ts`, `attendance/check`, `attendance/status`, `notifications/join-request`)**:
+     - Zero-dependency in-memory sliding-window limiter with IP extraction (`x-forwarded-for` / `x-real-ip`), automatic expiry cleanup, and `MAX_BUCKETS = 5000` cap so memory leaks nahi honge.
+     - Limits (shared library Wi-Fi friendly):
+       - `POST /api/attendance/check`: **10 / 10 min per IP+phone/token**, **30 / 10 min per IP**.
+       - `GET /api/attendance/status`: **20 / 10 min per IP+phone/token**, **60 / 10 min per IP**.
+       - `POST /api/notifications/join-request`: **5 / 10 min per IP+joinCode**, **15 / 10 min per IP**.
+     - `429` + `Retry-After` header; `AttendCheckInPage.tsx` me EN/Hinglish friendly message.
+     - **Why in-memory (trade-off)**: free Supabase tier par per-request DB counter latency/load badhata hai; in-memory warm serverless instance par burst guessing turant rokta hai. Note: cold start/multi-instance par global state shared nahi hota — scale par Upstash Redis ya Postgres counter par shift karenge. Public `submit_join_request` DB RPC me `blocked` + `duplicate_pending` guards already active hain.
+  4. **JOIN NOTIFICATION trusts DB only (`src/app/api/notifications/join-request/route.ts`, `src/components/join/JoinRequestPage.tsx`)**:
+     - Caller ke bheje `name` aur `shift` ignore kar diye; ab latest pending row (`created_at >= now() - 10 min`, ordered desc) DB se padhkar `recentReq.name` aur `recentReq.preferred_shift_id` use hote hain.
+     - `JoinRequestPage.tsx` ab sirf `{ joinCode }` bhejta hai.
+  5. **DB FUNCTIONS hardening migration (`supabase/migrations/0014_phase30_security_hardening.sql`) — NOT applied (Muse applies)**:
+     - `revoke execute on function public.claim_staff_invites() from public, anon; grant ... to authenticated;`
+     - `revoke execute on function public.handle_new_library_subscription() from public, anon, authenticated;`
+     - `alter function ... set search_path = public;` on all 9 functions missing it: `set_subscriptions_updated_at()`, `generate_join_code(text)`, `trg_set_library_join_code()`, `touch_push_sub_updated_at()`, `trg_set_library_attendance_secret()`, `trg_set_student_portal_token()`, `trg_assign_payment_receipt_no()`, `trg_library_staff_before_write()`, `trg_expenses_before_write()`.
+  6. **README & env example (`README.md`, `.env.local.example`)**:
+     - Root `README.md` created (private handbook style: live/demo links, features, tech stack, folder structure, local setup, migration order `0001..0014`, conventions).
+     - `.env.local.example` audited against `grep -rn "process.env." src/` — exact match, zero real secrets.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages generated).
+- **Dependencies**: none added. No deploy/push performed. Migration `0014` not applied.
+- **Files touched**: `src/lib/rate-limit.ts` (new), `src/app/api/attendance/check/route.ts`, `src/app/api/attendance/status/route.ts`, `src/app/api/attendance/code/route.ts`, `src/app/api/notifications/join-request/route.ts`, `src/components/attend/AttendCheckInPage.tsx`, `src/components/join/JoinRequestPage.tsx`, `supabase/migrations/0014_phase30_security_hardening.sql` (new), `README.md` (new), `docs/PROGRESS.md`.
+- **Next**: Muse applies `0014_phase30_security_hardening.sql` in Supabase, reviews git diff, pushes & deploys.
+
+---
+
 ## 2026-12-31 — Phase 29 complete: one-tap attendance (remember device), multiple daily sessions & portal feedback footer (agy)
 - **Context**: Guru's real library test feedback — entering mobile number on every QR scan is slow, and students couldn't check in again after checking out the same day.
 - **Changes**:

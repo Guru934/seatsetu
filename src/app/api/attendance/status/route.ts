@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { computeStudentStudyStats } from "@/lib/attendance";
 import { verifyStaticAttendanceCode } from "@/lib/attendance-server";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { AttendanceRecord } from "@/lib/types";
+
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const LIMIT_PER_IP_TARGET = 20;
+const LIMIT_PER_IP = 60;
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -16,6 +21,29 @@ export async function GET(request: Request) {
   }
   if (!portalToken && rawPhone.length !== 10) {
     return NextResponse.json({ ok: false, error: "invalid_phone" }, { status: 400 });
+  }
+
+  const clientIp = getClientIp(request);
+  const targetKey = portalToken ? `t:${portalToken.slice(0, 16)}` : `p:${rawPhone}`;
+  const perTarget = checkRateLimit(
+    `att_status:${clientIp}:${targetKey}`,
+    LIMIT_PER_IP_TARGET,
+    RATE_WINDOW_MS
+  );
+  const perIp = checkRateLimit(
+    `att_status_ip:${clientIp}`,
+    LIMIT_PER_IP,
+    RATE_WINDOW_MS
+  );
+  if (!perTarget.allowed || !perIp.allowed) {
+    const retryAfter = Math.max(
+      perTarget.retryAfterSeconds,
+      perIp.retryAfterSeconds
+    );
+    return NextResponse.json(
+      { ok: false, error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    );
   }
 
   const admin = getSupabaseAdminClient();
@@ -93,6 +121,8 @@ export async function GET(request: Request) {
   const stats = computeStudentStudyStats(student.id, records);
   const seatLabel = `${blockRes.data?.seat_prefix ?? ""}${student.seat_number}`;
 
+  const verifiedByToken = Boolean(portalToken);
+
   return NextResponse.json({
     ok: true,
     studentName: student.name,
@@ -101,6 +131,8 @@ export async function GET(request: Request) {
     todayMinutes: stats.todayMinutes,
     weekMinutes: stats.weekMinutes,
     streakDays: stats.streakDays,
-    portalToken: student.portal_token || null,
+    // Security: NEVER expose portal_token on phone-only lookup.
+    // Only echo it back when caller already presented a valid portalToken.
+    portalToken: verifiedByToken ? student.portal_token || null : null,
   });
 }

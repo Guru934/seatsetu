@@ -118,13 +118,14 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
             todayMinutes: stats.todayMinutes,
             weekMinutes: stats.weekMinutes,
             streakDays: stats.streakDays,
-            portalToken: student.portalToken,
+            // Match live security: never expose portalToken on phone-only lookup
+            portalToken: target.portalToken ? student.portalToken : null,
           };
           setStudentStatus(nextStatus);
           setRemembered({
             phone: student.phone.replace(/\D/g, "").slice(-10),
             name: student.name,
-            portalToken: student.portalToken,
+            portalToken: target.portalToken ? student.portalToken : null,
             savedAt: new Date().toISOString(),
           });
           return;
@@ -367,16 +368,17 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
           saveState({ ...state, attendance: existing });
         }
 
+        const demoPortalToken = params.portalToken ? student.portalToken : null;
         const studentPhone = student.phone.replace(/\D/g, "").slice(-10);
         saveRememberedAttendDevice(joinCode, {
           phone: studentPhone,
           name: student.name,
-          portalToken: student.portalToken,
+          portalToken: demoPortalToken,
         });
         setRemembered({
           phone: studentPhone,
           name: student.name,
-          portalToken: student.portalToken,
+          portalToken: demoPortalToken,
           savedAt: nowIso,
         });
         setUseManualPhone(false);
@@ -394,7 +396,7 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
           todayMinutes: stats.todayMinutes,
           weekMinutes: stats.weekMinutes,
           streakDays: stats.streakDays,
-          portalToken: student.portalToken,
+          portalToken: demoPortalToken,
         });
         setResult({
           action,
@@ -406,7 +408,7 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
           todayMinutes: stats.todayMinutes,
           weekMinutes: stats.weekMinutes,
           streakDays: stats.streakDays,
-          portalToken: student.portalToken,
+          portalToken: demoPortalToken,
           flagged,
           flagReason,
         });
@@ -425,7 +427,13 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        if (data?.error === "code_replaced") {
+        if (res.status === 429 || data?.error === "rate_limited") {
+          setError(
+            lang === "hinglish"
+              ? "Bahut zyada koshish ho gayi. Kripya kuch minute baad dobara try karein."
+              : "Too many attempts. Please wait a few minutes and try again."
+          );
+        } else if (data?.error === "code_replaced") {
           setError(
             lang === "hinglish"
               ? "Ye QR code badal diya gaya hai. Library me laga naya poster scan karein."

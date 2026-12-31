@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { configureWebPush, sendPushToSubscriptions } from "@/lib/push-server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { SHIFT_LABELS, Shift } from "@/lib/types";
 
 interface JoinNotifyBody {
   joinCode?: string;
-  name?: string;
-  shift?: Shift;
 }
+
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const LIMIT_PER_IP_LIBRARY = 5;
+const LIMIT_PER_IP = 15;
 
 export async function POST(request: Request) {
   let body: JoinNotifyBody;
@@ -18,14 +21,30 @@ export async function POST(request: Request) {
   }
 
   const joinCode = (body.joinCode || "").trim().toLowerCase();
-  const safeName = (body.name || "").trim().slice(0, 60);
-  const shiftLabel =
-    body.shift && body.shift in SHIFT_LABELS
-      ? SHIFT_LABELS[body.shift]
-      : "Morning";
-
-  if (!joinCode || safeName.length < 2) {
+  if (!joinCode || joinCode.length > 80) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+
+  const clientIp = getClientIp(request);
+  const perLib = checkRateLimit(
+    `join_notify:${clientIp}:${joinCode}`,
+    LIMIT_PER_IP_LIBRARY,
+    RATE_WINDOW_MS
+  );
+  const perIp = checkRateLimit(
+    `join_notify_ip:${clientIp}`,
+    LIMIT_PER_IP,
+    RATE_WINDOW_MS
+  );
+  if (!perLib.allowed || !perIp.allowed) {
+    const retryAfter = Math.max(
+      perLib.retryAfterSeconds,
+      perIp.retryAfterSeconds
+    );
+    return NextResponse.json(
+      { ok: false, error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    );
   }
 
   // Silently succeed if server push keys or service role key are not yet configured
@@ -44,19 +63,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, skipped: true });
   }
 
-  // Confirm there is genuinely a recent pending request (prevents spam abuse)
+  // Security: read name & shift strictly from the DB row — NEVER trust caller-supplied text.
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const { data: recentReq } = await admin
     .from("join_requests")
-    .select("id")
+    .select("id, name, preferred_shift_id")
     .eq("library_id", library.id)
     .eq("status", "pending")
     .gte("created_at", tenMinutesAgo)
-    .limit(1);
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
-  if (!recentReq || recentReq.length === 0) {
+  if (!recentReq) {
     return NextResponse.json({ ok: true, skipped: true });
   }
+
+  const dbName = String(recentReq.name || "").trim().slice(0, 60);
+  if (dbName.length < 1) {
+    return NextResponse.json({ ok: true, skipped: true });
+  }
+  const rawShift = String(recentReq.preferred_shift_id || "") as Shift;
+  const shiftLabel = rawShift in SHIFT_LABELS ? SHIFT_LABELS[rawShift] : "Shift";
 
   const { data: subs } = await admin
     .from("push_subscriptions")
@@ -70,7 +98,7 @@ export async function POST(request: Request) {
   // Privacy: never include student mobile number in push payload
   const result = await sendPushToSubscriptions(admin, subs, {
     title: "New Join Request",
-    body: `${safeName} · ${shiftLabel} shift. Tap to review & assign seat.`,
+    body: `${dbName} · ${shiftLabel} shift. Tap to review & assign seat.`,
     url: "/app?tab=requests",
     tag: `seatsetu-join-${library.id}`,
   });

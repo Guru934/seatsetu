@@ -80,15 +80,29 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing libraryId" }, { status: 400 });
   }
 
-  // Verify caller owns this library using their scoped client (RLS enforced)
-  const { data: owned, error: ownErr } = await ctx.client
-    .from("libraries")
-    .select("id, join_code")
-    .eq("id", libraryId)
-    .maybeSingle();
+  // Security: ONLY the library owner can reset the attendance QR code.
+  // Active staff can SELECT libraries via RLS, so checking row visibility alone is NOT enough.
+  const [{ data: isOwner, error: roleErr }, { data: owned, error: ownErr }] =
+    await Promise.all([
+      ctx.client.rpc("is_library_owner", { p_library_id: libraryId }),
+      ctx.client
+        .from("libraries")
+        .select("id, join_code, owner_id")
+        .eq("id", libraryId)
+        .maybeSingle(),
+    ]);
 
-  if (ownErr || !owned) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (
+    roleErr ||
+    ownErr ||
+    !owned ||
+    isOwner !== true ||
+    owned.owner_id !== ctx.user.id
+  ) {
+    return NextResponse.json(
+      { error: "Only the library owner can reset the attendance QR code" },
+      { status: 403 }
+    );
   }
 
   const admin = getSupabaseAdminClient();

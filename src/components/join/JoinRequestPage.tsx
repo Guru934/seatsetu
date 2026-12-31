@@ -215,14 +215,12 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
 
       if (res.ok) {
         setSubmitted(true);
-        // Fire-and-forget owner push notification (never sends student phone number)
+        // Fire-and-forget owner push notification (server reads name/shift from DB)
         fetch("/api/notifications/join-request", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             joinCode: library.joinCode,
-            name: cleanName,
-            shift,
           }),
         }).catch(() => {
           // Non-critical: request is already saved in Supabase
