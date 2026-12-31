@@ -5,6 +5,89 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 33 complete: live demo QA fixes (8 items, agy)
+- **Changes**:
+  1. **Seat Map header & Dashboard free-seat label (`src/components/demo/SeatMapView.tsx`, `src/components/demo/DashboardView.tsx`)**:
+     - Block header now switches accurately with the active shift tab: in `All shifts` mode it shows `Fully free X · Half-booked Y` (Hinglish: `Poori free X · Half-booked Y`), and in single-shift mode (e.g. Morning / Evening) it shows exact shift-specific free count (`freeForViewInBlock`).
+     - Dashboard KPI subtitle updated from `"shift khali"` to `"seats me shift free"` / `"seats with open shift"` so it clearly represents physical seat count, not slot count.
+  2. **Fees Due List count & grammar (`src/components/demo/FeesView.tsx`, `src/lib/i18n.ts`)**:
+     - Due list tab count now counts only students who actually have a due fee (overdue, due within 7 days, or partial balance due) instead of all students including paid ones.
+     - Fixed singular/plural grammar in `overduePending` (`"1 student pending"` / `"N students pending"`), `overdueFees` (`"1 fee overdue hai"` / `"N fees overdue hain"`), and `pendingSub` (`"1 student"` / `"N students"`).
+  3. **Reports vs Dashboard pending/due sublabels (`src/components/demo/ReportsView.tsx`, `src/components/demo/DashboardView.tsx`)**:
+     - Added clear scope sublabels under both KPI cards: Reports Pending card shows `"Overdue + aaj due"` / `"Overdue + due today"`, Dashboard Due this week card shows `"Agle 7 din me due"` / `"Due in next 7 days"`.
+  4. **Attendance demo seed future check-out & Not scanned label (`src/lib/seed.ts`, `src/components/demo/DashboardView.tsx`)**:
+     - Clamped today's completed demo seed `checkOut` timestamps to strictly before `now - 5 min` (and falls back to live inside session if early morning before 06:30 IST) so demo never shows a future check-out time.
+     - Replaced `"absent"` on Dashboard today's attendance summary with `"scan nahi kiya"` (Hinglish) / `"not scanned"` (EN).
+  5. **Mobile Visual Seat Picker layout (`src/components/demo/VisualSeatPicker.tsx`)**:
+     - Made `double` table rows with `<= 10` seats per side fit edge-to-edge on `380px` screens via responsive CSS grid (`minmax(0, 1fr)`) with compact mobile padding/typography — zero horizontal scroll.
+     - Refactored picker modal body into a `flex flex-col max-h-[76dvh]` layout with an independently scrolling grid (`min-h-0 flex-1 overflow-y-auto`) and pinned `shrink-0` confirm bar below so it never overlaps the seat grid.
+  6. **EN mode Hinglish audit (`src/lib/i18n.ts`, `src/components/demo/`)**:
+     - Audited the entire EN dictionary (lines 1–1200) and components for Hinglish leftovers — verified zero Hinglish terms in EN mode (`"Hisaab"` exists only in Hinglish `nav.reports`; `"Aapka Library Business"` is not present in `src/`).
+  7. **Demo stale data auto-reset & banner (`src/lib/store.ts`, `src/components/demo/DemoApp.tsx`)**:
+     - Added daily date stamp (`seatsetu_demo_seed_date`) so demo auto-resets cleanly on every new day.
+     - Tracked demo edits (`seatsetu_demo_dirty`) and added a compact dismissible top banner (`"Demo data purana/badla hua hai — fresh dekhne ke liye reset karein."` + `"Reset karein"` button) whenever demo data has been modified.
+  8. **Calendar month due date audit (`src/lib/date.ts`, `src/lib/payments.ts`)**:
+     - Verified `addMonths("2026-12-31", 1) === "2027-01-31"`, `addMonths("2027-01-31", 1) === "2027-02-28"`, `addMonths("2028-01-31", 1) === "2028-02-29"`, and `computePaymentCycleUpdate` uses `addMonths(student.feeDueDate, 1)`. (30 Jan observed during QA came from a student whose existing due date was 30 Dec, e.g., `st-18` seeded at `today - 1 day`.)
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 19/19 static pages).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/components/demo/SeatMapView.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/ReportsView.tsx`, `src/components/demo/VisualSeatPicker.tsx`, `src/components/demo/DemoApp.tsx`, `src/lib/i18n.ts`, `src/lib/seed.ts`, `src/lib/store.ts`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff, pushes & deploys.
+
+---
+
+## 2026-12-31 — Promo video v2 fix: zero blank frames + exact voiceover-synced subtitles (agy)
+- **Root cause found**:
+  - Blank dark bezel frames at `00:00`, `00:08`, and `00:09` were caused by seeking (`-ss`) directly on VFR `adb screenrecord` MP4s (`120 tbr` / `90k tbn`) inside the `alphamerge`/`overlay` filtergraph, leaving initial PTS empty before the first decoded frame arrived.
+  - End card also had a fade-to-black tail around `00:34`.
+- **Fixes applied (`docs/video/assets/build_videos.py`, `docs/video/assets/render_cards.py`)**:
+  1. Normalized every raw clip first to strict CFR `30fps` (`-fps_mode cfr`, `setpts=PTS-STARTPTS`, `tpad=stop_mode=clone`) into `docs/video/assets/norm/` before compositing, eliminating all blank frames.
+  2. Verified `clip1_dashboard.mp4` (`0.00–4.55s`) and `clip2_seats.mp4` (real Morning/Evening seat map + Seat 7 half-booked detail) start immediately on live frames; kept `overlay=...:eof_action=repeat:shortest=0`.
+  3. Replaced end-card fade-out with cream fade-in only (`fade=t=in:st=0:d=0.30:color=#FAF7F2`), keeping exact Rs499 launch offer & 14 din free design bright through `34.70s`.
+  4. Listened to `voiceover.m4a` and ran `ffmpeg silencedetect` (`-32dB`, `d=0.18`) to align all 7 bottom subtitles word-for-word to `docs/video-30s-script.md`:
+     - `0.00–4.55s`: `"Library chalate hain, par seat ka hisaab ab bhi register me hai?"`
+     - `4.55–8.00s`: `"SeatSetu me poori library phone par dikhti hai —"`
+     - `8.00–12.05s`: `"subah kaun si seat khaali hai, shaam kaun si, ek nazar me."`
+     - `12.05–14.85s`: `"Fees ka reminder WhatsApp par ek tap me,"`
+     - `14.85–18.15s`: `"aur payment hote hi receipt apne aap ban jati hai."`
+     - `18.15–21.70s`: `"Student QR scan karke khud admission maang sakta hai,"`
+     - `21.70–24.55s`: `"aur attendance bhi ek tap me lag jati hai."`
+     - `24.55–34.70s`: End card (`Register chhodo, library phone se chalao`, `Sirf ₹499/month`, `14 din FREE try karein`, `seatsetu.vercel.app`, `by Gps Labs`).
+- **Outputs**:
+  - `docs/video/seatsetu-30s.mp4` (`1080×1920`, 30fps, H.264 + AAC 48kHz, **34.70s**, **5,249,918 bytes / ~5.01 MB**)
+  - `~/Downloads/seatsetu-30s.mp4` (exact copy)
+  - `docs/video/seatsetu-30s-wide.mp4` (`1920×1080`, 30fps, H.264 + AAC 48kHz, **34.70s**, **4,417,412 bytes / ~4.21 MB**)
+- **Verification**: Generated and visually inspected `fps=1` contact sheets (`docs/video/audit/v2_contact_sheet_vertical.jpg`, `docs/video/audit/v2_contact_sheet_wide.jpg`) and close-ups (`v2_check_00s.jpg`, `v2_check_05s.jpg`, `v2_check_09s.jpg`) — **zero blank/black frames**, seat map clearly shows Morning/Evening tabs & Seat 7 detail, subtitles match voiceover word-for-word, no clipped text.
+- **No app code touched, no dependencies added, no deploy/push performed.**
+- **Files touched**: `docs/video/assets/render_cards.py`, `docs/video/assets/build_videos.py`, `docs/video/seatsetu-30s.mp4`, `docs/video/seatsetu-30s-wide.mp4`, `~/Downloads/seatsetu-30s.mp4`, `docs/video/audit/*`, `docs/PROGRESS.md`.
+
+---
+
+## 2026-12-31 — Promo video (34.7s) built from real phone screen recordings (agy)
+- **Outputs**:
+  - `docs/video/seatsetu-30s.mp4` (`1080×1920`, 9:16 vertical, 30fps, H.264 + AAC 48kHz, **34.70s**, **5,070,815 bytes / ~4.84 MB**)
+  - `~/Downloads/seatsetu-30s.mp4` (exact copy)
+  - `docs/video/seatsetu-30s-wide.mp4` (`1920×1080`, 16:9 wide, 30fps, H.264 + AAC 48kHz, **34.70s**, **4,335,837 bytes / ~4.13 MB**)
+- **Audio**: ElevenLabs Hindi voiceover (`Monika Sogam`, 33.57s) trimmed, loudness-normalized (`loudnorm=-16 LUFS`), padded 1.2s for end card tail (`docs/video/assets/voiceover.m4a`, 34.70s). No copyrighted music added.
+- **Real Phone Recording (`adb screenrecord`, `I2202`, DND ON during capture, restored after)**:
+  - Demo reset to fresh seed state on `https://seatsetu.vercel.app/demo`.
+  - Android status bar & Chrome URL bar cropped out of every frame (`y=246` / `y=108`) — zero personal notifications or data visible.
+  - No real WhatsApp messages or payments sent (demo preview & demo Mark Paid only).
+- **Shots synced to voiceover**:
+  1. `0.00–4.70s`: Dashboard (`clip1_dashboard.mp4`) — `"Register chhodo!"`
+  2. `4.70–8.20s`: Seat Map Morning/Evening switch (`clip2_seats.mp4`) — `"Poori Library Ek Nazar Me"`
+  3. `8.20–12.15s`: Half-booked Seat 7 Detail (`clip2_seats.mp4`) — `"Half-Booked Seat Manage"`
+  4. `12.15–14.95s`: Fees WhatsApp Remind preview (`clip3a_remind.mp4`) — `"1-Tap WhatsApp Remind"`
+  5. `14.95–18.25s`: Mark Paid → auto Receipt `SS-2026-030` (`clip3b_receipt.mp4`) — `"Payment Par Pakki Receipt"`
+  6. `18.25–21.80s`: Join Request Approve + Visual Seat Picker (`clip4a_join.mp4`) — `"QR Join & Smart Seat Picker"`
+  7. `21.80–24.65s`: Attendance & Study Hours (`s4_attendance.png`, subtle zoom) — `"1-Tap Attendance & Hours"`
+  8. `24.65–34.70s`: Premium End Card (`endcard_vertical.png` / `endcard_wide.png`, cream `#FAF7F2`, deep teal `#0F766E`, serif heading, SeatSetu & Gps Labs logos, `"Register chhodo, library phone se chalao"`, `"Launch Offer — Sirf ₹499/month"`, `"14 din FREE try karein"`, `seatsetu.vercel.app`, `by Gps Labs`).
+- **Verification**: `ffprobe` checked on all 3 outputs. Extracted frames visually inspected (`docs/video/frames/v_01..05_*.png`, `w_02_*.png`, `w_05_*.png`) — zero clipped text, crisp readability.
+- **No app code touched, no dependencies added, no deploy/push performed.**
+- **Files created**: `docs/video/seatsetu-30s.mp4`, `docs/video/seatsetu-30s-wide.mp4`, `~/Downloads/seatsetu-30s.mp4`, `docs/video/assets/render_cards.py`, `docs/video/assets/build_videos.py`, `docs/video/assets/voiceover.m4a`, `docs/video/assets/*.png`, `docs/video/frames/*.png`, `docs/video/raw/*`.
+- **Files updated**: `docs/PROGRESS.md`.
+
+---
+
 ## 2026-12-31 — Phase 32 complete: final UI safai + custom shifts (9 items, agy)
 - **Changes**:
   1. **Desktop Students table overflow (`src/components/demo/StudentsView.tsx`)**: Compacted desktop table to 5 columns (removed `min-w-[900px]`, merged Phone + Exam + Joined under Name, Seat + Shift in one column, compact action icons with Portal text shown at `xl:`). Full table fits cleanly around ~1274px with zero clipped actions. Mobile card untouched.

@@ -169,6 +169,17 @@ export function FeesView({
     0
   );
 
+  // Count only students who actually have a fee due (overdue, due within 7 days, or partial balance due)
+  const dueStudentsCount = useMemo(
+    () =>
+      students.filter((s) => {
+        const d = daysUntil(s.feeDueDate);
+        const bal = getStudentBalanceSummary(s);
+        return d <= 7 || (bal.hasPartialOrDiscount && bal.balanceDue > 0);
+      }).length,
+    [students]
+  );
+
   const pendingClaims = useMemo(
     () =>
       (state.paymentClaims ?? [])
@@ -361,7 +372,7 @@ export function FeesView({
                 : "text-[#57534E] hover:bg-[#FAF7F2]"
             }`}
           >
-            {t.fees.tabDue(students.length)}
+            {t.fees.tabDue(dueStudentsCount)}
           </button>
           <button
             type="button"

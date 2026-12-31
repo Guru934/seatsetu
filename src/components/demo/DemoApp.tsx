@@ -50,7 +50,7 @@ import {
   STAFF_PERMISSION_KEYS,
 } from "@/lib/permissions";
 import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
-import { generateId, loadState, resetState, saveState } from "@/lib/store";
+import { generateId, isDemoDirty, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
   AccessibleLibrarySummary,
@@ -239,6 +239,8 @@ export function DemoApp({
   const [supportOpen, setSupportOpen] = useState(false);
   const [demoPlanOpen, setDemoPlanOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [demoDirty, setDemoDirty] = useState(false);
+  const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
   const [state, setState] = useState<AppState | null>(
     isLive && initialState ? initialState : null
   );
@@ -269,6 +271,7 @@ export function DemoApp({
       return;
     }
     setState(loadState());
+    setDemoDirty(isDemoDirty());
   }, [isLive, initialState]);
 
   const showToast = useCallback((message: string) => {
@@ -284,6 +287,7 @@ export function DemoApp({
       const next = updater(prev);
       if (!isLive) {
         saveState(next);
+        setDemoDirty(true);
       }
       return next;
     });
@@ -1240,6 +1244,8 @@ export function DemoApp({
 
   function confirmResetDemo() {
     setState(resetState());
+    setDemoDirty(false);
+    setDemoBannerDismissed(false);
     setDemoViewAs("owner");
     setResetConfirmOpen(false);
     setMoreOpen(false);
@@ -1791,6 +1797,32 @@ return (
 
         {/* Active View */}
         <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 md:pb-10 lg:pt-6">
+          {!isLive && demoDirty && !demoBannerDismissed && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] px-3.5 py-2.5 text-xs text-[#78350F]">
+              <span className="font-medium">
+                {lang === "hinglish"
+                  ? "Demo data purana/badla hua hai — fresh dekhne ke liye reset karein."
+                  : "Demo data has been modified — reset anytime to restore fresh sample data."}
+              </span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetConfirmOpen(true)}
+                  className="min-h-[32px] rounded-lg bg-[#B45309] px-3 text-xs font-semibold text-white transition hover:bg-[#92400E]"
+                >
+                  {lang === "hinglish" ? "Reset karein" : "Reset demo"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDemoBannerDismissed(true)}
+                  className="min-h-[32px] rounded-lg px-2 text-xs font-semibold text-[#92400E] hover:bg-[#F3DFB6]/40"
+                  aria-label={t.common.dismiss}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          )}
           {tab === "dashboard" && (
             <DashboardView
               state={state}

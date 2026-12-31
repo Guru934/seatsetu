@@ -540,10 +540,17 @@ export function SeatMapView({
       <div className="space-y-4">
         {blockSections.map(({ block, summaries, summaryByNumber }) => {
           const disabledInBlock = summaries.filter((s) => s.isDisabled).length;
-          const anyFreeInBlock = summaries.filter((s) => s.isAnyShiftFree).length;
+          const completelyFreeInBlock = summaries.filter(
+            (s) => s.occupancyState === "free"
+          ).length;
           const halfInBlock = summaries.filter(
             (s) => s.occupancyState === "half"
           ).length;
+          const freeForViewInBlock =
+            effectiveViewMode === "all"
+              ? summaries.filter((s) => s.isAnyShiftFree).length
+              : summaries.filter((s) => isSeatFreeForShift(s, effectiveViewMode))
+                  .length;
           const structured = hasStructuredLayout(block);
           const cols = Math.max(1, block.seatsPerRow);
 
@@ -568,10 +575,26 @@ export function SeatMapView({
                     ? t.layout.rowsSummary(block.layout!.length, summaries.length)
                     : `${block.seatCount} ${t.common.seats}`}{" "}
                   ·{" "}
-                  <span className="font-semibold text-[#065F46]">
-                    {anyFreeInBlock} {t.common.free}
-                  </span>
-                  {halfInBlock > 0 ? ` (${halfInBlock} ${t.seatMap.halfBadge.toLowerCase()})` : ""}
+                  {effectiveViewMode === "all" ? (
+                    <>
+                      <span className="font-semibold text-[#065F46]">
+                        {t.seatMap.filterFullyFree} {completelyFreeInBlock}
+                      </span>
+                      {halfInBlock > 0 ? (
+                        <>
+                          {" · "}
+                          <span className="font-semibold text-[#115E59]">
+                            {t.seatMap.filterHalf} {halfInBlock}
+                          </span>
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span className="font-semibold text-[#065F46]">
+                      {freeForViewInBlock} {t.common.free} (
+                      {getShiftLabel(settings, effectiveViewMode)})
+                    </span>
+                  )}
                   {disabledInBlock > 0
                     ? ` · ${disabledInBlock} ${t.common.blocked}`
                     : ""}

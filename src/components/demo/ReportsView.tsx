@@ -172,6 +172,9 @@ export function ReportsView({
               formatINR(report.overdueAmount)
             )}
           </p>
+          <p className="mt-0.5 text-[10px] font-medium text-[#92400E]/80">
+            {lang === "hinglish" ? "Overdue + aaj due" : "Overdue + due today"}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-[#E7E2D9] bg-white p-3.5 sm:p-4">

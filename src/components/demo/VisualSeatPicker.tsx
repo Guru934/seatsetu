@@ -241,13 +241,15 @@ export function VisualSeatPicker({
           cell.isSuggested ? `, ${isHi ? "suggested seat" : "suggested"}` : ""
         }`}
         style={inlineStyle}
-        className={`relative flex min-h-[46px] min-w-[42px] flex-1 flex-col items-center justify-center gap-0.5 border px-1 py-1 text-center transition ${
-          cabinStyle ? "rounded-none border-0 border-r border-[#A8A29E] last:border-r-0" : "rounded-lg"
+        className={`relative flex min-h-[42px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border px-[1px] py-1 text-center transition sm:min-h-[46px] sm:min-w-[42px] sm:px-1 ${
+          cabinStyle
+            ? "rounded-none border-0 border-r border-[#A8A29E] last:border-r-0"
+            : "rounded-md sm:rounded-lg"
         } ${bgClass} ${ringClass}`}
       >
         {cell.isSuggested && (
           <span
-            className="absolute -top-2 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-500 px-1.5 py-[1px] text-[8px] font-bold uppercase leading-none tracking-wide text-white shadow-xs"
+            className="absolute -top-2 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-500 px-1 py-[1px] text-[7px] font-bold uppercase leading-none tracking-wide text-white shadow-xs sm:px-1.5 sm:text-[8px]"
             aria-hidden="true"
           >
             {isHi ? "Best" : "Best"}
@@ -255,7 +257,7 @@ export function VisualSeatPicker({
         )}
         <div className="flex items-center justify-center gap-0.5">
           <span
-            className={`text-xs font-bold leading-none tabular-nums ${
+            className={`text-[10px] font-bold leading-none tabular-nums sm:text-xs ${
               cell.status === "disabled" ? "line-through" : ""
             }`}
           >
@@ -263,7 +265,7 @@ export function VisualSeatPicker({
           </span>
           {shortSec && (
             <span
-              className={`rounded px-[3px] py-[0.5px] text-[8px] font-bold leading-none ${
+              className={`hidden rounded px-[3px] py-[0.5px] text-[8px] font-bold leading-none sm:inline ${
                 shortSec === "G"
                   ? "bg-rose-100 text-rose-800"
                   : "bg-sky-100 text-sky-800"
@@ -276,15 +278,21 @@ export function VisualSeatPicker({
         {cell.status === "disabled" ? (
           <IconBan className="h-2.5 w-2.5 text-[#78716C]" aria-hidden="true" />
         ) : cell.status === "half_free" ? (
-          <span className="max-w-full truncate text-[9px] font-semibold leading-none text-teal-800">
-            ½ {firstOcc ? firstOcc.slice(0, 5) : ""}
+          <span className="max-w-full truncate text-[8px] font-semibold leading-none text-teal-800 sm:text-[9px]">
+            <span className="sm:hidden">½</span>
+            <span className="hidden sm:inline">
+              ½ {firstOcc ? firstOcc.slice(0, 5) : ""}
+            </span>
           </span>
         ) : cell.status === "booked" ? (
-          <span className="max-w-full truncate text-[9px] font-medium leading-none text-[#64748B]">
-            {firstOcc ? firstOcc.slice(0, 6) : isHi ? "Full" : "Full"}
+          <span className="max-w-full truncate text-[8px] font-medium leading-none text-[#64748B] sm:text-[9px]">
+            <span className="sm:hidden">{isHi ? "Full" : "Full"}</span>
+            <span className="hidden sm:inline">
+              {firstOcc ? firstOcc.slice(0, 6) : isHi ? "Full" : "Full"}
+            </span>
           </span>
         ) : (
-          <span className="text-[9px] font-semibold leading-none text-emerald-700">
+          <span className="text-[8px] font-semibold leading-none text-emerald-700 sm:text-[9px]">
             {isHi ? "Free" : "Free"}
           </span>
         )}
@@ -298,15 +306,23 @@ export function VisualSeatPicker({
     const rangeText = formatRangeLabel(block.seatPrefix, allNums);
 
     if (row.layoutType === "double") {
+      const fitsMobile = sideA.length <= 10;
       return (
         <div
           key={row.id}
-          className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2]/80 p-2"
+          className="rounded-xl border border-[#E7E2D9] bg-[#FAF7F2]/80 p-1.5 sm:p-2"
         >
-          <div className="-mx-1 overflow-x-auto px-1 pb-1 pt-2">
-            <div className="min-w-max space-y-1.5">
+          <div className={fitsMobile ? "pb-0.5 pt-2" : "-mx-1 overflow-x-auto px-1 pb-1 pt-2"}>
+            <div className={fitsMobile ? "space-y-1.5" : "min-w-max space-y-1.5"}>
               {/* Side A (top) */}
-              <div className="flex items-center gap-1.5">
+              <div
+                className={fitsMobile ? "grid gap-[3px] sm:gap-1.5" : "flex items-center gap-1.5"}
+                style={
+                  fitsMobile
+                    ? { gridTemplateColumns: `repeat(${sideA.length}, minmax(0, 1fr))` }
+                    : undefined
+                }
+              >
                 {sideA.map((num) => {
                   const cell = cellMap.get(num);
                   return cell ? renderSeatButton(cell) : null;
@@ -314,13 +330,13 @@ export function VisualSeatPicker({
               </div>
 
               {/* Facing Table Strip */}
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#D6CFC2] bg-[#F4EFE6] px-2.5 py-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#D6CFC2] bg-[#F4EFE6] px-2 py-1 sm:px-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-[#1C1917]">
+                  <span className="text-[10px] font-bold text-[#1C1917] sm:text-[11px]">
                     {t.layout.tableRange(row.name, rangeText)}
                   </span>
                   {row.sectionLabel && (
-                    <span className="rounded-full bg-white px-2 py-[1px] text-[10px] font-semibold text-teal-800 ring-1 ring-[#CCE3DF]">
+                    <span className="rounded-full bg-white px-1.5 py-[1px] text-[9px] font-semibold text-teal-800 ring-1 ring-[#CCE3DF] sm:px-2 sm:text-[10px]">
                       {row.sectionLabel}
                     </span>
                   )}
@@ -331,7 +347,14 @@ export function VisualSeatPicker({
               </div>
 
               {/* Side B (bottom, reversed to face Side A) */}
-              <div className="flex items-center gap-1.5">
+              <div
+                className={fitsMobile ? "grid gap-[3px] sm:gap-1.5" : "flex items-center gap-1.5"}
+                style={
+                  fitsMobile
+                    ? { gridTemplateColumns: `repeat(${sideB.length}, minmax(0, 1fr))` }
+                    : undefined
+                }
+              >
                 {sideB.map((num) => {
                   const cell = cellMap.get(num);
                   return cell ? renderSeatButton(cell) : null;
@@ -581,70 +604,72 @@ export function VisualSeatPicker({
           isHi ? "seat khaali" : "seats available"
         }`}
       >
-        <div className="space-y-3.5">
-          {/* Compact color legend */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2 text-[11px] text-[#44403C]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-dashed border-emerald-600 bg-[#EFFAF5]" />
-              {isHi ? "Khaali" : "Free"}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="h-3 w-3 rounded border border-teal-600"
-                style={{
-                  background:
-                    "linear-gradient(105deg, #CCFBF1 0%, #CCFBF1 50%, #EFFAF5 50%, #EFFAF5 100%)",
-                }}
-              />
-              {isHi ? "Half (is shift free)" : "Half (shift free)"}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-[#CBD5E1] bg-[#E2E8F0]" />
-              {isHi ? "Bhari hui" : "Booked"}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-amber-500 bg-amber-50 ring-2 ring-amber-400" />
-              {isHi ? "Suggested" : "Suggested"}
-            </span>
-          </div>
+        <div className="flex max-h-[76dvh] flex-col gap-3">
+          <div className="shrink-0 space-y-2.5">
+            {/* Compact color legend */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2 text-[11px] text-[#44403C]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-dashed border-emerald-600 bg-[#EFFAF5]" />
+                {isHi ? "Khaali" : "Free"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-3 w-3 rounded border border-teal-600"
+                  style={{
+                    background:
+                      "linear-gradient(105deg, #CCFBF1 0%, #CCFBF1 50%, #EFFAF5 50%, #EFFAF5 100%)",
+                  }}
+                />
+                {isHi ? "Half (is shift free)" : "Half (shift free)"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-[#CBD5E1] bg-[#E2E8F0]" />
+                {isHi ? "Bhari hui" : "Booked"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded border border-amber-500 bg-amber-50 ring-2 ring-amber-400" />
+                {isHi ? "Suggested" : "Suggested"}
+              </span>
+            </div>
 
-          {/* Block tabs when multiple halls exist */}
-          {settings.blocks.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
-              {settings.blocks.map((block) => {
-                const count =
-                  freeByBlock.find((g) => g.block.id === block.id)?.seats
-                    .length ?? 0;
-                const active = activeBlock?.id === block.id;
-                return (
-                  <button
-                    key={block.id}
-                    type="button"
-                    onClick={() => setActiveBlockId(block.id)}
-                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-                      active
-                        ? "border-teal-700 bg-teal-700 text-white"
-                        : "border-[#E7E2D9] bg-white text-[#44403C] hover:bg-[#FAF7F2]"
-                    }`}
-                  >
-                    <span>{block.name}</span>
-                    <span
-                      className={`rounded-full px-1.5 py-[0.5px] text-[10px] font-bold tabular-nums ${
+            {/* Block tabs when multiple halls exist */}
+            {settings.blocks.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                {settings.blocks.map((block) => {
+                  const count =
+                    freeByBlock.find((g) => g.block.id === block.id)?.seats
+                      .length ?? 0;
+                  const active = activeBlock?.id === block.id;
+                  return (
+                    <button
+                      key={block.id}
+                      type="button"
+                      onClick={() => setActiveBlockId(block.id)}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
                         active
-                          ? "bg-white/20 text-white"
-                          : "bg-[#F4EFE6] text-[#1C1917]"
+                          ? "border-teal-700 bg-teal-700 text-white"
+                          : "border-[#E7E2D9] bg-white text-[#44403C] hover:bg-[#FAF7F2]"
                       }`}
                     >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      <span>{block.name}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-[0.5px] text-[10px] font-bold tabular-nums ${
+                          active
+                            ? "bg-white/20 text-white"
+                            : "bg-[#F4EFE6] text-[#1C1917]"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
-          {/* Visual seat grid */}
-          <div className="max-h-[46dvh] space-y-2.5 overflow-y-auto pr-0.5">
+          {/* Visual seat grid (scrolls independently above the confirm bar) */}
+          <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pb-2 pr-0.5">
             {activeBlock ? (
               hasStructuredLayout(activeBlock) ? (
                 <>
@@ -682,8 +707,8 @@ export function VisualSeatPicker({
             )}
           </div>
 
-          {/* Selected seat info footer inside picker */}
-          <div className="space-y-2.5 rounded-2xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
+          {/* Selected seat info footer inside picker (pinned below grid, never overlaps) */}
+          <div className="shrink-0 space-y-2.5 rounded-2xl border border-[#E7E2D9] bg-[#FAF7F2] p-3">
             {draftContext ? (
               <>
                 <div className="flex flex-wrap items-center gap-1.5">

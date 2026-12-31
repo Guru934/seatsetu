@@ -670,7 +670,7 @@ const EN = {
       `${count} payments · UPI ${upi} / Cash ${cash}`,
     pending: "Pending",
     pendingSub: (count: number, overdue: number, overdueAmt: string) =>
-      `${count} students (${overdue} overdue · ${overdueAmt})`,
+      `${count} ${count === 1 ? "student" : "students"} (${overdue} overdue · ${overdueAmt})`,
     newStudents: "New students",
     joinedThisMonth: "Joined this month",
     leftStudents: "Left / inactive",
@@ -1753,7 +1753,8 @@ const HINGLISH: TranslationDict = {
     tabDue: (n: number) => `Due List (${n})`,
     tabHistory: (n: number) => `History (${n})`,
     overdueCard: "Overdue fees",
-    overduePending: (n: number) => `${n} students pending`,
+    overduePending: (n: number) =>
+      `${n} ${n === 1 ? "student" : "students"} pending`,
     collectedCard: "Is mahine collected",
     collectedLogged: (n: number) => `${n} payments logged`,
     filterAll: "Sab students",
@@ -1869,7 +1870,7 @@ const HINGLISH: TranslationDict = {
       `${count} payments · UPI ${upi} / Cash ${cash}`,
     pending: "Pending",
     pendingSub: (count: number, overdue: number, overdueAmt: string) =>
-      `${count} students (${overdue} overdue · ${overdueAmt})`,
+      `${count} ${count === 1 ? "student" : "students"} (${overdue} overdue · ${overdueAmt})`,
     newStudents: "Naye students",
     joinedThisMonth: "Is mahine joined",
     leftStudents: "Chhode hue",
@@ -2329,7 +2330,7 @@ const HINGLISH: TranslationDict = {
     pendingRequests: (n: number) =>
       `${n} nayi join ${n === 1 ? "request" : "requests"} pending`,
     overdueFees: (n: number, amount: string) =>
-      `${n} ${n === 1 ? "fee" : "fees"} overdue hai (${amount})`,
+      `${n} ${n === 1 ? "fee overdue hai" : "fees overdue hain"} (${amount})`,
     dueSoonFees: (n: number) =>
       `${n} ${n === 1 ? "fee" : "fees"} aaj/kal due`,
     trialLeft: (n: number) =>

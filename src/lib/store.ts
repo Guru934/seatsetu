@@ -1,10 +1,33 @@
 import { DEMO_JOIN_CODE } from "./join-utils";
 import { getDemoStaticAttendanceCode } from "./attendance";
-import { resolveMonthlyDueDate } from "./date";
+import { resolveMonthlyDueDate, todayISO } from "./date";
 import { createSeedState } from "./seed";
 import { AppState, Block, SeatRow, ShiftConfig } from "./types";
 
 const STORAGE_KEY = "seatsetu_demo_state_v3";
+const DEMO_DATE_KEY = "seatsetu_demo_seed_date";
+const DEMO_DIRTY_KEY = "seatsetu_demo_dirty";
+
+export function isDemoDirty(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(DEMO_DIRTY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeFreshSeed(): AppState {
+  const seed = createSeedState();
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    window.localStorage.setItem(DEMO_DATE_KEY, todayISO());
+    window.localStorage.removeItem(DEMO_DIRTY_KEY);
+  } catch {
+    // ignore storage quota errors
+  }
+  return seed;
+}
 
 function isValidSeatRow(r: unknown): r is SeatRow {
   if (!r || typeof r !== "object") return false;
@@ -102,17 +125,15 @@ export function loadState(): AppState {
     return createSeedState();
   }
   try {
+    const today = todayISO();
+    const savedDate = window.localStorage.getItem(DEMO_DATE_KEY);
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seed = createSeedState();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+    if (!raw || savedDate !== today) {
+      return writeFreshSeed();
     }
     const parsed: unknown = JSON.parse(raw);
     if (!isValidAppState(parsed)) {
-      const seed = createSeedState();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+      return writeFreshSeed();
     }
     return {
       ...parsed,
@@ -171,15 +192,18 @@ export function saveState(state: AppState): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(DEMO_DATE_KEY, todayISO());
+    window.localStorage.setItem(DEMO_DIRTY_KEY, "1");
   } catch {
     // ignore storage quota errors
   }
 }
 
 export function resetState(): AppState {
-  const seed = createSeedState();
-  saveState(seed);
-  return seed;
+  if (typeof window === "undefined") {
+    return createSeedState();
+  }
+  return writeFreshSeed();
 }
 
 export function generateId(prefix: string): string {

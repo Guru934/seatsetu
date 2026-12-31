@@ -743,6 +743,10 @@ export function createSeedState(): AppState {
   ];
 
   let attCounter = 1;
+  const nowMs = Date.now();
+  const safePastCutoffMs = nowMs - 5 * 60 * 1000;
+  const startOfTodayISTMs = new Date(`${todayIST}T06:00:00+05:30`).getTime();
+
   for (const prof of streakProfiles) {
     for (const dayAgo of prof.days) {
       const dateStr = addDays(todayIST, -dayAgo);
@@ -750,14 +754,44 @@ export function createSeedState(): AppState {
       const isSampleFlagged = prof.id === "st-14" && dayAgo === 0;
       const checkInMin = (attCounter * 7) % 20;
       const checkOutMin = 15 + ((attCounter * 9) % 30); // guarantees 4–6.5h stay
+
+      let checkInISO: string;
+      let checkOutISO: string | null;
+
+      if (isLiveToday) {
+        checkInISO = makeLiveCheckInToday(prof.liveHoursAgo ?? 4, checkInMin);
+        checkOutISO = null;
+      } else if (dayAgo === 0) {
+        const scheduledInMs = new Date(
+          makeISTTime(dateStr, prof.startH, checkInMin)
+        ).getTime();
+        const scheduledOutMs = new Date(
+          makeISTTime(dateStr, prof.endH, checkOutMin)
+        ).getTime();
+        if (safePastCutoffMs <= startOfTodayISTMs + 30 * 60 * 1000) {
+          // Very early morning: show as live inside rather than future check-out
+          checkInISO = new Date(Math.min(startOfTodayISTMs, safePastCutoffMs - 15 * 60 * 1000)).toISOString();
+          checkOutISO = null;
+        } else {
+          const clampedOutMs = Math.min(scheduledOutMs, safePastCutoffMs);
+          const clampedInMs =
+            scheduledInMs >= clampedOutMs - 30 * 60 * 1000
+              ? Math.max(startOfTodayISTMs, clampedOutMs - 4 * 60 * 60 * 1000)
+              : scheduledInMs;
+          checkInISO = new Date(clampedInMs).toISOString();
+          checkOutISO = new Date(clampedOutMs).toISOString();
+        }
+      } else {
+        checkInISO = makeISTTime(dateStr, prof.startH, checkInMin);
+        checkOutISO = makeISTTime(dateStr, prof.endH, checkOutMin);
+      }
+
       attendance.push({
         id: `att-${attCounter++}`,
         studentId: prof.id,
         attendanceDate: dateStr,
-        checkIn: isLiveToday
-          ? makeLiveCheckInToday(prof.liveHoursAgo ?? 4, checkInMin)
-          : makeISTTime(dateStr, prof.startH, checkInMin),
-        checkOut: isLiveToday ? null : makeISTTime(dateStr, prof.endH, checkOutMin),
+        checkIn: checkInISO,
+        checkOut: checkOutISO,
         source: attCounter % 5 === 0 ? "manual" : "qr",
         flagged: isSampleFlagged,
         flagReason: isSampleFlagged ? "Outside shift (12:00–18:00)" : null,
