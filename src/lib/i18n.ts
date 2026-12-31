@@ -232,10 +232,11 @@ const EN = {
     infoResetSent:
       "A password reset link has been sent to your email. Check your inbox and spam folder.",
     infoSignUpVerify:
-      "Account created! Click the verification link in your email, then sign in.",
+      "We've sent a confirmation link to your email. Please check your spam folder too, click the link, and then log in.",
+    infoEmailConfirmed: "Email confirmed! You can now log in below.",
   },
   onboarding: {
-    badge: "Quick setup · 1 minute",
+    badge: "14-day FREE trial · 1 min setup",
     title: "Set Up Your Library",
     subtitle: (email?: string) =>
       `${email ? `Signed in as ${email}. ` : ""}You can change all of these details anytime in Settings.`,
@@ -890,8 +891,11 @@ const EN = {
     sectionOptional: "Section label (optional)",
     sectionPlaceholder: "e.g. AC, Girls",
     previewTitle: "Live layout preview",
-    previewTotal: (rows: number, seats: number) =>
-      `${rows} ${rows === 1 ? "row" : "rows"} · ${seats} seats total`,
+    previewTotal: (rows: number, seats: number, unit?: string) => {
+      const label =
+        unit ?? (rows === 1 ? "row" : "rows");
+      return `${rows} ${label} · ${seats} seats total`;
+    },
     previewScrollHint: "Scroll sideways to inspect wide tables",
     generateBtn: (seats: number) => `Generate ${seats} seats`,
     bulkWizardBtn: "Bulk setup wizard",
@@ -1432,10 +1436,11 @@ const HINGLISH: TranslationDict = {
     infoResetSent:
       "Password reset link aapke email par bhej diya gaya hai. Inbox (aur Spam) check karein.",
     infoSignUpVerify:
-      "Account ban gaya! Apne email ka verification link click karke Sign In karein.",
+      "Email par confirmation link bheja hai, spam bhi check karein, link dabakar login karein.",
+    infoEmailConfirmed: "Email confirm ho gaya, ab login karein.",
   },
   onboarding: {
-    badge: "Quick setup · 1 minute",
+    badge: "14 din FREE trial · 1 minute setup",
     title: "Apni Library Setup Karein",
     subtitle: (email?: string) =>
       `${email ? `Logged in as ${email}. ` : ""}Ye details baad me Settings tab se kabhi bhi badal sakte hain.`,
@@ -2089,8 +2094,11 @@ const HINGLISH: TranslationDict = {
     sectionOptional: "Section label (optional)",
     sectionPlaceholder: "jaise AC, Girls",
     previewTitle: "Live layout preview",
-    previewTotal: (rows: number, seats: number) =>
-      `${rows} ${rows === 1 ? "row" : "rows"} · kul ${seats} seats`,
+    previewTotal: (rows: number, seats: number, unit?: string) => {
+      const label =
+        unit ?? (rows === 1 ? "row" : "rows");
+      return `${rows} ${label} · kul ${seats} seats`;
+    },
     previewScrollHint: "Chaudi table dekhne ke liye sideways scroll karein",
     generateBtn: (seats: number) => `Seats banayein (${seats})`,
     bulkWizardBtn: "Bulk setup wizard",

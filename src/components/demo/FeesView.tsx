@@ -32,6 +32,7 @@ import {
   getStudentRejectedClaimCount,
 } from "@/lib/payments";
 import {
+  formatLocation,
   formatStudentSeatLabel,
   getShiftLabel,
 } from "@/lib/seat-utils";
@@ -301,7 +302,7 @@ export function FeesView({
           : 0;
         return {
           libraryName: settings.libraryName,
-          libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+          libraryArea: formatLocation(settings.area, settings.city),
           receiptNo:
             selectedPayment.receiptNo ||
             selectedPayment.id.slice(0, 8).toUpperCase(),

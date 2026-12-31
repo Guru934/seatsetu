@@ -2,7 +2,16 @@ project_id = "seatsetu"
 
 [auth]
 site_url = "https://seatsetu.vercel.app"
-additional_redirect_urls = ["https://seatsetu.vercel.app/**", "http://localhost:3000/**"]
+additional_redirect_urls = [
+  "https://seatsetu.vercel.app/**",
+  "https://seatsetu.vercel.app/login",
+  "https://seatsetu.vercel.app/app",
+  "http://localhost:3000/**",
+]
+
+[auth.email.template.confirmation]
+subject = "SeatSetu — Apna email confirm karein"
+content_path = "./supabase/templates/confirmation.html"
 
 [auth.oauth_server]
 enabled = false

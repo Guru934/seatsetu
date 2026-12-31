@@ -68,6 +68,30 @@ export function formatStudentSeatLabel(
   return parts.join(" · ");
 }
 
+/**
+ * Formats library location without duplicating the city name if the area
+ * already includes or ends with it (e.g. "Test Area, Patna" + "Patna").
+ */
+export function formatLocation(
+  area?: string | null,
+  city?: string | null
+): string {
+  const cleanArea = (area ?? "").trim().replace(/,\s*$/, "");
+  const cleanCity = (city ?? "").trim();
+  if (!cleanArea) return cleanCity;
+  if (!cleanCity) return cleanArea;
+  const lowerArea = cleanArea.toLowerCase();
+  const lowerCity = cleanCity.toLowerCase();
+  if (
+    lowerArea === lowerCity ||
+    lowerArea.endsWith(`, ${lowerCity}`) ||
+    lowerArea.endsWith(`,${lowerCity}`)
+  ) {
+    return cleanArea;
+  }
+  return `${cleanArea}, ${cleanCity}`;
+}
+
 export function getTotalSeats(settings: LibrarySettings): number {
   return settings.blocks.reduce(
     (sum, b) => sum + getBlockSeatNumbers(b).length,

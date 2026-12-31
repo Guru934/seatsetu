@@ -5,6 +5,42 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 39 complete: real signup test fixes (8 items, agy)
+- **Changes**:
+  1. **Fee due date double-advance fix (`src/lib/payments.ts`, `src/components/demo/DemoApp.tsx`)**:
+     - **Root cause**: `StudentFormModal` defaulted a new student's `feeDueDate` to `joinDate + 1 month` (e.g. `2027-01-31` for a `2026-12-31` joiner). Recording their first full ₹600 payment on `2026-12-31` called `addMonths("2027-01-31", 1)` → `2027-02-28` (59 days!), while `dueDateSnapshot` on the receipt showed `2027-01-31`.
+     - **Fix**: Updated `computePaymentCycleUpdate` to accept `{ paidDate, hasPriorPayments }`. When a brand-new student with zero prior full payments pays on a cycle whose `feeDueDate` is already strictly after `paidDate`, `nextDueDate` stays `student.feeDueDate` (`2027-01-31`) instead of double-advancing. For all full payments, `dueDateSnapshot` now equals `nextDueDate` so receipt, student list, and portal always display the exact same date. Wired into both `handleMarkPaid` and `handleApproveClaim` in `DemoApp.tsx` (works identically in demo and live Supabase modes).
+  2. **Signup confirmation email template & message (`supabase/templates/confirmation.html`, `supabase/config.toml`, `src/lib/i18n.ts`)**:
+     - Added Hinglish branded SeatSetu confirmation email template (`supabase/templates/confirmation.html`) and wired `[auth.email.template.confirmation]` in `supabase/config.toml`.
+     - Updated post-signup message (`auth.infoSignUpVerify`): Hinglish `"Email par confirmation link bheja hai, spam bhi check karein, link dabakar login karein."` (EN equivalent updated too).
+     - **Hosted Supabase action required (cannot be changed from code alone)**:
+       - To change **From / sender name** from `"Supabase Auth"` to `"SeatSetu"`: configure **Custom SMTP** in Supabase Dashboard → *Project Settings → Auth → SMTP Settings* (e.g., Resend / Brevo / Zoho SMTP with verified sender domain like `noreply@seatsetu...`, sender name `SeatSetu`).
+       - Paste `supabase/templates/confirmation.html` subject (`SeatSetu — Apna email confirm karein`) and body into Supabase Dashboard → *Authentication → Email Templates → Confirm signup* (or push config via CLI).
+  3. **Confirmation link redirect & hash token handling (`src/components/auth/LoginView.tsx`, `src/components/LandingView.tsx`, `supabase/config.toml`)**:
+     - Passed `emailRedirectTo: ${window.location.origin}/login?confirmed=1` in `supabase.auth.signUp`.
+     - Added `https://seatsetu.vercel.app/login` and `https://seatsetu.vercel.app/app` to `additional_redirect_urls` in `supabase/config.toml`. (Also ensure these are added in Supabase Dashboard → *Authentication → URL Configuration → Redirect URLs*.)
+     - Handled confirmation redirect (`?confirmed=1`, `type=signup`, `access_token=`) in `LoginView.tsx`, showing `"Email confirm ho gaya, ab login karein."` and clearing the URL hash cleanly.
+     - Added fallback forwarder in `LandingView.tsx`: if an older/default confirmation link lands on `/#...type=signup` or `access_token=`, it immediately redirects to `/login` preserving query/hash.
+  4. **Onboarding prefill & owner name greeting (`src/components/app/AppShell.tsx`, `src/components/app/OnboardingWizard.tsx`)**:
+     - Read `full_name` and `library_name` from `session.user.user_metadata` in `AppShell.tsx` and passed them to `OnboardingWizard.tsx` to prefill both **Library name** and new **Owner name** field (saved as `owner_name` in `libraries`).
+     - Updated `currentActor.name` in `AppShell.tsx` to prefer `state?.settings.ownerName || userFullName || userEmail?.split("@")[0] || "Owner"` so dashboard greeting uses the real owner name instead of email prefix. `SettingsView` already reads `settings.ownerName`.
+  5. **Duplicate city fix (`src/lib/seat-utils.ts`, `DashboardView`, `DemoApp`, `FeesView`, `QrPosterCard`, `AttendanceQrCard`, `AttendCheckInPage`, `StudentPortalPage`)**:
+     - Added `formatLocation(area, city)` helper that avoids appending `city` when `area` already equals or ends with `city` (fixes `"Test Area, Patna, Patna"` → `"Test Area, Patna"`).
+  6. **Attendance QR poster loading & dummy placeholder (`src/components/demo/AttendanceQrCard.tsx`, `src/components/attend/AttendCheckInPage.tsx`)**:
+     - Generated on-screen QR at crisp `512px` with `errorCorrectionLevel: "M"` (faster on phones) and replaced blank loading state with a spinner + clear `"Link load ho raha hai..."` / `"Loading link..."` input placeholder.
+     - Changed mobile number placeholder in `AttendCheckInPage.tsx` from `"9835011201"` to dummy `"98765 43210"`.
+  7. **Instant Fees collected total update (`src/components/demo/DemoApp.tsx`)**:
+     - Updated `handleMarkPaid` in live Supabase mode to apply an **optimistic state update** immediately (updating `students` and prepending `payment` to `payments`), replacing the temp payment with the server-returned `savedPayment` on success and rolling back cleanly on error.
+  8. **Onboarding summary unit & 14-day trial mention (`src/lib/i18n.ts`, `src/components/app/OnboardingWizard.tsx`)**:
+     - Added optional `unit` parameter to `t.layout.previewTotal` so onboarding displays `"tables"` / `"cabins"` / `"rows"` accurately (e.g. `"5 tables · 100 seats"` instead of `"5 rows"`).
+     - Updated onboarding badge (`"14 din FREE trial · 1 minute setup"`) and added a clear 14-day free trial callout banner.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 20/20 static pages).
+- **Dependencies**: none added. **Migrations**: none. **Commit/push/deploy**: not performed (supervisor handles).
+- **Files touched**: `src/lib/payments.ts`, `src/lib/seat-utils.ts`, `src/lib/i18n.ts`, `src/components/auth/LoginView.tsx`, `src/components/LandingView.tsx`, `src/components/app/AppShell.tsx`, `src/components/app/OnboardingWizard.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `src/components/demo/QrPosterCard.tsx`, `src/components/attend/AttendCheckInPage.tsx`, `src/components/portal/StudentPortalPage.tsx`, `supabase/config.toml`, `supabase/templates/confirmation.html` (new), `docs/PROGRESS.md`.
+- **Next**: Supervisor applies SMTP + confirmation email template + Redirect URLs in Supabase Dashboard, reviews diff, pushes & deploys.
+
+---
+
 ## 2026-12-31 — Phase 38 complete: jsqr fallback for portal QR scan (agy)
 - **Dependency added (Guru approved 2026-12-31)**: `jsqr` (`^1.4.0`, zero sub-dependencies, bundles its own TypeScript types — no extra packages added).
 - **Changes**:

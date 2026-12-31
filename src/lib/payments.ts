@@ -151,8 +151,17 @@ export interface PaymentCycleResult {
 
 /**
  * Computes how a payment affects a student's due date & balance.
- * - Full payment (amount >= remaining balance): advances dueDate by 1 month and resets cycle counters.
- * - Part payment (amount < remaining balance): keeps dueDate unchanged and increments paidTowardsDue.
+ * - Full payment (amount >= remaining balance):
+ *   - For a brand-new student with NO prior full payments whose `feeDueDate`
+ *     is already in the future after `paidDate` (e.g. form defaulted dueDate
+ *     to joinDate + 1 month on admission before collecting the first fee),
+ *     keeps `nextDueDate = student.feeDueDate` so a single month's payment
+ *     does not double-advance by 2 months.
+ *   - Otherwise advances `feeDueDate` by 1 calendar month.
+ *   - `dueDateSnapshot` matches `nextDueDate` for full payments so receipt,
+ *     student list, and portal always display the same due date.
+ * - Part payment (amount < remaining balance): keeps dueDate unchanged and
+ *   increments paidTowardsDue.
  */
 export function computePaymentCycleUpdate(
   student: Pick<
@@ -163,20 +172,33 @@ export function computePaymentCycleUpdate(
     | "discountAmount"
     | "discountReason"
   >,
-  amountPaid: number
+  amountPaid: number,
+  opts?: {
+    paidDate?: string;
+    hasPriorPayments?: boolean;
+  }
 ): PaymentCycleResult {
   const cleanPaid = Math.max(0, Math.round(amountPaid));
   const summary = getStudentBalanceSummary(student);
   const effectiveDue = summary.balanceDue;
 
   if (cleanPaid >= effectiveDue) {
+    const isInitialUnpaidFutureCycle =
+      opts?.hasPriorPayments === false &&
+      Boolean(opts?.paidDate) &&
+      student.feeDueDate > (opts?.paidDate as string);
+
+    const nextDueDate = isInitialUnpaidFutureCycle
+      ? student.feeDueDate
+      : addMonths(student.feeDueDate, 1);
+
     return {
-      nextDueDate: addMonths(student.feeDueDate, 1),
+      nextDueDate,
       nextPaidTowardsDue: 0,
       nextDiscountAmount: 0,
       nextDiscountReason: undefined,
       isPartial: false,
-      dueDateSnapshot: student.feeDueDate,
+      dueDateSnapshot: nextDueDate,
     };
   }
 

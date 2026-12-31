@@ -22,7 +22,7 @@ import {
   saveRememberedAttendDevice,
 } from "@/lib/attendance";
 import { DEMO_JOIN_CODE } from "@/lib/join-utils";
-import { formatStudentSeatLabel } from "@/lib/seat-utils";
+import { formatLocation, formatStudentSeatLabel } from "@/lib/seat-utils";
 import { generateId, loadState, saveState } from "@/lib/store";
 import { AttendanceRecord } from "@/lib/types";
 
@@ -795,7 +795,7 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
                 {qrMeta.libraryName}
               </h1>
               <p className="mt-0.5 text-xs text-[#57534E]">
-                {qrMeta.area}, {qrMeta.city}
+                {formatLocation(qrMeta.area, qrMeta.city)}
               </p>
 
               <p className="mt-3 rounded-xl border border-[#E7E2D9] bg-[#FAF7F2] px-3 py-2 text-[11px] text-[#44403C]">
@@ -815,7 +815,7 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
                     maxLength={10}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                    placeholder="9835011201"
+                    placeholder="98765 43210"
                     className="min-h-[48px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-4 text-base font-medium tracking-wider outline-none focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-700/15"
                   />
                   <p className="mt-1 text-[11px] text-[#57534E]">

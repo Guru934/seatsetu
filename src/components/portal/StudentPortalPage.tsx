@@ -56,6 +56,7 @@ import {
 } from "@/lib/payments";
 import { getSafeHttpUrl } from "@/lib/print";
 import {
+  formatLocation,
   formatStudentSeatLabel,
   getShiftLabel,
   getShiftTimeRange,
@@ -627,7 +628,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
   const receiptViewData: ReceiptViewData | null = selectedReceipt
     ? {
         libraryName: data.libraryName,
-        libraryArea: [data.area, data.city].filter(Boolean).join(", "),
+        libraryArea: formatLocation(data.area, data.city),
         receiptNo:
           selectedReceipt.receiptNo ||
           selectedReceipt.id.slice(0, 8).toUpperCase(),
@@ -671,7 +672,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
                 {data.student.name}
               </h1>
               <p className="text-xs text-[#57534E]">
-                {data.area}, {data.city}
+                {formatLocation(data.area, data.city)}
               </p>
             </div>
             {data.studyStats.isInsideNow && (

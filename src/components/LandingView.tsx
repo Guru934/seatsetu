@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { GpsLabsLogo } from "@/components/GpsLabsLogo";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -39,10 +40,26 @@ const FEATURE_ICONS = [
 ];
 
 export function LandingView() {
+  const router = useRouter();
   const { t, lang } = useLanguage();
   const demoWaUrl = getSupportWhatsAppUrl(lang, "demo");
   const supportMailUrl = getSupportMailtoUrl("SeatSetu Demo & Inquiry");
   const faqs = getSupportFaqs(lang);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    const search = window.location.search;
+    if (
+      hash.includes("type=signup") ||
+      hash.includes("type=recovery") ||
+      hash.includes("access_token=") ||
+      search.includes("type=signup") ||
+      search.includes("type=recovery")
+    ) {
+      router.replace(`/login${search}${hash}`);
+    }
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1C1917]">

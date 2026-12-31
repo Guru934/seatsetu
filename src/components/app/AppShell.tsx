@@ -60,6 +60,8 @@ export function AppShell() {
   const [loading, setLoading] = useState(configured);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
+  const [userFullName, setUserFullName] = useState<string | undefined>(undefined);
+  const [userLibraryName, setUserLibraryName] = useState<string | undefined>(undefined);
   const [accessibleLibraries, setAccessibleLibraries] = useState<
     AccessibleLibrarySummary[]
   >([]);
@@ -88,12 +90,18 @@ export function AppShell() {
         userId: userId ?? undefined,
         name:
           role === "owner"
-            ? state?.settings.ownerName || userEmail?.split("@")[0] || "Owner"
-            : staffRecord?.name || userEmail?.split("@")[0] || "Staff",
+            ? state?.settings.ownerName ||
+              userFullName ||
+              userEmail?.split("@")[0] ||
+              "Owner"
+            : staffRecord?.name ||
+              userFullName ||
+              userEmail?.split("@")[0] ||
+              "Staff",
         email: userEmail,
         staff: staffRecord,
       }),
-    [role, userId, state?.settings.ownerName, userEmail, staffRecord]
+    [role, userId, state?.settings.ownerName, userFullName, userEmail, staffRecord]
   );
 
   const loadSelectedLibrary = useCallback(
@@ -204,6 +212,17 @@ export function AppShell() {
       }
       setUserId(session.user.id);
       setUserEmail(session.user.email);
+      const meta = (session.user.user_metadata ?? {}) as Record<string, unknown>;
+      setUserFullName(
+        typeof meta.full_name === "string" && meta.full_name.trim()
+          ? meta.full_name.trim()
+          : undefined
+      );
+      setUserLibraryName(
+        typeof meta.library_name === "string" && meta.library_name.trim()
+          ? meta.library_name.trim()
+          : undefined
+      );
       loadForUser(session.user.id);
     });
 
@@ -434,6 +453,8 @@ export function AppShell() {
     return (
       <OnboardingWizard
         userEmail={userEmail}
+        initialOwnerName={userFullName}
+        initialLibraryName={userLibraryName}
         onLogout={handleLogout}
         onComplete={handleOnboardingComplete}
       />

@@ -17,6 +17,8 @@ import { LayoutTemplate, RowLayoutType, ShiftConfig } from "@/lib/types";
 
 interface OnboardingWizardProps {
   userEmail?: string;
+  initialOwnerName?: string;
+  initialLibraryName?: string;
   onLogout: () => void;
   onComplete: (input: OnboardingInput) => Promise<void>;
 }
@@ -47,12 +49,15 @@ const DEFAULT_SHIFTS: ShiftConfig[] = [
 
 export function OnboardingWizard({
   userEmail,
+  initialOwnerName,
+  initialLibraryName,
   onLogout,
   onComplete,
 }: OnboardingWizardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
-  const [libraryName, setLibraryName] = useState("");
+  const [libraryName, setLibraryName] = useState(initialLibraryName ?? "");
+  const [ownerName, setOwnerName] = useState(initialOwnerName ?? "");
   const [area, setArea] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
   const [upiId, setUpiId] = useState("");
@@ -156,6 +161,7 @@ export function OnboardingWizard({
         libraryName: libraryName.trim(),
         area: area.trim(),
         city: "Patna",
+        ownerName: ownerName.trim() || undefined,
         ownerPhone: ownerPhone.replace(/\D/g, "").slice(-10),
         upiId: upiId.trim(),
         blockName: blockName.trim() || "Hall A",
@@ -201,6 +207,11 @@ export function OnboardingWizard({
           <p className="mt-1 text-sm text-[#57534E]">
             {t.onboarding.subtitle(userEmail)}
           </p>
+          <p className="mt-2 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-2 text-xs font-medium text-[#115E59]">
+            {lang === "hinglish"
+              ? "Aapka 14 din ka FREE trial aaj se shuru hoga — koi card ya advance payment nahi."
+              : "Your 14-day FREE trial starts today — no card or advance payment required."}
+          </p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-6">
             <section className="space-y-4">
@@ -208,7 +219,7 @@ export function OnboardingWizard({
                 {t.onboarding.section1}
               </h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+                <div>
                   <label className="block text-xs font-semibold text-[#44403C]">
                     {t.onboarding.libraryName}
                   </label>
@@ -218,6 +229,20 @@ export function OnboardingWizard({
                     value={libraryName}
                     onChange={(e) => setLibraryName(e.target.value)}
                     placeholder={t.onboarding.libraryNamePlaceholder}
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#44403C]">
+                    {lang === "hinglish" ? "Aapka naam (Owner)" : "Owner name"}
+                  </label>
+                  <input
+                    type="text"
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                    placeholder={
+                      lang === "hinglish" ? "Jaise: Rajesh Sharma" : "e.g. Rajesh Sharma"
+                    }
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                   />
                 </div>
@@ -268,7 +293,21 @@ export function OnboardingWizard({
                   {t.onboarding.section2}
                 </h2>
                 <span className="rounded-full bg-[#EEF6F4] px-2.5 py-0.5 text-xs font-bold text-teal-800">
-                  {t.layout.previewTotal(previewRows.length, layoutMetrics.seatCount)}
+                  {t.layout.previewTotal(
+                    previewRows.length,
+                    layoutMetrics.seatCount,
+                    layoutType === "cabin"
+                      ? previewRows.length === 1
+                        ? "cabin"
+                        : "cabins"
+                      : layoutType === "single"
+                      ? previewRows.length === 1
+                        ? "row"
+                        : "rows"
+                      : previewRows.length === 1
+                      ? "table"
+                      : "tables"
+                  )}
                 </span>
               </div>
 

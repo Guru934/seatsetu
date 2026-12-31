@@ -31,6 +31,7 @@ import {
 } from "@/lib/payments";
 import { computeLibraryOccupancySummary } from "@/lib/seat-occupancy";
 import {
+  formatLocation,
   formatStudentSeatLabel,
   getShiftLabel,
   getShiftTimeRange,
@@ -176,8 +177,7 @@ export function DashboardView({
             {t.dashboard.greeting(greetingName)}
           </h1>
           <p className="mt-0.5 text-sm text-[#57534E]">
-            {settings.libraryName} · {settings.area}
-            {settings.city ? `, ${settings.city}` : ""}
+            {settings.libraryName} · {formatLocation(settings.area, settings.city)}
           </p>
         </div>
         {canAdmission && (

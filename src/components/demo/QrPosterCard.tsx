@@ -13,6 +13,7 @@ import {
   IconQrCode,
 } from "@/components/Icons";
 import { DEMO_JOIN_CODE, getJoinUrl } from "@/lib/join-utils";
+import { formatLocation } from "@/lib/seat-utils";
 import { buildQrPosterPrintHtml, printHtmlSafely } from "@/lib/print";
 import { downloadQrPosterPng } from "@/lib/qr-poster";
 import { LibrarySettings } from "@/lib/types";
@@ -70,7 +71,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
       filename: `${joinCode}-admission-poster.png`,
       badge: "Admission QR",
       libraryName: settings.libraryName,
-      libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+      libraryArea: formatLocation(settings.area, settings.city),
       qrDataUrl,
       headline: t.qrPoster.posterHeadline,
       subline: t.qrPoster.posterSub,
@@ -84,7 +85,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
       buildQrPosterPrintHtml({
         badge: "Admission QR",
         libraryName: settings.libraryName,
-        libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+        libraryArea: formatLocation(settings.area, settings.city),
         qrDataUrl,
         headline: t.qrPoster.posterHeadline,
         subline: t.qrPoster.posterSub,
@@ -137,8 +138,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
             {settings.libraryName}
           </h3>
           <p className="text-xs text-[#57534E] print:text-base">
-            {settings.area}
-            {settings.city ? `, ${settings.city}` : ""}
+            {formatLocation(settings.area, settings.city)}
           </p>
 
           <div className="mx-auto mt-4 flex h-44 w-44 items-center justify-center rounded-2xl border border-[#E7E2D9] bg-white p-2 shadow-xs print:h-72 print:w-72 print:p-4">
@@ -261,8 +261,7 @@ export function QrPosterCard({ settings, isDemo = false }: QrPosterCardProps) {
               {settings.libraryName}
             </h3>
             <p className="text-xs text-[#57534E]">
-              {settings.area}
-              {settings.city ? `, ${settings.city}` : ""}
+              {formatLocation(settings.area, settings.city)}
             </p>
             {qrDataUrl && (
               <div className="mx-auto my-4 flex h-52 w-52 items-center justify-center rounded-2xl border border-[#E7E2D9] bg-white p-2">

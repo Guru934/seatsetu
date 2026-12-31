@@ -21,6 +21,7 @@ import {
 import { DEMO_JOIN_CODE } from "@/lib/join-utils";
 import { buildQrPosterPrintHtml, printHtmlSafely } from "@/lib/print";
 import { downloadQrPosterPng } from "@/lib/qr-poster";
+import { formatLocation } from "@/lib/seat-utils";
 import { getSupabaseClient } from "@/lib/supabase";
 import { LibrarySettings } from "@/lib/types";
 
@@ -230,8 +231,9 @@ export function AttendanceQrCard({
     const url = getAttendUrl(resolvedJoinCode, staticCode);
     setAttendUrl(url);
     QRCode.toDataURL(url, {
-      width: 1024,
+      width: 512,
       margin: 2,
+      errorCorrectionLevel: "M",
       color: { dark: "#1C1917", light: "#FFFFFF" },
     })
       .then((dataUrl) => setQrDataUrl(dataUrl))
@@ -255,7 +257,7 @@ export function AttendanceQrCard({
       filename: `${resolvedJoinCode}-attendance-poster.png`,
       badge: t.attendance.posterBadge,
       libraryName: settings.libraryName,
-      libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+      libraryArea: formatLocation(settings.area, settings.city),
       qrDataUrl,
       headline: t.attendance.posterHeadline,
       subline: t.attendance.posterSub,
@@ -270,7 +272,7 @@ export function AttendanceQrCard({
       buildQrPosterPrintHtml({
         badge: t.attendance.posterBadge,
         libraryName: settings.libraryName,
-        libraryArea: [settings.area, settings.city].filter(Boolean).join(", "),
+        libraryArea: formatLocation(settings.area, settings.city),
         qrDataUrl,
         headline: t.attendance.posterHeadline,
         subline: t.attendance.posterSub,
@@ -326,10 +328,9 @@ export function AttendanceQrCard({
           <h3 className="font-display mt-1 text-xl font-semibold text-[#1C1917] print:text-3xl">
             {settings.libraryName}
           </h3>
-          {settings.area && (
+          {(settings.area || settings.city) && (
             <p className="text-xs font-medium text-[#57534E] print:text-base">
-              {settings.area}
-              {settings.city ? `, ${settings.city}` : ""}
+              {formatLocation(settings.area, settings.city)}
             </p>
           )}
 
@@ -341,9 +342,12 @@ export function AttendanceQrCard({
                 className="h-full w-full object-contain"
               />
             ) : (
-              <span className="text-xs text-[#57534E]">
-                {t.qrPoster.generating}
-              </span>
+              <div className="flex flex-col items-center gap-2 text-[#57534E]">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#CCE3DF] border-t-teal-700" />
+                <span className="text-[11px] font-medium">
+                  {t.qrPoster.generating}
+                </span>
+              </div>
             )}
           </div>
 
@@ -369,7 +373,14 @@ export function AttendanceQrCard({
                 type="text"
                 readOnly
                 value={attendUrl}
-                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-xs font-medium text-[#1C1917] outline-none"
+                placeholder={
+                  loading
+                    ? lang === "hinglish"
+                      ? "Link load ho raha hai..."
+                      : "Loading link..."
+                    : ""
+                }
+                className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-[#FAF7F2] px-3 text-xs font-medium text-[#1C1917] outline-none placeholder:text-[#78716C]"
               />
               <button
                 type="button"
@@ -472,10 +483,9 @@ export function AttendanceQrCard({
             <h3 className="font-display mt-1 text-2xl font-semibold text-[#1C1917]">
               {settings.libraryName}
             </h3>
-            {settings.area && (
+            {(settings.area || settings.city) && (
               <p className="text-xs text-[#57534E]">
-                {settings.area}
-                {settings.city ? `, ${settings.city}` : ""}
+                {formatLocation(settings.area, settings.city)}
               </p>
             )}
             {qrDataUrl && (

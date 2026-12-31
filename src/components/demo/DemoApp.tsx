@@ -49,7 +49,11 @@ import {
   isOwnerActor,
   STAFF_PERMISSION_KEYS,
 } from "@/lib/permissions";
-import { formatStudentSeatLabel, getShiftLabel } from "@/lib/seat-utils";
+import {
+  formatLocation,
+  formatStudentSeatLabel,
+  getShiftLabel,
+} from "@/lib/seat-utils";
 import { generateId, isDemoDirty, loadState, resetState, saveState } from "@/lib/store";
 import { SubscriptionSummary } from "@/lib/subscription";
 import {
@@ -520,7 +524,13 @@ export function DemoApp({
       1,
       Math.round(opts?.amount ?? (bal.balanceDue > 0 ? bal.balanceDue : student.monthlyFee))
     );
-    const cycle = computePaymentCycleUpdate(student, amountPaid);
+    const hasPriorPayments = (state?.payments ?? []).some(
+      (p) => p.studentId === student.id && !p.isPartial
+    );
+    const cycle = computePaymentCycleUpdate(student, amountPaid, {
+      paidDate,
+      hasPriorPayments,
+    });
     const receiptNo = isLive
       ? undefined
       : generateNextReceiptNo(state?.payments ?? [], paidDate);
@@ -554,6 +564,30 @@ export function DemoApp({
     };
 
     if (isLive && supabaseHandlers) {
+      const prevStudentSnapshot = student;
+      const tempPaymentId = payment.id;
+
+      // Optimistically update student due date & payments immediately so totals refresh with zero lag
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              students: prev.students.map((s) =>
+                s.id === student.id
+                  ? {
+                      ...s,
+                      feeDueDate: cycle.nextDueDate,
+                      paidTowardsDue: cycle.nextPaidTowardsDue,
+                      discountAmount: cycle.nextDiscountAmount,
+                      discountReason: cycle.nextDiscountReason,
+                    }
+                  : s
+              ),
+              payments: [payment, ...prev.payments],
+            }
+          : prev
+      );
+
       supabaseHandlers
         .onRecordPayment(student.id, cycle.nextDueDate, payment, cycleUpdate)
         .then((savedPayment) => {
@@ -561,18 +595,9 @@ export function DemoApp({
             prev
               ? {
                   ...prev,
-                  students: prev.students.map((s) =>
-                    s.id === student.id
-                      ? {
-                          ...s,
-                          feeDueDate: cycle.nextDueDate,
-                          paidTowardsDue: cycle.nextPaidTowardsDue,
-                          discountAmount: cycle.nextDiscountAmount,
-                          discountReason: cycle.nextDiscountReason,
-                        }
-                      : s
+                  payments: prev.payments.map((p) =>
+                    p.id === tempPaymentId ? savedPayment : p
                   ),
-                  payments: [savedPayment, ...prev.payments],
                 }
               : prev
           );
@@ -580,6 +605,18 @@ export function DemoApp({
           onCreated?.(savedPayment);
         })
         .catch((err) => {
+          // Roll back optimistic update on failure
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  students: prev.students.map((s) =>
+                    s.id === student.id ? prevStudentSnapshot : s
+                  ),
+                  payments: prev.payments.filter((p) => p.id !== tempPaymentId),
+                }
+              : prev
+          );
           showToast(
             err instanceof Error ? err.message : t.admin.toastError
           );
@@ -689,7 +726,13 @@ export function DemoApp({
 
     const today = todayISO();
     const bal = getStudentBalanceSummary(student);
-    const cycle = computePaymentCycleUpdate(student, claim.amount);
+    const hasPriorPayments = state.payments.some(
+      (p) => p.studentId === student.id && !p.isPartial
+    );
+    const cycle = computePaymentCycleUpdate(student, claim.amount, {
+      paidDate: today,
+      hasPriorPayments,
+    });
     const receiptNo = isLive
       ? undefined
       : generateNextReceiptNo(state.payments, today);
@@ -1654,8 +1697,7 @@ return (
               {state.settings.libraryName}
             </p>
             <p className="mt-0.5 truncate text-[#57534E]">
-              {state.settings.area}
-              {state.settings.city ? `, ${state.settings.city}` : ""}
+              {formatLocation(state.settings.area, state.settings.city)}
             </p>
             <p className="mt-1.5 truncate text-[11px] font-medium text-teal-800">
               {isLive
@@ -1730,8 +1772,7 @@ return (
                 {state.settings.libraryName}
               </p>
               <p className="truncate text-[11px] text-[#57534E]">
-                {state.settings.area}
-                {state.settings.city ? `, ${state.settings.city}` : ""}
+                {formatLocation(state.settings.area, state.settings.city)}
               </p>
             </div>
           </div>

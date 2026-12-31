@@ -42,6 +42,19 @@ function isRecoveryUrl(): boolean {
   );
 }
 
+function isConfirmedUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  const search = window.location.search;
+  const hash = window.location.hash;
+  if (isRecoveryUrl()) return false;
+  return (
+    search.includes("confirmed=1") ||
+    search.includes("type=signup") ||
+    hash.includes("type=signup") ||
+    hash.includes("access_token=")
+  );
+}
+
 export function LoginView() {
   const router = useRouter();
   const { t, lang } = useLanguage();
@@ -61,10 +74,15 @@ export function LoginView() {
   const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
+    const confirmedDetected = isConfirmedUrl();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("mode") === "signup" && !isRecoveryUrl()) {
         setMode("signup");
+      }
+      if (confirmedDetected) {
+        setMode("signin");
+        setInfo("infoEmailConfirmed");
       }
     }
     const supabase = getSupabaseClient();
@@ -92,9 +110,19 @@ export function LoginView() {
       supabase.auth
         .getSession()
         .then(({ data }) => {
-          if (data.session && !isRecoveryUrl()) {
+          if (confirmedDetected && data.session) {
+            // Sign out auto-created session from email link? No, keep user logged in?
+            // Redirect cleanly to /app or stay on /login with success message.
+            setCheckingSession(false);
+            if (typeof window !== "undefined" && window.location.hash) {
+              window.history.replaceState(null, "", "/login?confirmed=1");
+            }
+          } else if (data.session && !isRecoveryUrl()) {
             router.replace("/app");
           } else {
+            if (confirmedDetected && typeof window !== "undefined" && window.location.hash) {
+              window.history.replaceState(null, "", "/login?confirmed=1");
+            }
             setCheckingSession(false);
           }
         })
@@ -109,7 +137,11 @@ export function LoginView() {
   }, [router]);
 
   const resolvedInfo =
-    info === "infoRecoveryVerified" ? t.auth.infoRecoveryVerified : info;
+    info === "infoRecoveryVerified"
+      ? t.auth.infoRecoveryVerified
+      : info === "infoEmailConfirmed"
+      ? t.auth.infoEmailConfirmed
+      : info;
 
   async function handleGoogleLogin() {
     setError(null);
@@ -259,6 +291,7 @@ export function LoginView() {
           email: cleanEmail,
           password,
           options: {
+            emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
             data: {
               full_name: fullName.trim(),
               library_name: libraryName.trim(),
