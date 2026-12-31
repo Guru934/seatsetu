@@ -5,6 +5,43 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 38 complete: jsqr fallback for portal QR scan (agy)
+- **Dependency added (Guru approved 2026-12-31)**: `jsqr` (`^1.4.0`, zero sub-dependencies, bundles its own TypeScript types — no extra packages added).
+- **Changes**:
+  - Updated `src/components/portal/PortalQrScannerModal.tsx`:
+    - Keeps native `BarcodeDetector` (`formats: ["qr_code"]`) as the fast path when available.
+    - When `BarcodeDetector` is unavailable (e.g., iPhone Safari / Firefox) or its constructor throws, dynamically imports `jsqr` (`await import("jsqr")`, verified emitted as a separate lazy chunk `0o59_t-or4llz.js` / 127KB uncompressed) only after the camera stream starts. Handles both default and CJS interop shapes.
+    - Reuses a single offscreen `<canvas>` with `willReadFrequently: true`, caps width to `640px` preserving aspect ratio, decodes with `jsQR(imageData.data, targetW, targetH, { inversionAttempts: "dontInvert" })`, and throttles scanning to `200ms` (`setTimeout`) instead of every frame.
+    - Extracted shared `handleDecodedValue` so both `BarcodeDetector` and `jsqr` paths go through the exact same `parseAttendanceQrValue` / error / `submitAttendance` flow with zero duplicate logic.
+    - Added `scanSessionRef` cancellation guard + `timeoutRef` cleanup so closing/reopening the modal mid-`getUserMedia` or mid-`import("jsqr")` stops tracks cleanly and never leaks state or timers.
+    - Preserved Phase 37 behavior: `onAttendanceUpdatedRef` / `startScannerRef` keep demo QR simulate success feedback intact; camera permission denied (`NotAllowedError`/`PermissionDeniedError`) and camera start failures keep exact existing messages; `"unsupported"` phase is no longer triggered merely because `BarcodeDetector` is missing (only when `navigator.mediaDevices.getUserMedia` is unavailable or `jsqr` / 2D canvas context fails to initialize).
+  - Phase 37 uncommitted files (`src/components/portal/StudentPortalPage.tsx`, `src/lib/review-prompt.ts`, `src/lib/store.ts`) were left completely untouched.
+- **Verification**:
+  - `npx tsc --noEmit && npm run build` PASS (0 errors, 20/20 static pages).
+  - Confirmed `jsqr` (`topRightFinderPattern`) lives solely in separate dynamic chunk `.next/static/chunks/0o59_t-or4llz.js`.
+- **Migrations**: none. **Deploy/commit/push**: not performed (supervisor handles).
+- **Files touched (Phase 38)**: `package.json`, `package-lock.json`, `src/components/portal/PortalQrScannerModal.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor reviews combined Phase 37 + Phase 38 diff, tests QR scan on iPhone Safari / Firefox + demo simulate, commits & deploys.
+
+---
+
+## 2026-12-31 — Phase 37 complete: Phase 36 live QA follow-up fixes (2 items, agy)
+- **Changes**:
+  1. **Demo QR simulate feedback (`src/components/portal/PortalQrScannerModal.tsx`, `src/components/portal/StudentPortalPage.tsx`)**:
+     - **Root cause**: `StudentPortalPage` passed an inline `onAttendanceUpdated={() => { void loadPortal(); }}` callback. Clicking `"Demo: Attendance QR scan simulate karein"` updated `localStorage`, set `phase = "success"`, and called `onAttendanceUpdated()`, which triggered a parent re-render → new callback identity → new `submitAttendance` → new `startScanner` → `useEffect([open, startScanner, stopCamera])` re-ran and immediately reset `phase` back to `"unsupported"` (wiping the success feedback).
+     - **Fix**: Stored `onAttendanceUpdated` and `startScanner` in refs inside `PortalQrScannerModal` so the open effect only starts the scanner on modal open (not on parent re-renders/attendance updates/language toggles). Wrapped demo simulation in `try/catch` for clear error feedback, and memoized `handleAttendanceUpdated` in `StudentPortalPage`. Simulate works cleanly in `unsupported` phase, shows green success (`Check-In ho gaya!` / `Check-Out ho gaya!` / `Pehle hi record ho chuka hai`), and refreshes hero/study-hours/attendance immediately behind the modal.
+  2. **Google Review Card missing in demo (`src/lib/review-prompt.ts`, `src/lib/store.ts`, `src/components/portal/StudentPortalPage.tsx`)**:
+     - **Root causes**: (a) Legacy Phase 34 global dismiss key (`seatsetu_review_dismissed = "1"`) permanently hid the card even on `/me/demo-token-st-1`; (b) `resetState()` / `writeFreshSeed()` never cleared demo tokens' per-student review keys (`seatsetu_review_done:<hash>`, `seatsetu_review_dismissed_at:<hash>`); (c) same-day stale unmodified pre-Phase-34 `seatsetu_demo_state_v3` had `googleReviewUrl: undefined`.
+     - **Fix**: Added `ignoreLegacyGlobal` option to `isReviewHiddenLocally` (used only for `demo-token-*` portals so real/non-demo students keep legacy permanent dismiss + 90-day dismiss + review-done behavior 100% unchanged). Added `clearReviewStateForTokens` and called it inside `writeFreshSeed()` for demo tokens only (leaves `seatsetu_review_dismissed` and real-student keys untouched). Restored default `googleReviewUrl` in `loadState()` when missing on an unmodified (`!isDemoDirty()`) same-day demo seed. Synced `reviewHidden` on demo `storage` events. Card renders right after Payment Receipts (`Fees ki Raseed`) and before Recent Attendance (`Haal ki Haaziri`) in fresh demo state.
+- **Verification**:
+  - `npx tsc --noEmit && npm run build` PASS (0 errors, 20/20 static pages).
+  - Node assertions verified `review-prompt.ts`: legacy global key still hides real tokens & stays untouched on demo reset; demo ignores legacy key; demo dismiss/done restore on reset; real 90-day dismiss & permanent done unchanged.
+- **Dependencies**: none added. **Migrations**: none. No commit/push/deploy performed.
+- **Files touched**: `src/lib/review-prompt.ts`, `src/lib/store.ts`, `src/components/portal/PortalQrScannerModal.tsx`, `src/components/portal/StudentPortalPage.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor reviews diff, runs live QA on `/me/demo-token-st-1` (QR simulate + Google review card after reset), commits & deploys.
+
+---
+
 ## 2026-12-31 — Phase 36 complete: student portal home-screen + QR scan + notice push + 3 polish (agy)
 - **Migration (NOT applied — supervisor applies)**:
   - `supabase/migrations/0018_phase36_student_push_subscriptions.sql` makes `public.push_subscriptions.owner_id` nullable, adds nullable `student_id uuid references public.students(id) on delete cascade`, adds subject check constraint (`owner_id is not null or student_id is not null`), and adds partial indexes for student notice subscriptions. Existing owner RLS stays strictly `owner_id = auth.uid()`.

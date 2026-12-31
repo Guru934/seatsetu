@@ -113,14 +113,18 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
   }, []);
 
   useEffect(() => {
-    setReviewHidden(isReviewHiddenLocally(token));
+    setReviewHidden(
+      isReviewHiddenLocally(token, Date.now(), {
+        ignoreLegacyGlobal: isDemoToken,
+      })
+    );
     return () => {
       if (hideReviewTimerRef.current !== null) {
         window.clearTimeout(hideReviewTimerRef.current);
         hideReviewTimerRef.current = null;
       }
     };
-  }, [token]);
+  }, [token, isDemoToken]);
 
   const loadPortal = useCallback(
     async (isActive: () => boolean = () => true) => {
@@ -261,9 +265,14 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
     let active = true;
     void loadPortal(() => active);
 
-    // Keep demo portal in sync with owner tab check-in/out edits
+    // Keep demo portal in sync with owner tab check-in/out & reset edits
     const onStorageSync = () => {
       if (isDemoToken) {
+        setReviewHidden(
+          isReviewHiddenLocally(token, Date.now(), {
+            ignoreLegacyGlobal: true,
+          })
+        );
         void loadPortal(() => active);
       }
     };
@@ -284,7 +293,11 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         document.removeEventListener("visibilitychange", onVisibilitySync);
       }
     };
-  }, [loadPortal, isDemoToken]);
+  }, [loadPortal, isDemoToken, token]);
+
+  const handleAttendanceUpdated = useCallback(() => {
+    void loadPortal();
+  }, [loadPortal]);
 
   // Auto-open receipt modal if ?receipt=<id> query param is present
   useEffect(() => {
@@ -1314,9 +1327,7 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
         libraryName={data.libraryName}
         expectedJoinCode={data.joinCode}
         isDemo={isDemoToken}
-        onAttendanceUpdated={() => {
-          void loadPortal();
-        }}
+        onAttendanceUpdated={handleAttendanceUpdated}
       />
     </div>
   );

@@ -36,6 +36,11 @@ type BarcodeDetectorConstructor = new (options?: {
   formats?: string[];
 }) => BarcodeDetectorLike;
 
+type JsQrFn = typeof import("jsqr").default;
+
+const JSQR_SCAN_INTERVAL_MS = 200;
+const JSQR_MAX_WIDTH = 640;
+
 type ScanPhase =
   | "starting"
   | "scanning"
@@ -65,18 +70,33 @@ export function PortalQrScannerModal({
   const isHi = lang === "hinglish";
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const timeoutRef = useRef<number | null>(null);
+  const jsQrRef = useRef<JsQrFn | null>(null);
+  const scanSessionRef = useRef(0);
   const handlingRef = useRef(false);
+  const onAttendanceUpdatedRef = useRef(onAttendanceUpdated);
+  const startScannerRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    onAttendanceUpdatedRef.current = onAttendanceUpdated;
+  }, [onAttendanceUpdated]);
 
   const [phase, setPhase] = useState<ScanPhase>("starting");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [result, setResult] = useState<ScanResult | null>(null);
 
   const stopCamera = useCallback(() => {
+    scanSessionRef.current += 1;
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+    }
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -112,105 +132,116 @@ export function PortalQrScannerModal({
       }
 
       if (isDemo) {
-        const state = loadState();
-        const demoJoin = state.settings.joinCode || DEMO_JOIN_CODE;
-        if (scannedJoinCode.toLowerCase() !== demoJoin.toLowerCase()) {
-          setPhase("error");
-          setErrorMsg(
-            isHi
-              ? `Galat library ka QR hai! Ye aapki library (${libraryName}) ka QR code nahi hai.`
-              : `Wrong library QR! This QR does not belong to ${libraryName}.`
-          );
-          handlingRef.current = false;
-          return;
-        }
-        const expectedCode =
-          state.settings.attendanceCode || getDemoStaticAttendanceCode(demoJoin);
-        if (scannedStaticCode !== expectedCode) {
-          setPhase("error");
-          setErrorMsg(
-            isHi
-              ? "Ye QR code ab active nahi hai. Library me laga naya QR scan karein."
-              : "This QR code is no longer active. Please scan the latest QR poster."
-          );
-          handlingRef.current = false;
-          return;
-        }
+        try {
+          const state = loadState();
+          const demoJoin = state.settings.joinCode || DEMO_JOIN_CODE;
+          if (scannedJoinCode.toLowerCase() !== demoJoin.toLowerCase()) {
+            setPhase("error");
+            setErrorMsg(
+              isHi
+                ? `Galat library ka QR hai! Ye aapki library (${libraryName}) ka QR code nahi hai.`
+                : `Wrong library QR! This QR does not belong to ${libraryName}.`
+            );
+            handlingRef.current = false;
+            return;
+          }
+          const expectedCode =
+            state.settings.attendanceCode || getDemoStaticAttendanceCode(demoJoin);
+          if (scannedStaticCode !== expectedCode) {
+            setPhase("error");
+            setErrorMsg(
+              isHi
+                ? "Ye QR code ab active nahi hai. Library me laga naya QR scan karein."
+                : "This QR code is no longer active. Please scan the latest QR poster."
+            );
+            handlingRef.current = false;
+            return;
+          }
 
-        const student = state.students.find((s) => s.portalToken === token);
-        if (!student) {
-          setPhase("error");
-          setErrorMsg(isHi ? "Student nahi mila." : "Student not found.");
-          handlingRef.current = false;
-          return;
-        }
+          const student = state.students.find((s) => s.portalToken === token);
+          if (!student) {
+            setPhase("error");
+            setErrorMsg(isHi ? "Student nahi mila." : "Student not found.");
+            handlingRef.current = false;
+            return;
+          }
 
-        const dateISO = getISTDateISO();
-        const now = new Date();
-        const nowIso = now.toISOString();
-        const attendance = [...(state.attendance ?? [])];
-        const todayRows = attendance
-          .filter((r) => r.studentId === student.id && r.attendanceDate === dateISO)
-          .sort((a, b) => b.checkIn.localeCompare(a.checkIn));
-        const openRow = todayRows.find((r) => !r.checkOut);
-        const lastClosed = todayRows.find((r) => Boolean(r.checkOut));
+          const dateISO = getISTDateISO();
+          const now = new Date();
+          const nowIso = now.toISOString();
+          const attendance = [...(state.attendance ?? [])];
+          const todayRows = attendance
+            .filter((r) => r.studentId === student.id && r.attendanceDate === dateISO)
+            .sort((a, b) => b.checkIn.localeCompare(a.checkIn));
+          const openRow = todayRows.find((r) => !r.checkOut);
+          const lastClosed = todayRows.find((r) => Boolean(r.checkOut));
 
-        let nextResult: ScanResult;
-        if (openRow) {
-          const elapsedMs = now.getTime() - new Date(openRow.checkIn).getTime();
-          if (elapsedMs >= 0 && elapsedMs < ATTEND_DEDUPE_WINDOW_MS) {
-            nextResult = {
-              action: "check_in",
-              deduplicated: true,
-              checkIn: openRow.checkIn,
-              checkOut: null,
-            };
-          } else {
-            const idx = attendance.findIndex((r) => r.id === openRow.id);
-            if (idx !== -1) {
-              attendance[idx] = { ...attendance[idx], checkOut: nowIso };
+          let nextResult: ScanResult;
+          if (openRow) {
+            const elapsedMs = now.getTime() - new Date(openRow.checkIn).getTime();
+            if (elapsedMs >= 0 && elapsedMs < ATTEND_DEDUPE_WINDOW_MS) {
+              nextResult = {
+                action: "check_in",
+                deduplicated: true,
+                checkIn: openRow.checkIn,
+                checkOut: null,
+              };
+            } else {
+              const idx = attendance.findIndex((r) => r.id === openRow.id);
+              if (idx !== -1) {
+                attendance[idx] = { ...attendance[idx], checkOut: nowIso };
+              }
+              nextResult = {
+                action: "check_out",
+                checkIn: openRow.checkIn,
+                checkOut: nowIso,
+              };
+              saveState({ ...state, attendance });
             }
-            nextResult = {
-              action: "check_out",
-              checkIn: openRow.checkIn,
-              checkOut: nowIso,
-            };
-            saveState({ ...state, attendance });
-          }
-        } else {
-          const sinceClose = lastClosed?.checkOut
-            ? now.getTime() - new Date(lastClosed.checkOut).getTime()
-            : Infinity;
-          if (sinceClose >= 0 && sinceClose < ATTEND_DEDUPE_WINDOW_MS && lastClosed) {
-            nextResult = {
-              action: "check_out",
-              deduplicated: true,
-              checkIn: lastClosed.checkIn,
-              checkOut: lastClosed.checkOut,
-            };
           } else {
-            attendance.unshift({
-              id: generateId("att"),
-              studentId: student.id,
-              attendanceDate: dateISO,
-              checkIn: nowIso,
-              checkOut: null,
-              source: "qr",
-            });
-            saveState({ ...state, attendance });
-            nextResult = {
-              action: "check_in",
-              checkIn: nowIso,
-              checkOut: null,
-            };
+            const sinceClose = lastClosed?.checkOut
+              ? now.getTime() - new Date(lastClosed.checkOut).getTime()
+              : Infinity;
+            if (sinceClose >= 0 && sinceClose < ATTEND_DEDUPE_WINDOW_MS && lastClosed) {
+              nextResult = {
+                action: "check_out",
+                deduplicated: true,
+                checkIn: lastClosed.checkIn,
+                checkOut: lastClosed.checkOut,
+              };
+            } else {
+              attendance.unshift({
+                id: generateId("att"),
+                studentId: student.id,
+                attendanceDate: dateISO,
+                checkIn: nowIso,
+                checkOut: null,
+                source: "qr",
+              });
+              saveState({ ...state, attendance });
+              nextResult = {
+                action: "check_in",
+                checkIn: nowIso,
+                checkOut: null,
+              };
+            }
           }
-        }
 
-        setResult(nextResult);
-        setPhase("success");
-        onAttendanceUpdated();
-        handlingRef.current = false;
-        return;
+          setResult(nextResult);
+          setPhase("success");
+          onAttendanceUpdatedRef.current();
+          handlingRef.current = false;
+          return;
+        } catch {
+          setPhase("error");
+          setErrorMsg(
+            isHi
+              ? "Demo attendance update nahi ho saki. Dobara try karein."
+              : "Could not update demo attendance. Please try again."
+          );
+          handlingRef.current = false;
+          return;
+        }
       }
 
       try {
@@ -266,7 +297,7 @@ export function PortalQrScannerModal({
           checkOut: json.checkOut,
         });
         setPhase("success");
-        onAttendanceUpdated();
+        onAttendanceUpdatedRef.current();
       } catch {
         setPhase("error");
         setErrorMsg(
@@ -278,11 +309,33 @@ export function PortalQrScannerModal({
         handlingRef.current = false;
       }
     },
-    [expectedJoinCode, isDemo, isHi, libraryName, onAttendanceUpdated, stopCamera, token]
+    [expectedJoinCode, isDemo, isHi, libraryName, stopCamera, token]
+  );
+
+  const handleDecodedValue = useCallback(
+    async (raw: string): Promise<boolean> => {
+      const trimmed = raw.trim();
+      if (!trimmed) return false;
+      const parsed = parseAttendanceQrValue(trimmed);
+      if (!parsed) {
+        stopCamera();
+        setPhase("error");
+        setErrorMsg(
+          isHi
+            ? "Ye SeatSetu library ka attendance QR nahi hai. Sahi poster QR scan karein."
+            : "This is not a SeatSetu attendance QR code. Please scan the library poster QR."
+        );
+        return true;
+      }
+      await submitAttendance(parsed.joinCode, parsed.attendanceCode);
+      return true;
+    },
+    [isHi, stopCamera, submitAttendance]
   );
 
   const startScanner = useCallback(async () => {
     stopCamera();
+    const sessionId = scanSessionRef.current;
     handlingRef.current = false;
     setErrorMsg("");
     setResult(null);
@@ -296,21 +349,17 @@ export function PortalQrScannerModal({
       return;
     }
 
+    // Prefer native BarcodeDetector when available; otherwise fall back to jsQR.
+    let detector: BarcodeDetectorLike | null = null;
     const BarcodeDetectorCtor = (
       window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
     ).BarcodeDetector;
-
-    if (!BarcodeDetectorCtor) {
-      setPhase("unsupported");
-      return;
-    }
-
-    let detector: BarcodeDetectorLike;
-    try {
-      detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
-    } catch {
-      setPhase("unsupported");
-      return;
+    if (BarcodeDetectorCtor) {
+      try {
+        detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+      } catch {
+        detector = null;
+      }
     }
 
     setPhase("starting");
@@ -319,6 +368,10 @@ export function PortalQrScannerModal({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
+      if (sessionId !== scanSessionRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const videoEl = videoRef.current;
@@ -328,45 +381,134 @@ export function PortalQrScannerModal({
       }
       videoEl.srcObject = stream;
       await videoEl.play();
-      setPhase("scanning");
+      if (sessionId !== scanSessionRef.current) {
+        return;
+      }
 
-      const scanLoop = async () => {
-        if (!streamRef.current || !videoRef.current || handlingRef.current) {
+      if (detector) {
+        setPhase("scanning");
+        const activeDetector = detector;
+        const scanLoop = async () => {
+          if (
+            sessionId !== scanSessionRef.current ||
+            !streamRef.current ||
+            !videoRef.current ||
+            handlingRef.current
+          ) {
+            return;
+          }
+          try {
+            if (videoRef.current.readyState >= 2) {
+              const barcodes = await activeDetector.detect(videoRef.current);
+              if (sessionId !== scanSessionRef.current) {
+                return;
+              }
+              for (const bc of barcodes) {
+                if (bc.rawValue && (await handleDecodedValue(bc.rawValue))) {
+                  return;
+                }
+              }
+            }
+          } catch {
+            // ignore transient frame decode errors
+          }
+          if (sessionId !== scanSessionRef.current) {
+            return;
+          }
+          rafRef.current = window.requestAnimationFrame(() => {
+            void scanLoop();
+          });
+        };
+
+        rafRef.current = window.requestAnimationFrame(() => {
+          void scanLoop();
+        });
+        return;
+      }
+
+      // Lazy-load jsQR only when BarcodeDetector is unavailable (e.g., iOS Safari / Firefox).
+      let jsQr = jsQrRef.current;
+      if (!jsQr) {
+        try {
+          const mod = await import("jsqr");
+          jsQr =
+            typeof mod.default === "function"
+              ? mod.default
+              : (mod as unknown as JsQrFn);
+          jsQrRef.current = jsQr;
+        } catch {
+          if (sessionId !== scanSessionRef.current) return;
+          stopCamera();
+          setPhase("unsupported");
+          return;
+        }
+      }
+      if (sessionId !== scanSessionRef.current) {
+        return;
+      }
+
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement("canvas");
+      }
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) {
+        stopCamera();
+        setPhase("unsupported");
+        return;
+      }
+
+      setPhase("scanning");
+      const activeJsQr = jsQr;
+
+      const scanWithJsQr = async () => {
+        if (
+          sessionId !== scanSessionRef.current ||
+          !streamRef.current ||
+          !videoRef.current ||
+          handlingRef.current
+        ) {
           return;
         }
         try {
-          if (videoRef.current.readyState >= 2) {
-            const barcodes = await detector.detect(videoRef.current);
-            for (const bc of barcodes) {
-              const raw = bc.rawValue?.trim();
-              if (!raw) continue;
-              const parsed = parseAttendanceQrValue(raw);
-              if (!parsed) {
-                stopCamera();
-                setPhase("error");
-                setErrorMsg(
-                  isHi
-                    ? "Ye SeatSetu library ka attendance QR nahi hai. Sahi poster QR scan karein."
-                    : "This is not a SeatSetu attendance QR code. Please scan the library poster QR."
-                );
-                return;
-              }
-              await submitAttendance(parsed.joinCode, parsed.attendanceCode);
+          const video = videoRef.current;
+          if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+            const targetW = Math.min(video.videoWidth, JSQR_MAX_WIDTH);
+            const targetH = Math.max(
+              1,
+              Math.round(video.videoHeight * (targetW / video.videoWidth))
+            );
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+            ctx.drawImage(video, 0, 0, targetW, targetH);
+            const imageData = ctx.getImageData(0, 0, targetW, targetH);
+            const code = activeJsQr(imageData.data, targetW, targetH, {
+              inversionAttempts: "dontInvert",
+            });
+            if (code?.data && (await handleDecodedValue(code.data))) {
               return;
             }
           }
         } catch {
           // ignore transient frame decode errors
         }
-        rafRef.current = window.requestAnimationFrame(() => {
-          void scanLoop();
-        });
+        if (sessionId !== scanSessionRef.current) {
+          return;
+        }
+        timeoutRef.current = window.setTimeout(() => {
+          void scanWithJsQr();
+        }, JSQR_SCAN_INTERVAL_MS);
       };
 
-      rafRef.current = window.requestAnimationFrame(() => {
-        void scanLoop();
-      });
+      timeoutRef.current = window.setTimeout(() => {
+        void scanWithJsQr();
+      }, JSQR_SCAN_INTERVAL_MS);
     } catch (err: unknown) {
+      if (sessionId !== scanSessionRef.current) {
+        return;
+      }
       stopCamera();
       const name =
         typeof err === "object" && err !== null && "name" in err
@@ -383,18 +525,22 @@ export function PortalQrScannerModal({
         );
       }
     }
-  }, [isHi, stopCamera, submitAttendance]);
+  }, [handleDecodedValue, isHi, stopCamera]);
+
+  useEffect(() => {
+    startScannerRef.current = startScanner;
+  }, [startScanner]);
 
   useEffect(() => {
     if (!open) {
       stopCamera();
       return;
     }
-    void startScanner();
+    void startScannerRef.current();
     return () => {
       stopCamera();
     };
-  }, [open, startScanner, stopCamera]);
+  }, [open, stopCamera]);
 
   function handleDemoSimulate() {
     const state = loadState();
@@ -536,7 +682,7 @@ export function PortalQrScannerModal({
           </div>
         )}
 
-        {/* Browser does not support BarcodeDetector */}
+        {/* Camera API unavailable / scanner fallback unavailable */}
         {phase === "unsupported" && (
           <div className="space-y-3 rounded-2xl border border-[#E7E2D9] bg-[#FAF7F2] p-4 text-xs text-[#44403C]">
             <div className="flex items-start gap-2.5">

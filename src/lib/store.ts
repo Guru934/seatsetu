@@ -1,6 +1,7 @@
 import { DEMO_JOIN_CODE } from "./join-utils";
 import { getDemoStaticAttendanceCode } from "./attendance";
 import { resolveMonthlyDueDate, todayISO } from "./date";
+import { clearReviewStateForTokens } from "./review-prompt";
 import { createSeedState } from "./seed";
 import { AppState, Block, SeatRow, ShiftConfig } from "./types";
 
@@ -20,6 +21,36 @@ export function isDemoDirty(): boolean {
 function writeFreshSeed(): AppState {
   const seed = createSeedState();
   try {
+    const demoTokens: string[] = [];
+    const existingRaw = window.localStorage.getItem(STORAGE_KEY);
+    if (existingRaw) {
+      try {
+        const parsed = JSON.parse(existingRaw) as {
+          students?: Array<{ id?: unknown; portalToken?: unknown }>;
+        };
+        if (Array.isArray(parsed.students)) {
+          for (const st of parsed.students) {
+            if (
+              typeof st?.portalToken === "string" &&
+              st.portalToken.startsWith("demo-token-")
+            ) {
+              demoTokens.push(st.portalToken);
+            } else if (typeof st?.id === "string") {
+              demoTokens.push(`demo-token-${st.id}`);
+            }
+          }
+        }
+      } catch {
+        // ignore invalid prior JSON
+      }
+    }
+    for (const st of seed.students) {
+      const token = st.portalToken || `demo-token-${st.id}`;
+      if (token.startsWith("demo-token-")) {
+        demoTokens.push(token);
+      }
+    }
+    clearReviewStateForTokens(demoTokens);
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
     window.localStorage.setItem(DEMO_DATE_KEY, todayISO());
     window.localStorage.removeItem(DEMO_DIRTY_KEY);
@@ -135,6 +166,12 @@ export function loadState(): AppState {
     if (!isValidAppState(parsed)) {
       return writeFreshSeed();
     }
+    const dirty = isDemoDirty();
+    let fallbackSeed: AppState | null = null;
+    const getFallbackSeed = (): AppState => {
+      if (!fallbackSeed) fallbackSeed = createSeedState();
+      return fallbackSeed;
+    };
     return {
       ...parsed,
       settings: {
@@ -150,7 +187,9 @@ export function loadState(): AppState {
         googleReviewUrl:
           typeof parsed.settings.googleReviewUrl === "string"
             ? parsed.settings.googleReviewUrl
-            : undefined,
+            : dirty
+            ? undefined
+            : getFallbackSeed().settings.googleReviewUrl,
         noticeText:
           typeof parsed.settings.noticeText === "string"
             ? parsed.settings.noticeText

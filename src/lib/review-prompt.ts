@@ -36,9 +36,25 @@ export function getReviewDismissedAtKey(token: string): string {
   return `seatsetu_review_dismissed_at:${buildReviewStorageScope(token)}`;
 }
 
-export function isReviewHiddenLocally(token: string, now = Date.now()): boolean {
+export interface ReviewHiddenOptions {
+  /**
+   * Ignore the Phase 34 global legacy key (`seatsetu_review_dismissed`).
+   * Used only for demo portals so a prior global dismiss never blocks demo QA,
+   * while real (non-demo) student portals keep legacy permanent dismiss intact.
+   */
+  ignoreLegacyGlobal?: boolean;
+}
+
+export function isReviewHiddenLocally(
+  token: string,
+  now = Date.now(),
+  options: ReviewHiddenOptions = {}
+): boolean {
   try {
-    if (localStorage.getItem(LEGACY_REVIEW_DISMISSED_KEY) === "1") {
+    if (
+      !options.ignoreLegacyGlobal &&
+      localStorage.getItem(LEGACY_REVIEW_DISMISSED_KEY) === "1"
+    ) {
       return true;
     }
     if (localStorage.getItem(getReviewDoneKey(token)) === "1") {
@@ -51,6 +67,21 @@ export function isReviewHiddenLocally(token: string, now = Date.now()): boolean 
     return now - dismissedAt < REVIEW_DISMISS_MS;
   } catch {
     return false;
+  }
+}
+
+export function clearReviewStateForTokens(tokens: string[]): void {
+  try {
+    const seen = new Set<string>();
+    for (const raw of tokens) {
+      const token = raw.trim();
+      if (!token || seen.has(token)) continue;
+      seen.add(token);
+      localStorage.removeItem(getReviewDoneKey(token));
+      localStorage.removeItem(getReviewDismissedAtKey(token));
+    }
+  } catch {
+    // ignore storage errors
   }
 }
 
