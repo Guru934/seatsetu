@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2026-12-31 — Phase 26 complete: browser retest fixes (6 items, EN/Hinglish) (agy)
+- **Changes**:
+  1. **Seat picker reasons tied strictly to selected seat (`src/components/demo/VisualSeatPicker.tsx`)**:
+     - Amber `"Suggested:"` badge & reasons now appear **only** when the selected/draft seat is the actual top suggestion (`seatId === topSuggestedSeatId`).
+     - When a user selects a different seat (e.g., Seat 8 instead of Seat 6), both the form summary card and picker footer clearly label it `"Yeh aapki chuni seat hai"` / `"Your selected seat"` and show only that seat's own matching reasons (never stale reasons from another seat).
+  2. **Staff Dashboard greeting & Reports permission guard (`src/components/demo/DashboardView.tsx`, `src/components/demo/AlertsCard.tsx`, `src/components/demo/DemoApp.tsx`)**:
+     - Passed `actorName` and `isOwner` to `DashboardView` so staff (e.g., Anjali) see their own name in the greeting instead of the owner's name.
+     - Without `reports` permission, aggregate collection/due `₹` totals are hidden on the `Due This Week` KPI card, `Overdue` banner, and `AlertsCard` (count remains visible for Fees workflow). Join Requests remains governed by `admission` permission.
+  3. **Shift availability overlap note (`src/components/demo/DashboardView.tsx`)**:
+     - Added concise note under shift cards: `"Note: Full Day wale students dono shifts (Morning & Evening) me ginay jate hain."` / `"Note: Full Day students count in both Morning & Evening shifts."`
+  4. **Single Cancel in nested visual seat picker (`src/components/Modal.tsx`, `src/components/demo/VisualSeatPicker.tsx`)**:
+     - Added optional `zIndexClass`, `backdropClassName`, and `hideCloseButton` props to `Modal`.
+     - Picker sheet renders cleanly above the form (`z-[60]`, darker backdrop, single `Cancel` button in footer) so closing the picker always returns to the form with zero duplicate Cancel buttons peeking through.
+  5. **No default BPSC exam bias in Add Student (`src/components/demo/StudentFormModal.tsx`, `src/lib/auto-assign.ts`, `src/components/demo/DemoApp.tsx`)**:
+     - `examTarget` now starts empty (`""` — `"Abhi chuna nahi (optional)"` / `"Not selected (optional)"`) instead of defaulting to `"BPSC"`.
+     - `suggestSeats` skips `same_exam_nearby` when `examTarget` is empty or `"Other"`; Enquiry admission omits `"Other"` when prefilling the form.
+  6. **Visible Demo Reset & Landing student count alignment (`src/components/demo/DemoApp.tsx`, `src/lib/i18n.ts`)**:
+     - Added a prominent `"Demo reset karein"` / `"Reset demo data"` button directly in the demo header (desktop) and mobile demo sub-bar (plus More menu) so test data can be cleared back to seed state in one tap.
+     - Updated landing CTA copy from hardcoded `"32 students"` to `"sample students"` (EN/Hinglish) so it never mismatches demo sessions.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors).
+- **Dependencies**: none added. No deploy/push performed.
+- **Files touched**: `src/components/demo/VisualSeatPicker.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/AlertsCard.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/Modal.tsx`, `src/lib/auto-assign.ts`, `src/lib/i18n.ts`, `docs/PROGRESS.md`.
+- **Next**: Muse reviews git diff & retests all 6 fixes in browser, then deploys & pushes.
+
+---
+
 ## 2026-12-31 — Phase 25 complete: Dashboard top Join Requests & Payment Claims cards + remove unused Kiosk PIN UI (agy)
 - **Changes**:
   1. **Dashboard top action cards (`src/components/demo/DashboardView.tsx`, `src/lib/i18n.ts`)**:

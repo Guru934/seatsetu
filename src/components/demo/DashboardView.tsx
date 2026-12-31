@@ -42,6 +42,8 @@ import { AlertsCard } from "./AlertsCard";
 interface DashboardViewProps {
   state: AppState;
   subscriptionSummary?: SubscriptionSummary | null;
+  actorName?: string;
+  isOwner?: boolean;
   canAdmission?: boolean;
   canFees?: boolean;
   canReports?: boolean;
@@ -63,6 +65,8 @@ interface DashboardViewProps {
 export function DashboardView({
   state,
   subscriptionSummary,
+  actorName,
+  isOwner = true,
   canAdmission = true,
   canFees = true,
   canReports = true,
@@ -133,7 +137,9 @@ export function DashboardView({
     .sort((a, b) => b.paidDate.localeCompare(a.paidDate))
     .slice(0, 5);
 
-  const greetingName = settings.ownerName?.split(" ")[0] || "Owner";
+  const greetingName =
+    actorName?.trim().split(" ")[0] ||
+    (isOwner ? settings.ownerName?.split(" ")[0] || "Owner" : "Staff");
 
   const attendanceRecords = state.attendance ?? [];
   let insideNowCount = 0;
@@ -302,8 +308,18 @@ export function DashboardView({
               {allDueThisWeekCount}
             </p>
             <p className="mt-1 text-xs text-[#92400E]">
-              {formatINR(allDueThisWeekAmount)}
-              {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
+              {canReports ? (
+                <>
+                  {formatINR(allDueThisWeekAmount)}
+                  {overdueCount > 0 ? ` · ${t.dashboard.overdueCountSuffix(overdueCount)}` : ""}
+                </>
+              ) : overdueCount > 0 ? (
+                t.dashboard.overdueCountSuffix(overdueCount)
+              ) : lang === "hinglish" ? (
+                "Is hafte due"
+              ) : (
+                "Due this week"
+              )}
             </p>
           </div>
         )}
@@ -330,8 +346,9 @@ export function DashboardView({
           pendingJoinCount={0}
           pendingClaimsCount={0}
           overdueCount={canFees ? overdueCount : 0}
-          overdueAmount={canFees ? overdueAmount : 0}
+          overdueAmount={canFees && canReports ? overdueAmount : 0}
           dueSoonCount={canFees ? dueSoonCount : 0}
+          showAmount={canReports}
           subscriptionSummary={subscriptionSummary}
           onNavigate={onNavigate}
         />
@@ -430,6 +447,11 @@ export function DashboardView({
             );
           })}
         </div>
+        <p className="mt-2.5 text-[11px] text-[#57534E]">
+          {lang === "hinglish"
+            ? "Note: Full Day wale students dono shifts (Morning & Evening) me ginay jate hain."
+            : "Note: Full Day students count in both Morning & Evening shifts."}
+        </p>
       </div>
 
       {/* Overdue Alert Banner (strictly fees permission) */}
@@ -442,10 +464,14 @@ export function DashboardView({
               </div>
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold text-[#881337]">
-                  {t.dashboard.overdueBannerTitle(
-                    overdueStudents.length,
-                    formatINR(overdueAmount)
-                  )}
+                  {canReports
+                    ? t.dashboard.overdueBannerTitle(
+                        overdueStudents.length,
+                        formatINR(overdueAmount)
+                      )
+                    : lang === "hinglish"
+                    ? `${overdueStudents.length} student ki fees overdue hai`
+                    : `${overdueStudents.length} ${overdueStudents.length === 1 ? "student" : "students"} overdue`}
                 </h2>
                 <p className="text-xs text-[#9F1239]">
                   {t.dashboard.overdueBannerSub}

@@ -174,7 +174,7 @@ const EN = {
     tryDemoLink: "Or explore the live demo first",
     ctaTitle: "See how your library looks in under five minutes",
     ctaSubtitle:
-      "The public demo comes pre-loaded with 40 seats, 32 students, shifts, payments, and an enquiry register so you can test every workflow safely.",
+      "The public demo comes pre-loaded with 40 seats, sample students, shifts, payments, and an enquiry register so you can test every workflow safely.",
     ctaButton: "Open live demo",
     footerTagline:
       "Simple seat management software for self-study libraries by Gps Labs.",
@@ -1218,7 +1218,7 @@ const HINGLISH: TranslationDict = {
     retry: "Dobara try karein",
     logout: "Logout",
     reset: "Reset",
-    resetDemo: "Demo data reset karein",
+    resetDemo: "Demo reset karein",
     landingPage: "Home",
     more: "More",
     dismiss: "Hatayein",
@@ -1374,7 +1374,7 @@ const HINGLISH: TranslationDict = {
     tryDemoLink: "Pehle demo try karein",
     ctaTitle: "5 minute me dekho aapki library kaisi dikhegi",
     ctaSubtitle:
-      "Demo me 40 seats, 32 students, shifts, payments aur enquiry register pehle se daali hui hai — aaram se click karke try karo.",
+      "Demo me 40 seats, sample students, shifts, payments aur enquiry register pehle se daali hui hai — aaram se click karke try karo.",
     ctaButton: "Live Demo Kholein",
     footerTagline: "Gps Labs ka simple seat management app self-study libraries ke liye.",
     footerLocation: "Made in Patna · Libraries har jagah",

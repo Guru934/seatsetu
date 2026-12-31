@@ -1737,6 +1737,16 @@ return (
                 ))}
               </select>
             )}
+            {!isLive && (
+              <button
+                type="button"
+                onClick={handleResetDemo}
+                className="hidden min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-xs font-semibold text-[#44403C] transition hover:bg-[#F4EFE6] hover:text-[#1C1917] sm:inline-flex"
+              >
+                <IconRefresh className="h-3.5 w-3.5" />
+                {t.common.resetDemo}
+              </button>
+            )}
             <LanguageToggle compact />
             <Link
               href="/"
@@ -1747,25 +1757,41 @@ return (
           </div>
         </header>
 
-        {/* Mobile Demo View-as Switcher (keeps top header library name readable on narrow phones) */}
-        {!isLive && activeDemoStaff.length > 0 && (
-          <div className="flex items-center justify-between gap-2 border-b border-[#E7E2D9] bg-[#F4EFE6]/70 px-4 py-1.5 sm:hidden">
-            <span className="text-[11px] font-medium text-[#57534E]">
-              {t.staff.viewAsLabel}
-            </span>
-            <select
-              aria-label={t.staff.viewAsLabel}
-              value={demoViewAs}
-              onChange={(e) => setDemoViewAs(e.target.value)}
-              className="min-h-[30px] max-w-[210px] rounded-lg border border-[#D6CFC2] bg-white px-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+        {/* Mobile Demo View-as Switcher + Reset button (keeps top header readable on narrow phones) */}
+        {!isLive && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2D9] bg-[#F4EFE6]/70 px-4 py-1.5 sm:hidden">
+            {activeDemoStaff.length > 0 ? (
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 text-[11px] font-medium text-[#57534E]">
+                  {t.staff.viewAsLabel}
+                </span>
+                <select
+                  aria-label={t.staff.viewAsLabel}
+                  value={demoViewAs}
+                  onChange={(e) => setDemoViewAs(e.target.value)}
+                  className="min-h-[30px] max-w-[165px] rounded-lg border border-[#D6CFC2] bg-white px-2 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+                >
+                  <option value="owner">{t.staff.roleOwner}</option>
+                  {activeDemoStaff.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({t.staff.roleStaff})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <span className="text-[11px] font-medium text-[#57534E]">
+                {t.nav.demoBadge}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D6CFC2] bg-white px-2.5 text-[11px] font-semibold text-[#44403C] transition hover:bg-[#FAF7F2]"
             >
-              <option value="owner">{t.staff.roleOwner}</option>
-              {activeDemoStaff.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({t.staff.roleStaff})
-                </option>
-              ))}
-            </select>
+              <IconRefresh className="h-3 w-3" />
+              {t.common.resetDemo}
+            </button>
           </div>
         )}
 
@@ -1784,6 +1810,8 @@ return (
             <DashboardView
               state={state}
               subscriptionSummary={effectiveSubscriptionSummary}
+              actorName={effectiveActor.name}
+              isOwner={isOwner}
               canAdmission={canAdmission}
               canFees={canFees}
               canReports={canReports}
@@ -1890,7 +1918,10 @@ return (
                   phone: entry.phone,
                   shift: entry.preferredShift,
                   monthlyFee: entry.budgetFee,
-                  examTarget: entry.examTarget,
+                  examTarget:
+                    entry.examTarget && entry.examTarget !== "Other"
+                      ? entry.examTarget
+                      : undefined,
                   gender: entry.gender,
                   notes: entry.notes,
                 });
@@ -2263,7 +2294,7 @@ return (
                 className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#44403C]"
               >
                 <IconRefresh className="h-4 w-4" />
-                {t.common.reset}
+                {t.common.resetDemo}
               </button>
             )}
           </div>

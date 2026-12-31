@@ -154,6 +154,8 @@ export function VisualSeatPicker({
 
   const isSelectedTopSuggested =
     Boolean(value) && value === topSuggestedSeatId;
+  const isDraftTopSuggested =
+    Boolean(draftSeatId) && draftSeatId === topSuggestedSeatId;
 
   const cellMap = useMemo(() => {
     const map = new Map<number, SeatPickerCellInfo>();
@@ -498,11 +500,12 @@ export function VisualSeatPicker({
         </div>
       </div>
 
-      {/* Smart suggestion reasons */}
-      {showSuggestionChip &&
-        !hasConflict &&
+      {/* Smart suggestion / selected seat reason card */}
+      {showSuggestionChip && !hasConflict && value && selectedContext && (
+        isSelectedTopSuggested &&
         activeSuggestion &&
-        activeSuggestion.reasons.length > 0 && (
+        activeSuggestion.seatId === value &&
+        activeSuggestion.reasons.length > 0 ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-[#78350F]">
             <IconSparkle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
             <span className="font-semibold">
@@ -517,7 +520,29 @@ export function VisualSeatPicker({
               </span>
             ))}
           </div>
-        )}
+        ) : !isSelectedTopSuggested ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4]/70 px-3 py-2 text-[11px] text-[#134E4A]">
+            <span className="font-semibold">
+              {isHi ? "Yeh aapki chuni seat hai" : "Your selected seat"}
+              {activeSuggestion &&
+              activeSuggestion.seatId === value &&
+              activeSuggestion.reasons.length > 0
+                ? ":"
+                : ""}
+            </span>
+            {activeSuggestion &&
+              activeSuggestion.seatId === value &&
+              activeSuggestion.reasons.map((r, i) => (
+                <span
+                  key={i}
+                  className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-[#115E59] ring-1 ring-[#CCE3DF]"
+                >
+                  {formatSuggestionReason(t, r)}
+                </span>
+              ))}
+          </div>
+        ) : null
+      )}
 
       {/* Gender / section warnings */}
       {!hasConflict && warnings.length > 0 && (
@@ -536,6 +561,9 @@ export function VisualSeatPicker({
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         maxWidthClass="max-w-2xl"
+        zIndexClass="z-[60]"
+        backdropClassName="bg-[#1C1917]/70 backdrop-blur-[2px]"
+        hideCloseButton
         title={isHi ? `Seat chunein · ${shiftLabel}` : `Pick seat · ${shiftLabel}`}
         subtitle={`${shiftTime} · ${totalFree} ${
           isHi ? "seat khaali" : "seats available"
@@ -651,8 +679,14 @@ export function VisualSeatPicker({
                     {formatSeatContextLine(draftContext, settings, lang)}
                   </span>
                 </div>
-                {draftSuggestion && draftSuggestion.reasons.length > 0 && (
+                {isDraftTopSuggested &&
+                draftSuggestion &&
+                draftSuggestion.seatId === draftSeatId &&
+                draftSuggestion.reasons.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] font-semibold text-amber-900">
+                      {t.autoAssign.suggestedBadge}:
+                    </span>
                     {draftSuggestion.reasons.slice(0, 3).map((r, i) => (
                       <span
                         key={i}
@@ -662,6 +696,27 @@ export function VisualSeatPicker({
                         {formatSuggestionReason(t, r)}
                       </span>
                     ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] font-semibold text-[#115E59]">
+                      {isHi ? "Yeh aapki chuni seat hai" : "Your selected seat"}
+                      {draftSuggestion &&
+                      draftSuggestion.seatId === draftSeatId &&
+                      draftSuggestion.reasons.length > 0
+                        ? ":"
+                        : ""}
+                    </span>
+                    {draftSuggestion &&
+                      draftSuggestion.seatId === draftSeatId &&
+                      draftSuggestion.reasons.slice(0, 3).map((r, i) => (
+                        <span
+                          key={i}
+                          className="rounded-full bg-[#EEF6F4] px-2 py-0.5 text-[10px] font-medium text-[#115E59] ring-1 ring-[#CCE3DF]"
+                        >
+                          {formatSuggestionReason(t, r)}
+                        </span>
+                      ))}
                   </div>
                 )}
               </>

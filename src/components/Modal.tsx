@@ -11,6 +11,9 @@ interface ModalProps {
   subtitle?: string;
   children: React.ReactNode;
   maxWidthClass?: string;
+  zIndexClass?: string;
+  backdropClassName?: string;
+  hideCloseButton?: boolean;
 }
 
 const modalStack: number[] = [];
@@ -23,6 +26,9 @@ export function Modal({
   subtitle,
   children,
   maxWidthClass = "max-w-lg",
+  zIndexClass = "z-50",
+  backdropClassName = "bg-[#1C1917]/45 backdrop-blur-[1px]",
+  hideCloseButton = false,
 }: ModalProps) {
   const { t } = useLanguage();
 
@@ -54,7 +60,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1C1917]/45 p-0 backdrop-blur-[1px] sm:items-center sm:p-4"
+      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center ${backdropClassName} p-0 sm:items-center sm:p-4`}
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -80,14 +86,16 @@ export function Modal({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#57534E] transition hover:bg-[#F4EFE6] hover:text-[#1C1917]"
-            aria-label={t.common.closeModal}
-          >
-            <IconX className="h-5 w-5" />
-          </button>
+          {!hideCloseButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#57534E] transition hover:bg-[#F4EFE6] hover:text-[#1C1917]"
+              aria-label={t.common.closeModal}
+            >
+              <IconX className="h-5 w-5" />
+            </button>
+          )}
         </div>
         <div
           className="p-5 sm:p-6"

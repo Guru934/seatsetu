@@ -12,6 +12,7 @@ interface AlertsCardProps {
   overdueCount: number;
   overdueAmount: number;
   dueSoonCount: number;
+  showAmount?: boolean;
   subscriptionSummary?: SubscriptionSummary | null;
   onNavigate: (tab: "requests" | "fees" | "settings") => void;
 }
@@ -22,10 +23,11 @@ export function AlertsCard({
   overdueCount,
   overdueAmount,
   dueSoonCount,
+  showAmount = true,
   subscriptionSummary,
   onNavigate,
 }: AlertsCardProps) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const showTrial =
     subscriptionSummary &&
     subscriptionSummary.status === "trial" &&
@@ -97,7 +99,11 @@ export function AlertsCard({
             <IconAlert className="h-4.5 w-4.5 shrink-0 text-rose-700" />
             <span className="min-w-0 flex-1 text-xs font-semibold text-[#881337]">
               {overdueCount > 0
-                ? t.alertsCard.overdueFees(overdueCount, formatINR(overdueAmount))
+                ? showAmount
+                  ? t.alertsCard.overdueFees(overdueCount, formatINR(overdueAmount))
+                  : lang === "hinglish"
+                  ? `${overdueCount} student ki fees overdue hai`
+                  : `${overdueCount} ${overdueCount === 1 ? "student" : "students"} with overdue fees`
                 : t.alertsCard.dueSoonFees(dueSoonCount)}
             </span>
           </button>

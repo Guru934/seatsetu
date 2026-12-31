@@ -72,7 +72,7 @@ export function StudentFormModal({
   const [monthlyFee, setMonthlyFee] = useState<string>("600");
   const [joinDate, setJoinDate] = useState<string>(todayISO());
   const [feeDueDate, setFeeDueDate] = useState<string>(addMonths(todayISO(), 1));
-  const [examTarget, setExamTarget] = useState<ExamTarget>("BPSC");
+  const [examTarget, setExamTarget] = useState<ExamTarget | "">("");
   const [examName, setExamName] = useState("");
   const [examDate, setExamDate] = useState("");
   const [gender, setGender] = useState<Gender | "">("");
@@ -114,7 +114,7 @@ export function StudentFormModal({
         {
           shift: defShift,
           gender: defGender,
-          examTarget: initialValues?.examTarget ?? "BPSC",
+          examTarget: initialValues?.examTarget || undefined,
           notes: initialValues?.notes,
         },
         settings,
@@ -135,7 +135,7 @@ export function StudentFormModal({
       setMonthlyFee(String(defFee));
       setJoinDate(today);
       setFeeDueDate(addMonths(today, 1));
-      setExamTarget(initialValues?.examTarget ?? "BPSC");
+      setExamTarget(initialValues?.examTarget ?? "");
       setExamName("");
       setExamDate("");
       setGender(defGender ?? "");
@@ -154,7 +154,7 @@ export function StudentFormModal({
         {
           shift,
           gender: gender || undefined,
-          examTarget,
+          examTarget: examTarget || undefined,
           notes,
           excludeStudentId: editingStudent?.id,
         },
@@ -264,7 +264,7 @@ export function StudentFormModal({
         monthlyFee: Math.round(fee),
         joinDate,
         feeDueDate: resolveMonthlyDueDate(joinDate, feeDueDate),
-        examTarget,
+        examTarget: (examTarget || "Other") as ExamTarget,
         examName: examName.trim() || undefined,
         examDate: examDate.trim() || undefined,
         dailyGoalMinutes: editingStudent?.dailyGoalMinutes,
@@ -406,9 +406,12 @@ export function StudentFormModal({
             </label>
             <select
               value={examTarget}
-              onChange={(e) => setExamTarget(e.target.value as ExamTarget)}
+              onChange={(e) => setExamTarget(e.target.value as ExamTarget | "")}
               className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
             >
+              <option value="">
+                {isHi ? "Abhi chuna nahi (optional)" : "Not selected (optional)"}
+              </option>
               {EXAM_TARGETS.map((ex) => (
                 <option key={ex} value={ex}>
                   {ex}

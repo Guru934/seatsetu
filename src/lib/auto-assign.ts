@@ -289,8 +289,8 @@ export function suggestSeats(
         }
       }
 
-      // (d) Same exam/course proximity
-      if (criteria.examTarget) {
+      // (d) Same exam/course proximity (skip unspecified / "Other")
+      if (criteria.examTarget && criteria.examTarget !== "Other") {
         const neighbors = getRowNeighborStudents(block, seatNumber, filteredStudents);
         const sameExam = neighbors.filter(
           (n) => n.examTarget === criteria.examTarget
