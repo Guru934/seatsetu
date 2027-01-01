@@ -51,7 +51,10 @@ interface SettingsViewProps {
     name: string;
     email: string;
     permissions: StaffPermissions;
-  }) => void;
+  }) => Promise<{ ok: boolean; emailSent: boolean; staff?: StaffMember; error?: string }>;
+  onResendStaffInvite?: (
+    staff: StaffMember
+  ) => Promise<{ ok: boolean; error?: string }>;
   onUpdateStaff?: (
     staffId: string,
     patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
@@ -93,6 +96,7 @@ export function SettingsView({
   libraryId,
   onUpdateSettings,
   onAddStaff,
+  onResendStaffInvite,
   onUpdateStaff,
   onRemoveStaff,
   subscriptionPlan,
@@ -651,6 +655,7 @@ export function SettingsView({
         <StaffManagementCard
           staff={state.staff ?? []}
           onAddStaff={onAddStaff}
+          onResendInvite={onResendStaffInvite}
           onUpdateStaff={onUpdateStaff}
           onRemoveStaff={onRemoveStaff}
         />

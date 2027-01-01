@@ -1155,7 +1155,7 @@ const EN = {
     emailLabel: "Email address",
     emailPlaceholder: "staff@gmail.com",
     emailHint:
-      "When they sign up or log in with this email (Email or Google), they are automatically linked to your library.",
+      "We will send an invite email with a link to set their password. When they log in (Email or Google), your library connects automatically.",
     permissionsLabel: "Permissions",
     permAdmission: "Admission",
     permAdmissionDesc: "Add/edit students, approve/reject join requests, enquiry register",
@@ -1166,6 +1166,14 @@ const EN = {
     permReports: "Reports",
     permReportsDesc: "View reports & collection amounts (hidden if unchecked)",
     inviteBtn: "Send invite",
+    resendBtn: "Resend invite",
+    resendingBtn: "Sending...",
+    inviteSentBanner: (name: string, email: string) =>
+      `Invite email sent to ${name} (${email}). Ask them to check spam if not received, or tap Resend invite.`,
+    inviteFailedBanner: (name: string, email: string) =>
+      `${name} was added, but the email to ${email} could not be sent. Tap Resend invite to try again.`,
+    toastInviteSent: (email: string) => `Invite email sent to ${email}.`,
+    toastInviteFailed: (msg: string) => `Could not send invite email: ${msg}`,
     saveChangesBtn: "Save permissions",
     emptyState: "No staff members added yet.",
     statusInvited: "Invited",
@@ -2358,7 +2366,7 @@ const HINGLISH: TranslationDict = {
     emailLabel: "Email address",
     emailPlaceholder: "staff@gmail.com",
     emailHint:
-      "Jab staff is email se signup/login (Email ya Google) karega toh aapki library apne aap jud jayegi.",
+      "Staff ko invite email jayega jisme password set karne ka link hoga. Login (Email ya Google) karte hi aapki library apne aap jud jayegi.",
     permissionsLabel: "Permissions",
     permAdmission: "Admission",
     permAdmissionDesc: "Students add/edit, join requests approve/reject, enquiry register",
@@ -2368,7 +2376,15 @@ const HINGLISH: TranslationDict = {
     permAttendanceDesc: "Manual check-in/out aur attendance dekhna",
     permReports: "Reports",
     permReportsDesc: "Reports & collection amounts dekhna (band ho toh chhup jayega)",
-    inviteBtn: "Invite jodein",
+    inviteBtn: "Invite bhejein",
+    resendBtn: "Dobara bhejein",
+    resendingBtn: "Bhej rahe hain...",
+    inviteSentBanner: (name: string, email: string) =>
+      `${name} (${email}) ko invite email bhej diya gaya hai. Na mile to spam check karne ko bolein ya "Dobara bhejein" dabayein.`,
+    inviteFailedBanner: (name: string, email: string) =>
+      `${name} staff list me jud gaye, par ${email} par email nahi ja paya. "Dobara bhejein" dabakar retry karein.`,
+    toastInviteSent: (email: string) => `Invite email bhej diya gaya: ${email}.`,
+    toastInviteFailed: (msg: string) => `Invite email nahi ja paya: ${msg}`,
     saveChangesBtn: "Permissions save karein",
     emptyState: "Abhi koi staff member add nahi hai.",
     statusInvited: "Invited",

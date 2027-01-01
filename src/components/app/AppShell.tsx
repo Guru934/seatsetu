@@ -19,6 +19,8 @@ import {
   deleteStudent,
   inviteStaffMember,
   loadAccessibleLibraries,
+  loadAttendance,
+  loadJoinRequests,
   loadLibraryStateById,
   OnboardingInput,
   recordManualCheckIn,
@@ -334,6 +336,39 @@ export function AppShell() {
         userId
           ? inviteStaffMember(supabase, libraryId, userId, input)
           : Promise.reject(new Error(t.appShell.sessionExpired)),
+      onSendStaffInviteEmail: async (staffId) => {
+        const sessionRes = await supabase.auth.getSession();
+        const accessToken = sessionRes.data.session?.access_token;
+        if (!accessToken) {
+          return { ok: false, error: t.appShell.sessionExpired };
+        }
+        const res = await fetch("/api/staff/invite", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ libraryId, staffId }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          return {
+            ok: false,
+            error: data.error || "Could not send invite email",
+          };
+        }
+        return { ok: true };
+      },
+      onRefreshLive: async () => {
+        const [joinRequests, attendance] = await Promise.all([
+          loadJoinRequests(supabase, libraryId),
+          loadAttendance(supabase, libraryId),
+        ]);
+        return { joinRequests, attendance };
+      },
       onUpdateStaff: (staffId, patch) =>
         updateStaffMember(supabase, libraryId, staffId, patch),
       onRemoveStaff: (staffId) =>

@@ -5,6 +5,35 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2027-01-01 — Phase 40 complete: full live test fixes (staff invite email, live polling, check-out guard UX, 3 polish fixes, agy)
+- **Changes**:
+  1. **Staff invite email & resend (`src/app/api/staff/invite/route.ts`, `src/app/api/staff/check-invite/route.ts`, `supabase/templates/invite.html`, `supabase/config.toml`, `src/components/demo/StaffManagementCard.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/components/auth/LoginView.tsx`, `src/lib/i18n.ts`)**:
+     - Added owner-authenticated `POST /api/staff/invite` route that verifies `is_library_owner` and reads `library.name`, `staff.name`, `staff.email` strictly from DB (never trusts caller payload). Calls `admin.auth.admin.inviteUserByEmail` with `invited_library_name` metadata and redirect to `/login?invite=1&library=...&email=...`; if the email already exists in Auth (resend or existing SeatSetu account), falls back cleanly to `resetPasswordForEmail` so a fresh password-set link goes out through Brevo SMTP.
+     - Added branded Hinglish template `supabase/templates/invite.html` (`"Aapko {{ .Data.invited_library_name }} me SeatSetu par staff banaya gaya hai"`) and wired `[auth.email.template.invite]` in `supabase/config.toml`.
+     - Added rate-limited `POST /api/staff/check-invite` returning only `{ invited: boolean }`. In `LoginView.tsx`, Sign Up tab checks invited status on email blur and **hides/skips required Library name** for invited staff. Invite link (`?invite=1` / `type=invite`) lands directly on password-set screen with a clear library invite banner.
+     - In `StaffManagementCard.tsx`, added inline invite-sent / invite-failed banner right after adding staff plus a **"Dobara bhejein" / "Resend invite"** button on both the banner and every `invited` staff row (with loading state).
+     - **Hosted Supabase / Brevo note**:
+       - Paste `supabase/templates/invite.html` (subject: `SeatSetu — Aapko staff invite mila hai`) into Supabase Dashboard → *Authentication → Email Templates → Invite user*.
+       - **Email sender display name** issue is a **Brevo SMTP setting** (not a code issue) — left untouched in code as requested.
+  2. **Live update polling (`src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`)**:
+     - Added lightweight 30-second background polling (`onRefreshLive` calling `loadJoinRequests` + `loadAttendance`) when tab is visible, plus immediate refresh on `visibilitychange` back to visible.
+     - Automatically refreshes Dashboard, Join Requests, Attendance, and pending join-request badges (sidebar, tablet rail, mobile More button) with zero page reload and no extra migration required.
+  3. **Check-out double-tap guard message (`src/components/attend/AttendCheckInPage.tsx`, `src/components/portal/PortalQrScannerModal.tsx`)**:
+     - Kept the 1-minute accidental double-tap guard so an entrance double-scan never immediately checks the student out.
+     - Replaced the confusing `"double-tap ignore kiya gaya"` / `"Already recorded"` wording with clear Hinglish/EN guidance:
+       - Right after check-in: `"Abhi-abhi check-in hua hai — thodi der (1 min) baad check-out karein."`
+       - Right after check-out: `"Abhi-abhi check-out hua hai — thodi der (1 min) baad dobara check-in karein."`
+  4. **Small fixes**:
+     - **(a) Signup success banner (`src/components/auth/LoginView.tsx`)**: Cleared `info` state when switching between Sign In and Sign Up tabs so the confirmation banner does not linger on Sign Up.
+     - **(b) Settings reload Attendance QR (`src/components/demo/AttendanceQrCard.tsx`)**: Cached resolved `{ joinCode, code }` in `sessionStorage` (`seatsetu_att_qr_cache_<libraryId>`, updated/cleared on regenerate or error) so the QR renders instantaneously on reload while refreshing silently in the background without blanking `qrDataUrl`.
+     - **(c) Join page shift fees (`src/components/join/JoinRequestPage.tsx`)**: Added formatted monthly fee (`formatINR(sh.defaultFee)/mo`) to every shift option in the dropdown plus a clean subtle fee line under the select for the chosen shift.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 22/22 static pages, new `/api/staff/invite` and `/api/staff/check-invite` routes built cleanly).
+- **Dependencies**: none added. **Migrations**: none. **Commit/push/deploy**: not performed (supervisor handles).
+- **Files touched**: `src/app/api/staff/invite/route.ts` (new), `src/app/api/staff/check-invite/route.ts` (new), `supabase/templates/invite.html` (new), `supabase/config.toml`, `src/lib/i18n.ts`, `src/components/demo/StaffManagementCard.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/components/auth/LoginView.tsx`, `src/components/attend/AttendCheckInPage.tsx`, `src/components/portal/PortalQrScannerModal.tsx`, `src/components/demo/AttendanceQrCard.tsx`, `src/components/join/JoinRequestPage.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor pastes `supabase/templates/invite.html` in Supabase Dashboard, verifies Brevo sender display name, reviews diff, commits & deploys.
+
+---
+
 ## 2026-12-31 — Phase 39 complete: real signup test fixes (8 items, agy)
 - **Changes**:
   1. **Fee due date double-advance fix (`src/lib/payments.ts`, `src/components/demo/DemoApp.tsx`)**:

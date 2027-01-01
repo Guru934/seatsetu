@@ -68,6 +68,9 @@ export function AttendanceQrCard({
     }
   }, [isDemo, settings.joinCode]);
 
+  const cacheKey =
+    !isDemo && libraryId ? `seatsetu_att_qr_cache_${libraryId}` : null;
+
   async function loadCode() {
     if (isDemo) {
       const code = settings.joinCode?.trim() || DEMO_JOIN_CODE;
@@ -89,7 +92,27 @@ export function AttendanceQrCard({
       return;
     }
 
-    setLoading(true);
+    // Read cached QR code immediately on reload so it renders without waiting for network
+    let usedCache = false;
+    if (cacheKey && typeof window !== "undefined") {
+      try {
+        const raw = window.sessionStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { joinCode?: string; code?: string };
+          if (parsed.joinCode && parsed.code) {
+            setResolvedJoinCode(parsed.joinCode);
+            setStaticCode(parsed.code);
+            usedCache = true;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    if (!usedCache) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const supabase = getSupabaseClient();
@@ -97,7 +120,7 @@ export function AttendanceQrCard({
         ? (await supabase.auth.getSession()).data.session
         : null;
       if (!session?.access_token) {
-        setStaticCode("");
+        if (!usedCache) setStaticCode("");
         setError(
           lang === "hinglish" ? "Session expire ho gaya." : "Session expired."
         );
@@ -112,6 +135,13 @@ export function AttendanceQrCard({
       const data = await res.json();
       if (!res.ok || !data?.code) {
         setStaticCode("");
+        if (cacheKey && typeof window !== "undefined") {
+          try {
+            window.sessionStorage.removeItem(cacheKey);
+          } catch {
+            // ignore
+          }
+        }
         setError(
           data?.error ||
             (lang === "hinglish"
@@ -120,9 +150,11 @@ export function AttendanceQrCard({
         );
         return;
       }
-      if (typeof data.joinCode === "string" && data.joinCode.trim()) {
-        setResolvedJoinCode(data.joinCode.trim());
-      } else if (!settings.joinCode?.trim()) {
+      const freshJoinCode =
+        typeof data.joinCode === "string" && data.joinCode.trim()
+          ? data.joinCode.trim()
+          : settings.joinCode?.trim() || "";
+      if (!freshJoinCode) {
         setStaticCode("");
         setError(
           lang === "hinglish"
@@ -131,14 +163,27 @@ export function AttendanceQrCard({
         );
         return;
       }
+      setResolvedJoinCode(freshJoinCode);
       setStaticCode(data.code);
+      if (cacheKey && typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({ joinCode: freshJoinCode, code: data.code })
+          );
+        } catch {
+          // ignore
+        }
+      }
     } catch {
-      setStaticCode("");
-      setError(
-        lang === "hinglish"
-          ? "Attendance QR code load nahi ho paya."
-          : "Could not load attendance QR code."
-      );
+      if (!usedCache) {
+        setStaticCode("");
+        setError(
+          lang === "hinglish"
+            ? "Attendance QR code load nahi ho paya."
+            : "Could not load attendance QR code."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -201,10 +246,24 @@ export function AttendanceQrCard({
         );
         return;
       }
-      if (typeof data.joinCode === "string" && data.joinCode.trim()) {
-        setResolvedJoinCode(data.joinCode.trim());
+      const nextJoinCode =
+        typeof data.joinCode === "string" && data.joinCode.trim()
+          ? data.joinCode.trim()
+          : resolvedJoinCode;
+      if (nextJoinCode) {
+        setResolvedJoinCode(nextJoinCode);
       }
       setStaticCode(data.code);
+      if (cacheKey && nextJoinCode && typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({ joinCode: nextJoinCode, code: data.code })
+          );
+        } catch {
+          // ignore
+        }
+      }
       setRegenMsg(t.attendance.regeneratedToast);
     } catch {
       setError(
@@ -335,7 +394,7 @@ export function AttendanceQrCard({
           )}
 
           <div className="mx-auto mt-4 flex h-44 w-44 items-center justify-center rounded-2xl border border-[#E7E2D9] bg-white p-2 shadow-xs print:h-72 print:w-72 print:p-4">
-            {qrDataUrl && !loading ? (
+            {qrDataUrl ? (
               <img
                 src={qrDataUrl}
                 alt={`Static attendance QR for ${settings.libraryName}`}

@@ -158,6 +158,13 @@ export interface DemoAppSupabaseHandlers {
     email: string;
     permissions: StaffPermissions;
   }) => Promise<StaffMember>;
+  onSendStaffInviteEmail?: (
+    staffId: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onRefreshLive?: () => Promise<{
+    joinRequests: JoinRequest[];
+    attendance: AttendanceRecord[];
+  }>;
   onUpdateStaff?: (
     staffId: string,
     patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
@@ -277,6 +284,46 @@ export function DemoApp({
     setState(loadState());
     setDemoDirty(isDemoDirty());
   }, [isLive, initialState]);
+
+  // Live lightweight polling (30s) for new join requests & attendance check-ins
+  useEffect(() => {
+    if (!isLive || !supabaseHandlers?.onRefreshLive) return;
+    let active = true;
+    const refreshLive = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      supabaseHandlers
+        .onRefreshLive?.()
+        .then((fresh) => {
+          if (!active || !fresh) return;
+          setState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  joinRequests: fresh.joinRequests,
+                  attendance: fresh.attendance,
+                }
+              : prev
+          );
+        })
+        .catch(() => {
+          // Non-critical background refresh failure
+        });
+    };
+    const interval = window.setInterval(refreshLive, 30_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshLive();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [isLive, supabaseHandlers]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -1321,24 +1368,35 @@ export function DemoApp({
     showToast(t.appShell.resetSuccess);
   }
 
-  function handleAddStaff(input: {
+  async function handleAddStaff(input: {
     name: string;
     email: string;
     permissions: StaffPermissions;
-  }) {
+  }): Promise<{ ok: boolean; emailSent: boolean; staff?: StaffMember; error?: string }> {
     if (isLive && supabaseHandlers?.onAddStaff) {
-      supabaseHandlers
-        .onAddStaff(input)
-        .then((created) => {
-          setState((prev) =>
-            prev ? { ...prev, staff: [...(prev.staff ?? []), created] } : prev
-          );
+      try {
+        const created = await supabaseHandlers.onAddStaff(input);
+        setState((prev) =>
+          prev ? { ...prev, staff: [...(prev.staff ?? []), created] } : prev
+        );
+        let emailSent = false;
+        if (supabaseHandlers.onSendStaffInviteEmail) {
+          const emailRes = await supabaseHandlers.onSendStaffInviteEmail(created.id);
+          emailSent = emailRes.ok;
+          if (emailRes.ok) {
+            showToast(t.staff.toastInviteSent(created.email));
+          } else {
+            showToast(t.staff.toastInviteFailed(emailRes.error || "email error"));
+          }
+        } else {
           showToast(t.staff.toastAdded(created.name));
-        })
-        .catch((err) => {
-          showToast(err instanceof Error ? err.message : t.admin.toastError);
-        });
-      return;
+        }
+        return { ok: true, emailSent, staff: created };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : t.admin.toastError;
+        showToast(msg);
+        return { ok: false, emailSent: false, error: msg };
+      }
     }
 
     const demoStaff: StaffMember = {
@@ -1353,7 +1411,24 @@ export function DemoApp({
       ...prev,
       staff: [...(prev.staff ?? []), demoStaff],
     }));
-    showToast(t.staff.toastAdded(demoStaff.name));
+    showToast(t.staff.toastInviteSent(demoStaff.email));
+    return { ok: true, emailSent: true, staff: demoStaff };
+  }
+
+  async function handleResendStaffInvite(
+    staff: StaffMember
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (isLive && supabaseHandlers?.onSendStaffInviteEmail) {
+      const res = await supabaseHandlers.onSendStaffInviteEmail(staff.id);
+      if (res.ok) {
+        showToast(t.staff.toastInviteSent(staff.email));
+      } else {
+        showToast(t.staff.toastInviteFailed(res.error || "email error"));
+      }
+      return res;
+    }
+    showToast(t.staff.toastInviteSent(staff.email));
+    return { ok: true };
   }
 
   function handleUpdateStaff(
@@ -2154,6 +2229,7 @@ return (
               onUpdateSettings={handleUpdateSettings}
               onOpenImport={isOwner ? () => setImportModalOpen(true) : undefined}
               onAddStaff={handleAddStaff}
+              onResendStaffInvite={handleResendStaffInvite}
               onUpdateStaff={handleUpdateStaff}
               onRemoveStaff={handleRemoveStaff}
               subscriptionPlan={subscriptionPlan ?? (isLive ? undefined : "trial")}

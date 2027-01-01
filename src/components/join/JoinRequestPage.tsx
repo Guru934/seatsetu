@@ -7,7 +7,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
 import { FeedbackFooter } from "@/components/FeedbackFooter";
 import { IconCheck, IconPhone, IconWhatsApp } from "@/components/Icons";
-import { todayISO } from "@/lib/date";
+import { formatINR, todayISO } from "@/lib/date";
 import { fetchPublicLibraryByJoinCode, submitPublicJoinRequest } from "@/lib/db";
 import {
   DEMO_JOIN_CODE,
@@ -416,9 +416,21 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
                     <option key={sh.id} value={sh.id}>
                       {sh.name} ({formatTime12h(sh.startTime)}–
                       {formatTime12h(sh.endTime)})
+                      {sh.defaultFee > 0 ? ` · ${formatINR(sh.defaultFee)}/mo` : ""}
                     </option>
                   ))}
                 </select>
+                {(() => {
+                  const selected = library.shifts.find((sh) => sh.id === shift);
+                  if (!selected || selected.defaultFee <= 0) return null;
+                  return (
+                    <p className="mt-1.5 text-[11px] font-medium text-[#115E59]">
+                      {lang === "hinglish"
+                        ? `Monthly fee: ${formatINR(selected.defaultFee)} / mahina (${selected.name})`
+                        : `Monthly fee: ${formatINR(selected.defaultFee)} / month (${selected.name})`}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

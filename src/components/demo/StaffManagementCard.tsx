@@ -4,10 +4,12 @@ import React, { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
+  IconAlert,
   IconBan,
   IconCheck,
   IconEdit,
   IconPlus,
+  IconRefresh,
   IconTrash,
   IconUsers,
 } from "@/components/Icons";
@@ -27,7 +29,8 @@ interface StaffManagementCardProps {
     name: string;
     email: string;
     permissions: StaffPermissions;
-  }) => void;
+  }) => Promise<{ ok: boolean; emailSent: boolean; staff?: StaffMember; error?: string }>;
+  onResendInvite?: (staff: StaffMember) => Promise<{ ok: boolean; error?: string }>;
   onUpdateStaff: (
     staffId: string,
     patch: { permissions?: StaffPermissions; status?: "active" | "disabled" }
@@ -38,6 +41,7 @@ interface StaffManagementCardProps {
 export function StaffManagementCard({
   staff,
   onAddStaff,
+  onResendInvite,
   onUpdateStaff,
   onRemoveStaff,
 }: StaffManagementCardProps) {
@@ -49,7 +53,15 @@ export function StaffManagementCard({
   const [perms, setPerms] = useState<StaffPermissions>({
     ...DEFAULT_STAFF_PERMISSIONS,
   });
+  const [submitting, setSubmitting] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [inviteNotice, setInviteNotice] = useState<{
+    type: "sent" | "failed";
+    name: string;
+    email: string;
+    staff?: StaffMember;
+  } | null>(null);
 
   const [editingMember, setEditingMember] = useState<StaffMember | null>(null);
   const [editPerms, setEditPerms] = useState<StaffPermissions>({
@@ -69,9 +81,10 @@ export function StaffManagementCard({
     }
   }
 
-  function handleSubmitAdd(e: React.FormEvent) {
+  async function handleSubmitAdd(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    setInviteNotice(null);
     const cleanName = name.trim();
     const cleanEmail = email.trim().toLowerCase();
 
@@ -88,15 +101,46 @@ export function StaffManagementCard({
       return;
     }
 
-    onAddStaff({
-      name: cleanName,
-      email: cleanEmail,
-      permissions: { ...perms },
-    });
-    setName("");
-    setEmail("");
-    setPerms({ ...DEFAULT_STAFF_PERMISSIONS });
-    setShowAdd(false);
+    setSubmitting(true);
+    try {
+      const res = await onAddStaff({
+        name: cleanName,
+        email: cleanEmail,
+        permissions: { ...perms },
+      });
+      if (res.ok) {
+        setInviteNotice({
+          type: res.emailSent ? "sent" : "failed",
+          name: cleanName,
+          email: cleanEmail,
+          staff: res.staff,
+        });
+        setName("");
+        setEmail("");
+        setPerms({ ...DEFAULT_STAFF_PERMISSIONS });
+        setShowAdd(false);
+      } else {
+        setFormError(res.error || t.staff.errEmail);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResend(member: StaffMember) {
+    if (!onResendInvite || resendingId) return;
+    setResendingId(member.id);
+    try {
+      const res = await onResendInvite(member);
+      setInviteNotice({
+        type: res.ok ? "sent" : "failed",
+        name: member.name,
+        email: member.email,
+        staff: member,
+      });
+    } finally {
+      setResendingId(null);
+    }
   }
 
   function openEditModal(member: StaffMember) {
@@ -206,6 +250,46 @@ export function StaffManagementCard({
         {t.staff.ownerOnlyNote}
       </p>
 
+      {inviteNotice && (
+        <div
+          className={`mt-3 flex flex-wrap items-start justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+            inviteNotice.type === "sent"
+              ? "border-emerald-200 bg-[#EFFAF5] text-[#065F46]"
+              : "border-[#F3DFB6] bg-[#FEF6E4] text-[#92400E]"
+          }`}
+        >
+          <div className="flex items-start gap-2">
+            {inviteNotice.type === "sent" ? (
+              <IconCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <IconAlert className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <p className="leading-snug">
+              {inviteNotice.type === "sent"
+                ? t.staff.inviteSentBanner(inviteNotice.name, inviteNotice.email)
+                : t.staff.inviteFailedBanner(inviteNotice.name, inviteNotice.email)}
+            </p>
+          </div>
+          {onResendInvite && inviteNotice.staff && (
+            <button
+              type="button"
+              disabled={resendingId === inviteNotice.staff.id}
+              onClick={() => {
+                if (inviteNotice.staff) void handleResend(inviteNotice.staff);
+              }}
+              className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-lg border border-current/25 bg-white/80 px-2.5 text-[11px] font-semibold transition hover:bg-white disabled:opacity-60"
+            >
+              <IconRefresh
+                className={`h-3 w-3 ${resendingId === inviteNotice.staff.id ? "animate-spin" : ""}`}
+              />
+              {resendingId === inviteNotice.staff.id
+                ? t.staff.resendingBtn
+                : t.staff.resendBtn}
+            </button>
+          )}
+        </div>
+      )}
+
       {showAdd && (
         <form
           onSubmit={handleSubmitAdd}
@@ -261,10 +345,11 @@ export function StaffManagementCard({
             </button>
             <button
               type="submit"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800"
+              disabled={submitting}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-teal-700 px-4 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
               <IconCheck className="h-4 w-4" />
-              {t.staff.inviteBtn}
+              {submitting ? t.staff.resendingBtn : t.staff.inviteBtn}
             </button>
           </div>
         </form>
@@ -315,6 +400,21 @@ export function StaffManagementCard({
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {member.status === "invited" && onResendInvite && (
+                    <button
+                      type="button"
+                      disabled={resendingId === member.id}
+                      onClick={() => void handleResend(member)}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 text-xs font-semibold text-[#115E59] transition hover:bg-[#dcece9] disabled:opacity-60"
+                    >
+                      <IconRefresh
+                        className={`h-3.5 w-3.5 ${resendingId === member.id ? "animate-spin" : ""}`}
+                      />
+                      {resendingId === member.id
+                        ? t.staff.resendingBtn
+                        : t.staff.resendBtn}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => openEditModal(member)}

@@ -38,7 +38,17 @@ function isRecoveryUrl(): boolean {
   if (typeof window === "undefined") return false;
   return (
     window.location.hash.includes("type=recovery") ||
-    window.location.search.includes("type=recovery")
+    window.location.search.includes("type=recovery") ||
+    window.location.hash.includes("type=invite") ||
+    window.location.search.includes("invite=1")
+  );
+}
+
+function isInviteUrl(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.location.hash.includes("type=invite") ||
+    window.location.search.includes("invite=1")
   );
 }
 
@@ -63,6 +73,11 @@ export function LoginView() {
   const [mode, setMode] = useState<AuthMode>("signin");
   const [fullName, setFullName] = useState("");
   const [libraryName, setLibraryName] = useState("");
+  const [invitedLibraryName, setInvitedLibraryName] = useState<string | null>(
+    null
+  );
+  const [isInvitedStaffEmail, setIsInvitedStaffEmail] = useState(false);
+  const [checkingInvite, setCheckingInvite] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -75,8 +90,18 @@ export function LoginView() {
 
   useEffect(() => {
     const confirmedDetected = isConfirmedUrl();
+    const inviteDetected = isInviteUrl();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
+      const paramEmail = params.get("email")?.trim();
+      const paramLibrary = params.get("library")?.trim();
+      if (paramEmail) {
+        setEmail(paramEmail);
+      }
+      if (inviteDetected) {
+        if (paramLibrary) setInvitedLibraryName(paramLibrary);
+        setIsInvitedStaffEmail(true);
+      }
       if (params.get("mode") === "signup" && !isRecoveryUrl()) {
         setMode("signup");
       }
@@ -94,6 +119,9 @@ export function LoginView() {
     const recoveryDetected = isRecoveryUrl();
     if (recoveryDetected) {
       setMode("recovery");
+      if (inviteDetected) {
+        setInfo("infoStaffInvite");
+      }
       setCheckingSession(false);
     }
 
@@ -101,7 +129,7 @@ export function LoginView() {
       if (event === "PASSWORD_RECOVERY") {
         setMode("recovery");
         setError(null);
-        setInfo("infoRecoveryVerified");
+        setInfo(isInviteUrl() ? "infoStaffInvite" : "infoRecoveryVerified");
         setCheckingSession(false);
       }
     });
@@ -141,7 +169,34 @@ export function LoginView() {
       ? t.auth.infoRecoveryVerified
       : info === "infoEmailConfirmed"
       ? t.auth.infoEmailConfirmed
+      : info === "infoStaffInvite"
+      ? lang === "hinglish"
+        ? `Aapko ${invitedLibraryName || "library"} me SeatSetu par staff banaya gaya hai. Apna password set karein aur login karein.`
+        : `You have been invited as staff for ${invitedLibraryName || "this library"} on SeatSetu. Set your password to continue.`
       : info;
+
+  async function checkEmailInvite(rawEmail: string) {
+    const clean = rawEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setIsInvitedStaffEmail(false);
+      return;
+    }
+    setCheckingInvite(true);
+    try {
+      const res = await fetch("/api/staff/check-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: clean }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { invited?: boolean };
+      setIsInvitedStaffEmail(Boolean(data.invited));
+    } catch {
+      // ignore network error; user can still toggle or proceed
+    } finally {
+      setCheckingInvite(false);
+    }
+  }
 
   async function handleGoogleLogin() {
     setError(null);
@@ -248,7 +303,7 @@ export function LoginView() {
         );
         return;
       }
-      if (cleanLibrary.length < 2) {
+      if (!isInvitedStaffEmail && cleanLibrary.length < 2) {
         setError(
           lang === "hinglish"
             ? "Kripya apni library ka naam likhein."
@@ -294,7 +349,9 @@ export function LoginView() {
             emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
             data: {
               full_name: fullName.trim(),
-              library_name: libraryName.trim(),
+              ...(isInvitedStaffEmail || !libraryName.trim()
+                ? {}
+                : { library_name: libraryName.trim() }),
             },
           },
         });
@@ -398,6 +455,7 @@ export function LoginView() {
                       onClick={() => {
                         setMode("signin");
                         setError(null);
+                        setInfo(null);
                       }}
                       className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
                         mode === "signin"
@@ -412,6 +470,7 @@ export function LoginView() {
                       onClick={() => {
                         setMode("signup");
                         setError(null);
+                        setInfo(null);
                       }}
                       className={`min-h-[38px] rounded-lg text-xs font-semibold transition ${
                         mode === "signup"
@@ -477,29 +536,47 @@ export function LoginView() {
                         className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                       />
                     </div>
-                    <div>
-                      <label
-                        htmlFor="signup-library"
-                        className="block text-xs font-semibold text-[#44403C]"
-                      >
-                        {lang === "hinglish" ? "Library ka naam" : "Library name"}
-                      </label>
-                      <input
-                        id="signup-library"
-                        type="text"
-                        autoComplete="organization"
-                        required
-                        minLength={2}
-                        value={libraryName}
-                        onChange={(e) => setLibraryName(e.target.value)}
-                        placeholder={
-                          lang === "hinglish"
-                            ? "Jaise: Nalanda Study Library"
-                            : "e.g. Nalanda Study Library"
-                        }
-                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-                      />
-                    </div>
+                    {isInvitedStaffEmail ? (
+                      <div className="flex items-start gap-2 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] p-3 text-xs text-[#115E59]">
+                        <IconCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          {lang === "hinglish"
+                            ? "Ye email staff ke liye invited hai — library ka naam daalne ki zarurat nahi hai."
+                            : "This email has a staff invite — no need to enter a library name."}
+                        </span>
+                      </div>
+                    ) : (
+                      <div>
+                        <label
+                          htmlFor="signup-library"
+                          className="block text-xs font-semibold text-[#44403C]"
+                        >
+                          {lang === "hinglish" ? "Library ka naam" : "Library name"}
+                        </label>
+                        <input
+                          id="signup-library"
+                          type="text"
+                          autoComplete="organization"
+                          required
+                          minLength={2}
+                          value={libraryName}
+                          onChange={(e) => setLibraryName(e.target.value)}
+                          placeholder={
+                            lang === "hinglish"
+                              ? "Jaise: Nalanda Study Library"
+                              : "e.g. Nalanda Study Library"
+                          }
+                          className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                        />
+                        {checkingInvite && (
+                          <p className="mt-1 text-[11px] text-[#78716C]">
+                            {lang === "hinglish"
+                              ? "Invite check ho raha hai..."
+                              : "Checking invite..."}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -517,7 +594,17 @@ export function LoginView() {
                       autoComplete="email"
                       required
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (mode === "signup" && isInvitedStaffEmail) {
+                          setIsInvitedStaffEmail(false);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        if (mode === "signup") {
+                          void checkEmailInvite(e.target.value);
+                        }
+                      }}
                       placeholder={t.auth.emailPlaceholder}
                       className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3.5 text-sm text-[#1C1917] outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                     />

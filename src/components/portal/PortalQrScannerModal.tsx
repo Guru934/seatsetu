@@ -614,9 +614,13 @@ export function PortalQrScannerModal({
             <div>
               <p className="text-base font-bold text-[#065F46]">
                 {result.deduplicated
-                  ? isHi
-                    ? "Pehle hi record ho chuka hai"
-                    : "Already recorded"
+                  ? result.action === "check_in"
+                    ? isHi
+                      ? "Abhi-abhi check-in hua hai"
+                      : "Just checked in"
+                    : isHi
+                    ? "Abhi-abhi check-out hua hai"
+                    : "Just checked out"
                   : result.action === "check_in"
                   ? isHi
                     ? "Check-In ho gaya!"
@@ -626,7 +630,15 @@ export function PortalQrScannerModal({
                   : "Checked Out!"}
               </p>
               <p className="mt-1 text-xs text-[#047857]">
-                {result.action === "check_in" && result.checkIn
+                {result.deduplicated
+                  ? result.action === "check_in"
+                    ? isHi
+                      ? "Thodi der (1 min) baad check-out karein."
+                      : "Please wait a moment (1 min) before checking out."
+                    : isHi
+                    ? "Thodi der (1 min) baad dobara check-in karein."
+                    : "Please wait a moment (1 min) before checking in again."
+                  : result.action === "check_in" && result.checkIn
                   ? `${isHi ? "Samay" : "Time"}: ${formatTimeIST(result.checkIn)}`
                   : result.checkOut
                   ? `${isHi ? "Check-Out samay" : "Checked out at"}: ${formatTimeIST(

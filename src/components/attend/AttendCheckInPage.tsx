@@ -590,11 +590,11 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
                 <p className="mt-3 rounded-xl border border-[#CCE3DF] bg-[#EEF6F4] px-3 py-2 text-[11px] font-medium text-[#134E4A]">
                   {result.action === "check_in"
                     ? lang === "hinglish"
-                      ? "Aapki check-in entry pehle hi darj hai (double-tap ignore kiya gaya)."
-                      : "Your check-in is already recorded (duplicate tap ignored)."
+                      ? "Abhi-abhi check-in hua hai — thodi der (1 min) baad check-out karein."
+                      : "You just checked in — please wait a moment (1 min) before checking out."
                     : lang === "hinglish"
-                    ? "Aapki check-out entry pehle hi darj hai (double-tap ignore kiya gaya)."
-                    : "Your check-out is already recorded (duplicate tap ignored)."}
+                    ? "Abhi-abhi check-out hua hai — thodi der (1 min) baad dobara check-in karein."
+                    : "You just checked out — please wait a moment (1 min) before checking in again."}
                 </p>
               )}
 
