@@ -1,0 +1,12 @@
+SeatSetu Phase 38 — jsqr fallback for portal QR scan (Guru approved 2026-12-31, scope chhota rakho):
+
+Phase 37 ke uncommitted changes working tree me hain — unhe chhedo mat, sirf is phase ka kaam karo.
+
+Kaam: `jsqr` npm package jodo (sirf yahi nayi dependency) taaki portal ke andar camera QR scan iPhone Safari / Firefox par bhi chale, jahan BarcodeDetector nahi hota.
+- src/components/portal/PortalQrScannerModal.tsx me: BarcodeDetector available ho toh wahi use karo (fast path). Na ho toh jsqr fallback: video frame ko canvas par draw karke jsQR(imageData.data, width, height) se decode karo, reasonable interval par (har frame nahi, ~150-250ms throttle), performance dhyaan rakho (canvas size chhota rakho, jaise max 640px width).
+- jsqr ko dynamic import karo taaki bundle sirf zarurat par load ho.
+- Decoded value wahi existing parseAttendanceQrValue / submit flow se guzre — duplicate logic mat banao.
+- Camera permission denied / no camera par existing messages waisi hi rahein. Demo simulate button Phase 37 wala feedback bhi waisa hi chale.
+- "unsupported" phase ab sirf tab aaye jab camera hi na mile / getUserMedia fail ho, BarcodeDetector na hone par nahi.
+
+Rules: koi migration nahi. npx tsc --noEmit aur npm run build pass karke docs/PROGRESS.md update karo. Deploy/commit/push mat karo — supervisor karega.

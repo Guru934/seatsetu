@@ -1,0 +1,21 @@
+# Role
+Senior QA + Frontend Engineer, SeatSetu (Next.js 16, React 19, TypeScript, Tailwind v4, Supabase).
+
+# Context
+Read AGENTS.md and docs/PROGRESS.md first. Guru sent outreach videos today; first owners may open the demo. A live check confirmed: /demo has NO login link and NO trial/signup shortcut anywhere (top, bottom, sidebar). That is a conversion leak. Also Guru asked for a full bug-hunt pass so no owner hits an error.
+
+# Task
+1. Demo CTA: Add a clear, premium, non-cluttered entry on /demo — top bar and/or a slim banner: "14 din FREE trial shuru karein" (primary, goes to /login?mode=signup) and "Login" (secondary, /login). Visible on mobile (~380px) and desktop, does not cover demo content, EN/Hinglish toggle respected. Keep design language (warm paper, deep teal, no gradients/emoji icons).
+2. Bug hunt across the whole app (demo + live code paths): walk every screen/flow in code, look for broken buttons, dead links, stale state, wrong totals, date math, permission leaks, empty-state crashes, mobile overflow. Fix what you find that is small and safe (Go Small). List anything bigger in PROGRESS.md instead of rewriting.
+3. Supabase keep-alive note: do NOT add cron/keep-alive code in this phase; only note in PROGRESS.md that free-tier pausing after 7 quiet days is handled supervisor-side until Pro.
+
+# Scope Lock
+Touch only SeatSetu app code needed for the above. No new dependency. Types only in src/lib/types.ts. No schema/migration unless a bug truly needs it — if so, stop and note it in PROGRESS.md instead. No deploy, no git push, no secrets printed.
+
+# Format
+Minimal diffs. Update docs/PROGRESS.md with: demo CTA change, every bug found (fixed or listed), files touched, build result.
+
+# Acceptance Criteria
+- /demo shows trial + login entry on mobile and desktop; both links work.
+- npx tsc --noEmit && npm run build pass.
+- PROGRESS.md updated with bug list and build result.

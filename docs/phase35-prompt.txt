@@ -1,0 +1,9 @@
+SeatSetu Phase 35 (chhota follow-up): Google review card ek hi baar dikhe. AGENTS.md padho, docs/PROGRESS.md dekho (Phase 34 abhi bana hai, deploy supervisor karega). Kaam sirf ~/Projects/seatsetu me.
+
+Guru ka point: review ek hi baar hota hai, student ko baar-baar nahi dikhna chahiye. Google se pata nahi chal sakta review diya ya nahi, isliye student portal ke review card (src/components/portal/StudentPortalPage.tsx) me:
+1. Review card/link par click hote hi us student ke liye card hamesha ke liye chhupa do. Device par yaad rakho (localStorage), key student/library ke hisaab se alag ho taaki ek student ka band dusre ko na roke. Ho sake toh student record me bhi nishan lagao (migration file banao, lagana supervisor karega; portal token auth ke andar surakshit tareeke se hi, warna sirf device par rakho aur PROGRESS me wajah likho).
+2. Card par chhota sa "Review de diya hai" button bhi ho (English mode me "I already reviewed"), dabate hi card hamesha ke liye band.
+3. Band (x) kare toh kam se kam 90 din na dikhe: dismiss ka timestamp rakho, 90 din baad phir dikh sakta hai. Purani permanent dismiss key ("seatsetu_review_dismissed"="1") walo ko band hi rakho.
+4. Baaki Phase 34 ka behaviour waisa hi rahe: link khaali ho ya fees overdue ho toh card na dikhe, receipt wala review link waisa hi rahe.
+
+Har kaam ke baad npx tsc --noEmit && npm run build pass karo. PROGRESS.md entry. Deploy/push supervisor karega. Secrets nahi, asli message/payment nahi. Mobile 380px par card sahi dikhe, button text card se bahar na jaaye.

@@ -1,0 +1,10 @@
+SeatSetu Phase 36: student portal home-screen + QR scan + notice notification + 3 polish. AGENTS.md padho, docs/PROGRESS.md dekho. Kaam sirf ~/Projects/seatsetu me. Migration lage toh file banao, lagana supervisor karega. Nayi dependency supervisor approval bina nahi — QR scan ke liye browser ka BarcodeDetector / getUserMedia pehle try karo, na chale toh chhoti library ka prastav PROGRESS me likho aur baaki kaam pura karo.
+
+1. Home screen add: student portal par asli install button (beforeinstallprompt pakdo, ek tap me add). iPhone par saaf steps dikhao (Share -> Add to Home Screen) kyunki wahan button nahi chalta. Icon se seedha usi student ka portal khule.
+2. Portal se attendance QR scan: portal par bada button "Attendance QR scan karein". Camera khule, library ka static QR scan ho, usi student ka check-in/out ho jaye bina number daale (portal token hi pehchan). Galat library ka QR ho toh saaf error. Camera permission na mile toh purana tareeka (poster scan / number) bataya jaye. Attendance optional hi rahe, student ki choice.
+3. Notice notification: student portal par "Notice ki khabar paayein" opt-in, Web Push subscription student se jude. Owner notice publish kare toh us library ke opt-in students ko push jaye (notice ka text chhota). iPhone par home-screen add ke baad hi chalega, ye portal par samjhaya jaye. Demo me opt-in UI dikhe.
+4. Polish: Students tab "Portal" button ka naam "Share Portal" (naye tab me WhatsApp) + "Preview" alag saaf.
+5. Fees -> History tab Receipt button par in-page modal khule (portal par khulta hai, wahan nahi khul raha tha).
+6. Google review card portal par Payment Receipts ke turant baad rakho (abhi Recent Attendance ke neeche hai).
+
+Har kaam ke baad tsc + build. PROGRESS.md entry. Deploy/push supervisor karega. Secrets nahi, asli message/payment nahi. Mobile 380px sahi, Android+iPhone dono ka dhyan.

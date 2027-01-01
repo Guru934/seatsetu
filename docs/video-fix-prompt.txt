@@ -1,0 +1,13 @@
+SeatSetu video v2 fix. Pehle docs/video-prompt.txt aur docs/video-30s-script.md padho. Kaam ~/Projects/seatsetu/docs/video/
+
+GURU NE VIDEO DEKH KAR 2 GALTI PAKDI:
+1. Kuch jagah phone frame poora kaala/hara khaali dikhta hai (shuruaat dashboard shot aur seat map shot). Koi bhi frame khaali nahi hona chahiye.
+2. Caption voiceover se match nahi karta. Caption wahi line honi chahiye jo us samay boli ja rahi hai.
+
+FIX:
+- Har second ka frame check karo (ffmpeg fps=1), khaali/kaala frame kahin na ho. Jo shot kharab hai use dobara banao: phone ADB na mile toh demo ke mobile screenshot (Chromium headless 390px) lekar halka zoom/pan (Ken Burns) do, taaki zinda lage. Seat map shot me asli seat map dikhna chahiye Morning/Evening ke saath.
+- Voiceover ko sun/silence-detect karke har line ka samay nikalo, neeche subtitle me wahi line dikhao jo boli ja rahi hai (script docs/video-30s-script.md me hai). Upar wala chhota heading reh sakta hai par subtitle exact voice line ho.
+- End card waisa hi rakho (Rs499 launch offer, 14 din free).
+- Output wahi: docs/video/seatsetu-30s.mp4 + ~/Downloads/seatsetu-30s.mp4, wide version bhi update.
+- Khatam par fps=1 contact sheet bana kar khud dekho: koi khaali frame nahi, caption sahi. PROGRESS entry.
+Rules: asli message/payment nahi, personal data nahi, secrets nahi. Deploy/push nahi.

@@ -1,0 +1,17 @@
+SeatSetu Phase 34: Google review link + Notice board + student portal fixes. AGENTS.md padho, docs/PROGRESS.md dekho. Kaam sirf ~/Projects/seatsetu me. Migration lage toh file banao, lagana supervisor karega.
+
+NAYE FEATURE:
+1. Google Review Link: Settings me owner ek baar apna Google review link paste kare (optional, khaali ho toh kahin na dikhe). Student portal par Payment Receipts ke baad, feedback footer se upar, chhota card: "Library pasand aayi? Google par review dein" star icon ke saath, ek tap me link khule. Fees overdue ho toh mat dikhao. Student band kar de (x) toh us device par dobara na dikhe. Receipt ke neeche bhi chhota link "Google par review dein" (print par chhota QR + link). Demo me sample link ke saath dikhe taaki owner demo me dekh sake.
+2. Notice Board: owner Dashboard ya Settings se ek notice likhe (ek samay par ek, date ke saath, band karne ka option). Student portal par seat card ke neeche, fee card se upar, halki amber patti: "Owner notice · 31 Dec — <text>". Student band kare toh woh notice dobara na dikhe, naya notice phir dikhe. Demo me sample notice dikhe.
+
+PORTAL FIX (live check me mile):
+3. Portal aur owner attendance ka data demo me alag hai: owner par Aman checked out, portal par "Inside Now" dusra session. Demo seed ek hi source se bane, dono jagah ek jaisa.
+4. Naye student ka portal khaali lagta hai (0m, 0d, "Koi record nahi"). Empty-state line: "Pehla QR scan karte hi aapke study hours yahan dikhenge."
+5. Fees due na ho (14+ din baaki) toh "UPI se pay karein" aur "Maine pay kar diya" halke/chhote karo taaki galti se dobara payment na ho. Due paas ho toh bade dikhen.
+6. Hinglish mode me portal headings bhi Hinglish: SEAT & TABLE, Study Hours & Streak, Goal Tracker, Payment Receipts, Recent Attendance, Call Owner, Inside Now — sab dono bhasha me sahi.
+7. Owner Students list me Portal button ke saath "Portal dekhein" (preview khule) bhi ho, sirf WhatsApp bhejna nahi.
+8. Install banner student ke naam/seat se upar hai, pehle khulne par asli jaankari neeche dhakel deta hai. Use neeche le jao ya chhota karo.
+9. Seat map chip "Ek shift free (19)" uljha hai kyunki usme poori free bhi gine hain. Label "Kam se kam ek shift free" karo, legend ki Free ginti shift ke hisaab se badle.
+10. Fees heading "Due List (11)" ke neeche paid student bhi dikhte hain. Heading saaf karo jaise "Fees list · 11 due" ya filter default due wale.
+
+Har kaam ke baad tsc + build. PROGRESS.md entry. Deploy/push supervisor karega. Secrets nahi, asli message/payment nahi. Mobile 380px par sab sahi dikhe.

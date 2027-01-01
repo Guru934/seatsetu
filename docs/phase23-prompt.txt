@@ -1,0 +1,8 @@
+SeatSetu Phase 23: mobile layout audit + fix. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu.
+
+GURU NE KAHA mobile layout me sab try karo. Browser ka viewport fixed hai isliye tum PC par chromium headless se 380x844 screenshot lo in pages ke: landing /, /demo (dashboard), demo seat map, students, fees, enquiry, attendance, reports, settings, /login. Demo ke andar ke page screenshot ke liye jo tareeka kaam kare (local dev server + query/hash, ya component state) woh use karo; na ho paye toh kam se kam landing/login/demo dashboard ke screenshot lo aur baaki screens ka code-level overflow audit karo.
+Har screenshot khud dekho: text kata/overflow, horizontal scroll, button overlap, bottom nav, More sheet, card button katna, header layout. Jo dikkat mile fix karo, phir dobara screenshot lekar confirm karo.
+Screenshot docs/mobile-audit/ me rakho (git me mat daalo, .gitignore me daal do agar zaroorat ho).
+
+Rules: nayi dependency nahi; EN/Hinglish; mobile-first; desktop layout na tode.
+Khatam par tsc + build PASS, PROGRESS entry har screen ke result ke saath. Deploy/push mat karo, Muse karega.

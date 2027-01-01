@@ -1,0 +1,7 @@
+SeatSetu Phase 37 — Phase 36 live QA follow-up fixes (sirf ye 2 items, scope chhota rakho):
+
+1. Demo QR simulate feedback: Live demo portal (/me/demo-token-st-1) par "Attendance QR scan karein" modal me "Demo: Attendance QR scan simulate karein" button click karne par koi visible change nahi hota (unsupported-browser message waisa hi rehta hai). Fix karo: simulate click par saaf success feedback dikhe (check-in ho gaya jaisa message, phase success) ya agar error hai toh saaf error. Unsupported phase me bhi simulate kaam kare. Demo attendance state update ho toh portal par bhi dikhe.
+
+2. Google review card demo me nahi dikha: Live QA me demo portal par review card kahin nahi mila, jabki code me card Fees ki Raseed ke baad, Haal ki Haaziri se pehle hai aur seed me googleReviewUrl hai. Investigate karo: kya purana localStorage dismiss/review-done state demo ko rok raha hai? Demo reset par review dismiss/done local state clear ho, aur fresh demo state me card receipts ke turant baad dikhe. Real (non-demo) student ke liye 90-day dismiss aur review-done behaviour bilkul na badle.
+
+Rules: koi nayi dependency nahi, koi migration nahi (agar lage toh pehle PROGRESS me likho, apply mat karo). npx tsc --noEmit aur npm run build pass karke docs/PROGRESS.md update karo. Deploy/commit/push mat karo — supervisor karega.

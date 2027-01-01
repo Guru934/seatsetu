@@ -5,6 +5,32 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2027-01-01 — Phase 41 complete: /demo trial + login CTA banner & bug-hunt pass (agy)
+- **Changes**:
+  1. **Demo Conversion CTA (`src/components/demo/DemoApp.tsx`)**:
+     - Added a slim, non-cluttered banner directly below `<header>` (demo mode only, `!isLive`, in normal flow so it never covers content) visible on mobile (~380px), tablet, and desktop.
+     - Matches warm-paper / deep-teal design language (no gradients, no emoji icons) and respects EN/Hinglish toggle:
+       - Primary CTA (`/login?mode=signup`): Hinglish `"14 din FREE trial shuru karein"` / EN `"Start 14-day FREE trial"`.
+       - Secondary CTA (`/login`): `"Login"`.
+     - Verified `/login?mode=signup` and `/login` are both handled in `src/components/auth/LoginView.tsx`.
+  2. **Bugs found & fixed (Go Small)**:
+     - **Custom shift reload wipe in demo (`src/lib/store.ts`)**: `isValidShift` only accepted hardcoded `"morning" | "evening" | "full_day"` IDs, so adding a custom shift in `/demo` and reloading caused `loadState()` to reject the saved state and wipe demo data back to seed. Fixed to accept any non-empty string shift ID.
+     - **Reports Pending KPI label mismatch (`src/components/demo/ReportsView.tsx`)**: `buildMonthlyReport` computes `pendingStudents` as due in the selected month OR overdue, but the sublabel said `"Overdue + aaj due"` / `"Overdue + due today"`. Updated to `"Overdue + is mahine due"` / `"Overdue + due this month"`.
+     - **Reports secondary KPI mobile overflow (`src/components/demo/ReportsView.tsx`)**: `grid-cols-3` at 380px gave each card ~105px width, squishing currency values and subtext. Updated to `grid-cols-2 sm:grid-cols-3` with Pending spanning `col-span-2 sm:col-span-1`.
+     - **Dashboard Due-this-week sublabel mismatch (`src/components/demo/DashboardView.tsx`)**: `allDueThisWeekCount` includes both overdue students and those due in the next 7 days, while the sublabel only said `"Agle 7 din me due"` / `"Due in next 7 days"`. Updated to `"Overdue + agle 7 din me due"` / `"Overdue + next 7 days"`.
+  3. **Larger / deferred items listed (NOT modified in this phase)**:
+     - Custom shift time-range overlap check: `shiftsConflict()` in `src/lib/seat-utils.ts` checks `full_day` and identical IDs, not arbitrary start/end time overlap between two custom shifts.
+     - `src/lib/store.ts` line 213: if all demo `paymentClaims` are ever cleared, `loadState()` re-seeds them when `length === 0` (currently unreachable since claims are approved/rejected rather than deleted).
+     - `metadataBase` warning in Next.js build (`app/layout.tsx`) for resolving Open Graph / Twitter images — minor config cleanup for a future phase.
+  4. **Supabase free-tier keep-alive note**:
+     - No cron/keep-alive code added in this phase. Free-tier pausing after 7 quiet days is handled supervisor-side until upgrading to Pro.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 22/22 static pages).
+- **Dependencies**: none added. **Migrations**: none. **Commit/push/deploy**: not performed.
+- **Files touched**: `src/components/demo/DemoApp.tsx`, `src/lib/store.ts`, `src/components/demo/ReportsView.tsx`, `src/components/demo/DashboardView.tsx`, `docs/PROGRESS.md`.
+- **Next**: Supervisor reviews diff, commits & deploys so outreach traffic sees the trial + login CTA on `/demo`.
+
+---
+
 ## 2027-01-01 — Phase 40 complete: full live test fixes (staff invite email, live polling, check-out guard UX, 3 polish fixes, agy)
 - **Changes**:
   1. **Staff invite email & resend (`src/app/api/staff/invite/route.ts`, `src/app/api/staff/check-invite/route.ts`, `supabase/templates/invite.html`, `supabase/config.toml`, `src/components/demo/StaffManagementCard.tsx`, `src/components/demo/SettingsView.tsx`, `src/components/demo/DemoApp.tsx`, `src/components/app/AppShell.tsx`, `src/components/auth/LoginView.tsx`, `src/lib/i18n.ts`)**:

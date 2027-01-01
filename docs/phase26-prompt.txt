@@ -1,0 +1,12 @@
+SeatSetu Phase 26: browser retest ki dikkat fix. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+DIKKAT (2026-12-31 browser test):
+1. Seat badalne par smart suggestion ki wajah purani seat ki hi rehti hai (Seat 6 ki wajah Seat 8 par dikhti hai). Seat badlo toh wajah usi seat ke hisaab se bane, ya "yeh aapki chuni seat hai" saaf likha aaye. Galat wajah kabhi na dikhe.
+2. Staff view (Anjali: Admission+Fees+Attendance, Reports nahi) me Dashboard par owner ka naam greeting aur collection/due rakam dikhti hai. Staff ko apna naam dikhe, bina Reports permission ke collection total na dikhe. Join Requests Admission permission se theek hai.
+3. Dashboard shift card "Morning 24/40, 8 students, 16 free" confusing hai. Ek chhoti line jodo: "Full Day wale dono shift me ginay jate hain" type samjhaya jaye.
+4. Enquiry admission me picker sheet ke upar sheet, do Cancel dikhte hain. Ek hi Cancel rakho, picker band karke wapas form par aaye.
+5. Add student me exam chune bina picker BPSC maan kar wajah deta hai. Exam na chuna ho toh exam wali wajah mat dikhao.
+6. Demo data purana test data jama ho jata hai. Demo me "Demo reset karein" button rakho jo seed data wapas le aaye. Landing par student count demo se match kare ya number hi hata do.
+
+Rules: nayi dependency nahi; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

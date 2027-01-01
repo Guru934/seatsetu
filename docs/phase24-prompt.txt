@@ -1,0 +1,12 @@
+SeatSetu Phase 24: visual seat picker. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+GURU KA POINT (screenshot ke saath): join request approve karte time seat select karna ho toh sirf number wali list dikhti hai (Seat 6, 7, 8, 12...). Owner ko pata hi nahi chalega seat kahan hai, kiske paas baithega. Number list ka koi matlab nahi.
+
+CHANGES:
+1. Jahan-jahan seat select hota hai (join request approve, add student, enquiry admission, seat change/assign) wahan number dropdown ki jagah VISUAL SEAT PICKER: chhota seat map jaisa layout — table/row wise seat grid, opposite-facing layout dikhe, har seat par number, rang se haal: khaali (select ho sakti hai), bhari hui (band, dab nahi sakti), half-booked (us shift ke hisaab se), smart suggested seat alag se highlight (amber ring + "Suggested" tag). Seat dabane par select ho, neeche ek line me jaankari: "Seat 6 · Hall A · Table 1 · Paas me: Priya (Morning), Rahul (Evening)" type.
+2. Shift badalne par picker usi shift ke hisaab se update ho. Girls/Boys section label seat par ya row par dikhe.
+3. Mobile par picker sheet ke andar scroll ho, seat dabane layak size ke hon, compact rakho taaki form bahut lamba na ho — chaaho toh "Seat chunein" button se picker sheet khule aur chuni seat form me dikhe.
+4. Smart suggestion wali jaankari (half-booked, same-gender paas me, exam) waise hi rahe.
+
+Rules: nayi dependency nahi; types types.ts; har button kaam kare; mobile-first 380px screenshot se confirm karo; desktop na tode.
+Khatam par tsc + build PASS, PROGRESS dated entry. Deploy/push mat karo, Muse karega.

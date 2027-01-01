@@ -1,0 +1,11 @@
+SeatSetu Phase 29: attendance fast + portal feedback. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono, mobile-first.
+
+GURU KA FEEDBACK (2026-12-31, asli library test): student ko QR scan par har baar mobile number daalna padta hai, time-taking hai, bachha har baar nahi karega. Aur ek baar check-out ke baad dobara check-in nahi hota.
+
+1. DEVICE YAAD RAKHE: pehli baar number daal kar safal check-in ho toh us browser me number + student naam save ho jaye (localStorage, library-wise key). Agli baar QR scan par number wala form nahi, seedha "Namaste Aman ji" + ek bada button "Check-In Karein" / agar andar hai toh "Check-Out Karein". Ek tap me ho jaye. Neeche chhota "Number badlein" link dusre student ke liye.
+2. DOBARA ENTRY: ek din me multiple session allow karo. Check-out ke baad phir check-in ho sake (bachha do baar aata hai). Study hours saare session ka jod. Streak din se gine. Duplicate galti se double-tap par ek hi entry bane (1 minute ke andar same action ignore).
+3. PORTAL FEEDBACK FOOTER: student portal ke neeche footer me "Koi dikkat ya suggestion? gpslabs.official@gmail.com par likhein" mailto link ke saath. Attendance aur join page par bhi chhota sa wahi footer.
+4. Demo me bhi yahi behaviour dikhe (device yaad + dobara entry), taaki owner try kar sake.
+
+Rules: nayi dependency nahi; secrets nahi; har button kaam kare. Migration lage toh file banao, apply Muse karega.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

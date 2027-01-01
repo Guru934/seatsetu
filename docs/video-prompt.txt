@@ -1,0 +1,23 @@
+SeatSetu 30 second promo video banao. Kaam ~/Projects/seatsetu/docs/video/ me rakho.
+
+SAAMAAN:
+- Voiceover: /home/guru/Downloads/ElevenLabs_2026-12-31T08_34_37_Monika Sogam - Premium Hindi Commercial_pvc_s50_sim75_v4.mp3 (33.5 sec). Silence trim karo, awaaz saaf rakho, halki background music ho toh bahut halki (na ho toh chhodo, copyright wala mat lagana).
+- Script/shot list: docs/video-30s-script.md (na ho toh neeche wala plan).
+- Phone ADB se juda hai (adb devices me dikhta hai). Asli phone screen ki recording lo: adb screenrecord ya screenshot sequence. Demo https://seatsetu.vercel.app/demo kholo, pehle Demo Reset karke fresh karo. Personal notification/number screen par na aaye, Do Not Disturb jaisa dhyaan rakho, recording me sirf app dikhe.
+
+SHOTS (voice ke saath sync):
+1. Dashboard khulta hua (register wali line par)
+2. Seat Map Morning/Evening badlo, half-booked seat, ek seat tap detail
+3. Fees: WhatsApp Remind preview (bhejna NAHI), Mark Paid, receipt khulti hui
+4. Join Request approve visual seat picker, phir attendance ek-tap page
+5. End card premium design: SeatSetu logo, "Register chhodo, library phone se chalao", "Launch Offer sirf Rs499/month", "14 din FREE try", seatsetu.vercel.app, by Gps Labs. Design ke liye ArtCraft MCP mile toh use karo, warna HTML/CSS se sundar card bana kar screenshot lo. Rang wahi: cream #FAF7F2, deep teal, serif heading.
+
+EDIT:
+- 9:16 vertical 1080x1920, phone recording beech me saaf frame ke saath, upar chhota heading text har shot ka (Hinglish caption), neeche subtitle line.
+- Voice ke hisaab se shot kaatna, kul 33-36 second.
+- Output: docs/video/seatsetu-30s.mp4 aur copy ~/Downloads/seatsetu-30s.mp4
+- Ek 16:9 version bhi agar aasani se bane: docs/video/seatsetu-30s-wide.mp4
+- ffprobe se duration/size confirm karo, 3 frame screenshot nikaal kar khud dekho text kata toh nahi.
+
+Rules: asli message/payment nahi; phone ka personal data recording me nahi; secrets nahi.
+Khatam par PROGRESS entry + file path/size/duration report. Deploy/push mat karo.

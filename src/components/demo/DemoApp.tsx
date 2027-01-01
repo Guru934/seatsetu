@@ -1904,6 +1904,35 @@ return (
           </div>
         </header>
 
+        {/* Demo Trial & Login CTA Banner (visible on mobile & desktop, never covers content) */}
+        {!isLive && (
+          <div className="border-b border-[#CCE3DF] bg-[#EEF6F4] px-4 py-2 sm:px-6">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#134E4A]">
+                {lang === "hinglish"
+                  ? "Apni library ke liye:"
+                  : "For your library:"}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/login?mode=signup"
+                  className="inline-flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white transition hover:bg-teal-800"
+                >
+                  {lang === "hinglish"
+                    ? "14 din FREE trial shuru karein"
+                    : "Start 14-day FREE trial"}
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-[34px] items-center justify-center whitespace-nowrap rounded-lg border border-[#CCE3DF] bg-white px-3 text-xs font-semibold text-[#134E4A] transition hover:bg-[#FAF7F2]"
+                >
+                  Login
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Mobile Demo View-as Switcher (keeps top header readable on narrow phones) */}
         {!isLive && activeDemoStaff.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2D9] bg-[#F4EFE6]/70 px-4 py-1.5 sm:hidden">

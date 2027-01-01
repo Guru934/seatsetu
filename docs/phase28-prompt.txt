@@ -1,0 +1,16 @@
+SeatSetu Phase 28 URGENT bug fix: asli library ke QR poster demo wale link dikha rahe hain. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu.
+
+GURU NE ASLI LIBRARY BANA KAR TEST KIYA (2026-12-31): "Guru self study library, Gola road Patna" banayi, lekin:
+1. Admission QR poster par library ka naam naya hai lekin neeche link https://seatsetu.vercel.app/join/nalanda-demo hai. Scan karne par Nalanda demo library khulti hai, nayi library nahi.
+2. Attendance QR poster ka link /attend/nalanda-demo?c=... hai aur scan par "QR Code Not Active" aata hai.
+Matlab poster me demo slug/code hardcode reh gaya hai, asli library ka join code aur attendance code use nahi ho raha.
+
+FIX:
+- Join poster, attendance poster, copy link, PNG download, print — sab me usi library ka asli join_code / attendance code aaye. Demo me hi nalanda-demo aaye.
+- Join page asli library ka naam/area/shift dikhaye, request usi library me jaye.
+- Attendance page asli library ke code se khule, student mobile daal kar check-in/out kaam kare.
+- Code me grep karke dekho nalanda-demo kahin aur hardcode toh nahi (portal, reminder, settings).
+- Khud test karo: ek test library bana kar ya code path trace karke confirm karo poster link asli code wala banta hai. PROGRESS me saboot likho.
+
+Rules: nayi dependency nahi; secrets nahi; EN/Hinglish; mobile-first.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

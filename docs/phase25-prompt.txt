@@ -1,0 +1,8 @@
+SeatSetu Phase 25 chhota fix: Join Requests dikhai de + Kiosk PIN hatao. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+GURU KE SAWAL:
+1. Join Requests More menu ke andar hai, khojne me dikkat hogi kya? Sudhaar: jab pending join request ho toh Dashboard par upar saaf card dikhe "2 naye join request aaye hain — Dekhein" dabane par seedha Join Requests khule. Pending payment claim ke liye bhi aisa hi card agar abhi nahi hai. More menu par badge waise hi rahe.
+2. Settings me "Optional Kiosk PIN" hai lekin ye kahin kaam hi nahi karta (sirf save hota hai, check kahin nahi hota). Aisi aadhi cheez owner ko confuse karegi — PIN wala field Settings se hata do. DB column rehne do, sirf UI hatao.
+
+Rules: nayi dependency nahi; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

@@ -103,7 +103,8 @@ function isValidShift(s: unknown): s is ShiftConfig {
   if (!s || typeof s !== "object") return false;
   const obj = s as Record<string, unknown>;
   return (
-    (obj.id === "morning" || obj.id === "evening" || obj.id === "full_day") &&
+    typeof obj.id === "string" &&
+    obj.id.trim().length > 0 &&
     typeof obj.name === "string" &&
     typeof obj.startTime === "string" &&
     typeof obj.endTime === "string" &&

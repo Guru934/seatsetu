@@ -1,0 +1,13 @@
+SeatSetu Phase 39: asli signup test ke fix. AGENTS.md padho, docs/PROGRESS.md dekho. Kaam sirf ~/Projects/seatsetu me.
+
+Temp-mail se asli signup test hua, ye dikkat mili:
+1. SABSE BADA BUG: ek mahine ki fees (Rs600, 31 Dec) dene par receipt par next due 31 Jan 2027 sahi hai, lekin student list aur portal par due 28 Feb 2027 (59 din) dikha — ek mahina extra badh gaya. Due date advance logic check karo: naya student jiska pehla due aaj/aane wala ho, payment par due sirf ek calendar month aage jaye, receipt aur har jagah ek hi date. Demo aur asli dono me sahi.
+2. Confirmation email Supabase ke naam se aata hai ("Supabase Auth", generic English), SeatSetu ka naam kahin nahi. Supabase Auth email template customize karo agar config se ho sake (subject/body Hinglish, SeatSetu naam), sender naam badalna SMTP maangta hai toh PROGRESS me saaf likho kya chahiye. Signup ke baad screen par saaf message: "Email par confirmation link bheja hai, spam bhi check karein, link dabakar login karein."
+3. Confirm link dabane par homepage khulta hai, na success message, na login. Redirect /login ya /app par karo "Email confirm ho gaya, ab login karein" message ke saath (Supabase redirect URL config + app me hash token sambhalo).
+4. Signup me diya naam/library onboarding me khaali aata hai, dobara type karna padta hai. Prefill karo. Dashboard greeting email prefix ki jagah owner naam. Settings owner naam bhi bhara aaye.
+5. Location "Test Area, Patna, Patna" dohra sheher. Theek karo.
+6. Attendance QR poster banne me kai second "QR ban raha hai" khaali link ke saath. Turant bane ya saaf loading. Attendance page par mobile placeholder asli jaisa number hai, dummy rakho (98765 43210).
+7. Fees collected total payment ke baad kuch second purana dikha. Turant update ho.
+8. Onboarding summary "5 rows" likha jabki 5 tables the. Shabd sahi karo. Onboarding par 14 din trial ka zikr jodo.
+
+Har kaam ke baad tsc + build. PROGRESS.md entry. Deploy/push supervisor karega. Secrets nahi, asli message/payment nahi.

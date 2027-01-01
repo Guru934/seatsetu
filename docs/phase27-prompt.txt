@@ -1,0 +1,8 @@
+SeatSetu Phase 27 chhoti safai. Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono.
+
+1. Demo me hamesha kam se kam 2 pending payment claim seed me rahein (demo reset ke baad bhi), taaki owner claim approve/reject aur dashboard claim card try kar sake.
+2. Seat picker me seat badal dene ke baad "Best: Seat X" label confusing hai. Chuni seat alag ho toh label "Suggested tha: Seat X" kar do ya chhupa do, chuni seat saaf dikhe.
+3. Receipt print preview ek baar confirm karo har jagah khulta hai (fees history, mark paid ke baad, portal). Kahin native print seedha khulta ho toh preview lagao.
+
+Rules: nayi dependency nahi; har button kaam kare; mobile-first.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

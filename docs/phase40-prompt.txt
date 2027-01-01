@@ -1,0 +1,15 @@
+SeatSetu Phase 40 — full live test (2027-01-01) ke fix. Pehle AGENTS.md, docs/PROGRESS.md padho. Chhote focused change, koi nayi dependency nahi, types sirf src/lib/types.ts me, mobile-first, har button kaam kare, PROGRESS.md update karo.
+
+Test me owner/student/staff sab chala. Ye fix karo:
+
+1. STAFF INVITE EMAIL (sabse bada): Owner staff add kare toh staff ke email par invite jaye — "Aapko [Library Name] me SeatSetu par staff banaya gaya hai" + password set / signup ka link. Supabase Auth invite ya password-reset email ka istemal karo jo sahi baithe; email Brevo SMTP se jayega, sender SeatSetu. Staff signup form me library name zabardasti na mange jab email pehle se invited ho — invited staff ke liye form saaf ho. Owner ko staff add karne ke baad saaf message dikhe ki invite bhej diya gaya hai, aur dobara bhejne (resend) ka button ho.
+
+2. LIVE UPDATE: Nayi join request aur attendance check-in owner ke Dashboard/Join Requests/Attendance par bina page reload dikhe. Supabase Realtime ya halki polling (30s) jo sahi baithe; pending badge bhi update ho.
+
+3. CHECK-OUT MESSAGE: Check-in ke turant baad check-out dabane par double-tap guard ka ajeeb error aata hai. Message saaf karo: "Abhi-abhi check-in hua hai, thodi der baad check-out karein" jaisa, ya guard sirf galti se double dabane par lage, jaan-bujh kar check-out par nahi. Jo sahi UX ho woh karo aur PROGRESS me likho.
+
+4. CHHOTE FIX: (a) Signup success banner Sign Up tab par wapas jaane par bhi dikhta rehta hai — tab badalne par hatao. (b) Settings reload par attendance QR "QR ban raha hai..." der tak rehta hai — fast karo ya saaf loading dikhao. (c) Join page par shift ke saath fees bhi dikhao taaki student ko pehle se pata ho.
+
+Email sender display name wala masla code ka nahi hai (Brevo setting), use chhodo, PROGRESS me note kar do.
+
+Kaam khatam par: npx tsc --noEmit && npm run build chalao, result docs/PROGRESS.md me likho. Deploy/commit supervisor karega, tum mat karo. Secrets print mat karo.

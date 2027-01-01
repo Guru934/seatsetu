@@ -1,0 +1,14 @@
+SeatSetu Phase 32 aakhri chhoti safai (bahari review 8.8/10 ke baad). Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish, mobile-first. Kuch todo mat.
+
+1. Desktop Students table overflow (~1274px par actions cut): column compact karo — Phone+Exam naam ke neeche, Seat+Shift ek column — poora table bina horizontal scroll fit ho. Mobile card waisa hi rahe.
+2. Add student: "Exam target" par * hatao (optional hai). Modal footer sticky bottom, Cancel/Save hamesha dikhe.
+3. Reset demo: browser confirm ki jagah in-app confirmation modal.
+4. Hinglish: "2 overdue fees" alert Hinglish me; top-right Home button ka naam "Website" karo taaki sidebar Home se clash na ho; attendance summary me har jagah dot separator; "Sept" ki jagah "Sep".
+5. Staff bina Reports permission ke claim banner me rakam na dikhe, sirf count (Fees permission ho toh bhi rakam sirf Reports wale ko).
+6. Join page shift dropdown text kate nahi (compact label ya wider).
+7. Attendance page par "Powered by SeatSetu" footer + demo mode me demo notice (join page jaisa).
+8. QR poster download high-res: 1024px+ PNG, library naam + heading ke saath print-ready (join + attendance dono).
+9. Settings Shifts me "+ Add shift": owner nayi shift bana sake (naam, samay, default fee), jaise Night ya Afternoon. Shift delete tabhi jab usme student na ho. Seat map/fees/join form me nayi shift apne aap aaye. Demo me bhi kaam kare. Ye bada hai — dhyaan se, purani 3 shift ka behaviour na tute. Migration lage toh file banao.
+
+Rules: nayi dependency nahi; secrets nahi; har button kaam kare.
+Khatam par tsc + build PASS, PROGRESS entry. Deploy/push mat karo, Muse karega.

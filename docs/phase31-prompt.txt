@@ -1,0 +1,21 @@
+SeatSetu Phase 31 UI safai (bahari AI review se). Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu. EN/Hinglish dono, mobile-first ~380px. Kuch todo mat, design rang/font wahi rakho.
+
+1. Desktop Students table right clipping: overflow-x-auto wrapper, min-w, naam/date nowrap, Delete icon poora dikhe.
+2. Compact seat map: status dot seat number se chipka hai (2+dot=20 lagta hai) — dot tile ke top-right corner me absolute. Table header "DOUBLE 10+10" mobile par kate nahi.
+3. Add student modal: fee/exam/gender 3-column me text kat raha hai — responsive 2-column, option label poora dikhe.
+4. Landing PWA install banner content ke upar chadhta hai — bottom padding ya corner floating card.
+5. Mobile seat map pehli screen clutter: filter pills ek line horizontal scroll, legend compact, Hall A upar dikhe. Phone par Compact default soch samajh kar (agar sahi lage).
+6. Attendance summary: "11 present (6 inside) - 21 absent" format, Hinglish bhi.
+7. Date format ek: display "31 Dec 2026" style har jagah, shared formatter se.
+8. Hinglish mode me sidebar nav aur alert label bhi Hinglish.
+9. Open in Fees: us student card par scroll + 2 second highlight ring.
+10. Duplicate control hatao: Reset demo ek jagah, language toggle ek jagah per viewport.
+11. Dashboard claim card subtitle me rakam: "Rs1,200 pending check" jaisa, dohra text nahi. Students search placeholder chhota: "Search name, phone, seat, exam..."
+12. WhatsApp template preview word break: break-all hata kar break-words, Dhanyawaad na tute.
+13. Seat filter label saaf: "Fully free" aur "Has a free shift" (Hinglish: "Poori free" / "Ek shift free").
+14. Student card Chat aur Portal ke icon alag (Portal = link icon).
+15. Page title har page ka apna: demo, login, privacy, terms, join, attend, portal.
+16. Landing "Start free trial" seedha signup form khole (login page par signup tab), sirf login nahi.
+
+Rules: nayi dependency nahi; secrets nahi; har button kaam kare.
+Khatam par tsc + build PASS, mobile screenshot se 2-3 screen confirm, PROGRESS entry. Deploy/push mat karo, Muse karega.

@@ -1,0 +1,11 @@
+SeatSetu Phase 30 SECURITY fix (bahari AI review se mile asli issue). Pehle AGENTS.md, docs/PROGRESS.md latest padho. Kaam sirf ~/Projects/seatsetu.
+
+1. PORTAL TOKEN LEAK (sabse bada): /api/attendance/check aur /status sirf phone number par student ka portalToken lauta rahe hain. Attendance link + kisi student ka number ho toh uska private portal khul jayega. Fix: phone-only request par portalToken kabhi mat do. Sirf tab do jab request me sahi portal token pehle se aaya ho (one-tap saved device wala flow naam/stats dikhaye, portal link na de toh chalega). Code me har jagah check karo portal_token kahan-kahan bahar ja raha hai.
+2. STAFF QR RESET: attendance/code POST sirf library access check karta hai, staff bhi QR code reset kar sakta hai. Sirf owner (is_library_owner) allow karo.
+3. RATE LIMIT: attendance check-in aur join request par basic rate limit lagao (ek hi number/IP se baar-baar guess rokna). Simple DB-based ya in-memory jo serverless par sahi chale, wajah PROGRESS me likho. Asli student ka normal use na ruke.
+4. JOIN NOTIFICATION: notification me naam caller ke bheje hue par bharosa mat karo, database se padho.
+5. DB FUNCTIONS: migration banao — claim_staff_invites() ka execute public/anon se revoke, sirf authenticated; handle_new_library_subscription() ka execute public/anon/authenticated sabse revoke; jin functions par search_path set nahi hai unpar set search_path = public lagao. Migration file banao, apply Muse karega.
+6. README.md repo root me banao (private handbook style: live/demo link, features, tech stack, structure, local setup, .env.local.example bhi banao bina asli value ke).
+
+Rules: nayi dependency nahi (zod abhi nahi); secrets nahi; EN/Hinglish; mobile-first; kuch todo mat.
+Khatam par tsc + build PASS, PROGRESS me har fix ka saboot. Deploy/push mat karo, Muse karega.

@@ -345,7 +345,9 @@ export function DashboardView({
               )}
             </p>
             <p className="mt-0.5 text-[10px] font-medium text-[#92400E]/80">
-              {lang === "hinglish" ? "Agle 7 din me due" : "Due in next 7 days"}
+              {lang === "hinglish"
+                ? "Overdue + agle 7 din me due"
+                : "Overdue + next 7 days"}
             </p>
           </div>
         )}

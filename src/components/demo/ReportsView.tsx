@@ -156,8 +156,8 @@ export function ReportsView({
       </div>
 
       {/* Secondary KPI Summary */}
-      <div className="grid grid-cols-3 gap-3 lg:gap-4">
-        <div className="rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-3.5 sm:p-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4">
+        <div className="col-span-2 rounded-2xl border border-[#F3DFB6] bg-[#FEF6E4] p-3.5 sm:col-span-1 sm:p-4">
           <div className="flex items-center justify-between text-[#92400E]">
             <span className="text-xs font-semibold">{t.reports.pending}</span>
             <IconAlert className="h-4 w-4 text-[#B45309]" />
@@ -173,7 +173,9 @@ export function ReportsView({
             )}
           </p>
           <p className="mt-0.5 text-[10px] font-medium text-[#92400E]/80">
-            {lang === "hinglish" ? "Overdue + aaj due" : "Overdue + due today"}
+            {lang === "hinglish"
+              ? "Overdue + is mahine due"
+              : "Overdue + due this month"}
           </p>
         </div>
 

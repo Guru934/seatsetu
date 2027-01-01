@@ -1,0 +1,13 @@
+SeatSetu Phase 33: live demo QA fixes. AGENTS.md padho, docs/PROGRESS.md dekho. Kaam sirf ~/Projects/seatsetu me.
+
+Live browser QA me sab 12 feature Pass hue, ye chhoti galtiyan mili, sab fix karo:
+1. Seat Map header/chips shift ke hisaab se update nahi hote: Morning/Evening view me bhi "17 free (6 half)" dikhta hai jabki asal free Morning 13, Evening 15 the. Chip label saaf karo: "Poori free X", "Ek shift free Y", "Half-booked Z" alag-alag sahi ginti, shift badalne par badle. Dashboard "19 shift khali" ka label bhi saaf karo (ye seat ginti hai jinki koi shift free hai, slot nahi) — label aisa rakho jo galat na lage.
+2. Fees Due List count me saare student gin raha hai (37, paid wale bhi). Count sirf due walo ka ho. Grammar: "1 students" -> "1 student", "1 fees overdue hai" sahi karo.
+3. Reports "Pending Rs2,800 · 4 students" aur Dashboard "due 11 · Rs7,900" alag lagte hain. Dono ke neeche chhota sa label: Reports wala "Overdue + aaj due", Dashboard wala "Agle 7 din me due".
+4. Attendance demo seed me aaj 5:27 PM ka check-out hai jabki samay 3:51 PM tha — bhavishya ka samay. Seed aise banao ki check-out hamesha abhi ke samay se pehle ka ho. "Absent" ki jagah "Scan nahi kiya / Not scanned" label.
+5. Mobile par seat picker table dahine se kat-ta hai (seat 10/11, 30/31 aadhe chhupe), confirm bar grid par chadhta hai. 380px par bina horizontal scroll ke poora dikhe, confirm bar neeche chipka rahe par grid dhake nahi.
+6. EN mode me kuch Hinglish bacha hai: Reports heading "Aapka Library Business", title "Hisaab". EN me poora English, Hinglish me Hinglish.
+7. Demo data browser me bacha rehta hai, dusra visitor ganda data dekhta hai. Demo khulte hi agar data seed se alag/purana ho toh ek chhota sa banner: "Demo data purana hai — Reset karein" button ke saath. Ya demo har naye din apne aap reset. Jo saral aur surakshit ho.
+8. Mark paid 31 Dec par next due 30 Jan aaya, calendar month se ek din kam. Due date ek calendar month aage ho (31 Dec -> 31 Jan), mahina chhota ho toh aakhri din.
+
+Har fix ke baad tsc + build. PROGRESS.md entry. Deploy/push supervisor karega, tum mat karo. Secrets nahi, asli message/payment nahi.
