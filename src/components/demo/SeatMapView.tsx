@@ -388,7 +388,7 @@ export function SeatMapView({
 
           {/* Density toggle */}
           <div
-            className="inline-flex rounded-xl border border-[#E7E2D9] bg-white p-1"
+            className="inline-flex rounded-xl border border-[#D6CFC2] bg-white p-1"
             role="group"
             aria-label={t.seatMap.densityLabel}
           >
@@ -398,8 +398,8 @@ export function SeatMapView({
               aria-pressed={!isCompact}
               className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition ${
                 !isCompact
-                  ? "bg-[#1C1917] text-white"
-                  : "text-[#57534E] hover:bg-[#FAF7F2]"
+                  ? "bg-[#1C1917] text-white shadow-xs"
+                  : "text-[#292524] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
               }`}
             >
               {t.seatMap.densityComfortable}
@@ -410,8 +410,8 @@ export function SeatMapView({
               aria-pressed={isCompact}
               className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition ${
                 isCompact
-                  ? "bg-[#1C1917] text-white"
-                  : "text-[#57534E] hover:bg-[#FAF7F2]"
+                  ? "bg-[#1C1917] text-white shadow-xs"
+                  : "text-[#292524] hover:bg-[#F4EFE6] hover:text-[#1C1917]"
               }`}
             >
               {t.seatMap.densityCompact}

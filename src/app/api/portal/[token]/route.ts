@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   computeSessionMinutes,
   computeStudentStudyStats,
+  resolveEffectiveCheckOut,
 } from "@/lib/attendance";
 import { findRowForSeat } from "@/lib/layout";
 import {
@@ -165,7 +166,19 @@ export async function GET(
     source: r.source === "manual" || r.source === "kiosk" ? r.source : "qr",
   }));
 
-  const stats = computeStudentStudyStats(studentId, attendanceRecords);
+  const shiftTiming = shiftRes.data
+    ? {
+        startTime: shiftRes.data.start_time,
+        endTime: shiftRes.data.end_time,
+      }
+    : undefined;
+
+  const stats = computeStudentStudyStats(
+    studentId,
+    attendanceRecords,
+    undefined,
+    shiftTiming
+  );
 
   const balanceSummary = getStudentBalanceSummary({
     monthlyFee: Number(student.monthly_fee) || 0,
@@ -301,14 +314,17 @@ export async function GET(
       isInsideNow: stats.isInsideNow,
       activeCheckIn: stats.activeSession?.checkIn ?? null,
     },
-    recentAttendance: attendanceRecords.slice(0, 14).map((r) => ({
-      id: r.id,
-      date: r.attendanceDate,
-      checkIn: r.checkIn,
-      checkOut: r.checkOut,
-      durationMinutes: computeSessionMinutes(r),
-      source: r.source,
-    })),
+    recentAttendance: attendanceRecords.slice(0, 14).map((r) => {
+      const resolved = resolveEffectiveCheckOut(r, shiftTiming);
+      return {
+        id: r.id,
+        date: r.attendanceDate,
+        checkIn: r.checkIn,
+        checkOut: resolved.checkOut,
+        durationMinutes: computeSessionMinutes(r, undefined, shiftTiming),
+        source: r.source,
+      };
+    }),
   };
 
   return NextResponse.json(payload);

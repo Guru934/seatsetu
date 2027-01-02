@@ -56,6 +56,13 @@ export function formatDateShort(iso: string): string {
   );
 }
 
+/** Formats YYYY-MM-DD as DD/MM/YYYY for Indian date inputs and displays. */
+export function formatDateDMY(iso: string | undefined | null): string {
+  if (!isValidISODate(iso)) return "";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
 export function formatDateFull(iso: string): string {
   const dt = parseISODate(iso);
   return normalizeShortMonth(

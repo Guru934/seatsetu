@@ -73,7 +73,7 @@ export async function GET(request: Request) {
 
   let studentQuery = admin
     .from("students")
-    .select("id, name, phone, block_id, seat_number, portal_token")
+    .select("id, name, phone, block_id, seat_number, shift_id, portal_token")
     .eq("library_id", lib.id)
     .eq("status", "active");
 
@@ -92,11 +92,17 @@ export async function GET(request: Request) {
   }
 
   const student = students[0];
-  const [blockRes, recentRes] = await Promise.all([
+  const [blockRes, shiftRes, recentRes] = await Promise.all([
     admin
       .from("blocks")
       .select("seat_prefix")
       .eq("id", student.block_id)
+      .maybeSingle(),
+    admin
+      .from("shifts")
+      .select("start_time, end_time")
+      .eq("library_id", lib.id)
+      .eq("id", student.shift_id)
       .maybeSingle(),
     admin
       .from("attendance")
@@ -118,7 +124,19 @@ export async function GET(request: Request) {
     flagReason: r.flag_reason ?? null,
   }));
 
-  const stats = computeStudentStudyStats(student.id, records);
+  const shiftTiming = shiftRes.data
+    ? {
+        startTime: shiftRes.data.start_time,
+        endTime: shiftRes.data.end_time,
+      }
+    : undefined;
+
+  const stats = computeStudentStudyStats(
+    student.id,
+    records,
+    undefined,
+    shiftTiming
+  );
   const seatLabel = `${blockRes.data?.seat_prefix ?? ""}${student.seat_number}`;
 
   const verifiedByToken = Boolean(portalToken);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconAlert } from "@/components/Icons";
@@ -441,22 +442,20 @@ export function StudentFormModal({
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.joinDate}
             </label>
-            <input
-              type="date"
+            <DateInput
               value={joinDate}
-              onChange={(e) => handleJoinDateChange(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              onChange={handleJoinDateChange}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {t.students.dueDate}
             </label>
-            <input
-              type="date"
+            <DateInput
               value={feeDueDate}
-              onChange={(e) => setFeeDueDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              onChange={setFeeDueDate}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm"
             />
           </div>
         </div>
@@ -479,11 +478,10 @@ export function StudentFormModal({
             <label className="mb-1 block text-xs font-semibold text-[#44403C]">
               {isHi ? "Exam date (optional)" : "Exam date (optional)"}
             </label>
-            <input
-              type="date"
+            <DateInput
               value={examDate}
-              onChange={(e) => setExamDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+              onChange={setExamDate}
+              className="min-h-[44px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm"
             />
           </div>
         </div>

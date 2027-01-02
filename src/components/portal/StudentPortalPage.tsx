@@ -23,6 +23,7 @@ import {
   computeStudentStudyStats,
   formatStudyDuration,
   formatTimeIST,
+  resolveEffectiveCheckOut,
 } from "@/lib/attendance";
 import {
   daysUntil,
@@ -139,7 +140,15 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
           return;
         }
         const attendance = state.attendance ?? [];
-        const stats = computeStudentStudyStats(student.id, attendance);
+        const studentShift = state.settings.shifts.find(
+          (sh) => sh.id === student.shift
+        );
+        const stats = computeStudentStudyStats(
+          student.id,
+          attendance,
+          undefined,
+          studentShift
+        );
         const myAtt = attendance
           .filter((r) => r.studentId === student.id)
           .sort((a, b) => b.checkIn.localeCompare(a.checkIn))
@@ -227,14 +236,17 @@ export function StudentPortalPage({ token }: StudentPortalPageProps) {
             isInsideNow: stats.isInsideNow,
             activeCheckIn: stats.activeSession?.checkIn ?? null,
           },
-          recentAttendance: myAtt.map((r) => ({
-            id: r.id,
-            date: r.attendanceDate,
-            checkIn: r.checkIn,
-            checkOut: r.checkOut,
-            durationMinutes: computeSessionMinutes(r),
-            source: r.source,
-          })),
+          recentAttendance: myAtt.map((r) => {
+            const resolved = resolveEffectiveCheckOut(r, studentShift);
+            return {
+              id: r.id,
+              date: r.attendanceDate,
+              checkIn: r.checkIn,
+              checkOut: resolved.checkOut,
+              durationMinutes: computeSessionMinutes(r, undefined, studentShift),
+              source: r.source,
+            };
+          }),
         };
         setData(payload);
         setLoading(false);

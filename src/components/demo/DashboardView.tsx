@@ -151,12 +151,18 @@ export function DashboardView({
     (isOwner ? settings.ownerName?.split(" ")[0] || "Owner" : "Staff");
 
   const attendanceRecords = state.attendance ?? [];
+  const shiftById = new Map(settings.shifts.map((sh) => [sh.id, sh]));
   let insideNowCount = 0;
   let presentTodayCount = 0;
   let topStreak = 0;
   let totalTodayMinutes = 0;
   for (const s of students) {
-    const st = computeStudentStudyStats(s.id, attendanceRecords);
+    const st = computeStudentStudyStats(
+      s.id,
+      attendanceRecords,
+      undefined,
+      shiftById.get(s.shift)
+    );
     if (st.isInsideNow) insideNowCount += 1;
     if (st.attendedToday) {
       presentTodayCount += 1;

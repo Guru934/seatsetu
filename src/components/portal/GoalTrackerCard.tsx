@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { DateInput } from "@/components/DateInput";
 import { useLanguage } from "@/components/LanguageProvider";
 import { IconCheck, IconEdit, IconSparkle } from "@/components/Icons";
 import { formatStudyDuration } from "@/lib/attendance";
@@ -205,11 +206,10 @@ export function GoalTrackerCard({
               <label className="mb-1 block text-[11px] font-semibold text-[#44403C]">
                 {isHi ? "Exam date" : "Exam date"}
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={dateInput}
-                onChange={(e) => setDateInput(e.target.value)}
-                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                onChange={setDateInput}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs"
               />
             </div>
           </div>

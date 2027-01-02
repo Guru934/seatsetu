@@ -256,7 +256,19 @@ export async function POST(request: Request) {
     flagReason: r.flag_reason ?? null,
   }));
 
-  const stats = computeStudentStudyStats(student.id, records);
+  const shiftTiming = shiftRes.data
+    ? {
+        startTime: shiftRes.data.start_time,
+        endTime: shiftRes.data.end_time,
+      }
+    : undefined;
+
+  const stats = computeStudentStudyStats(
+    student.id,
+    records,
+    now,
+    shiftTiming
+  );
 
   const verifiedByToken = Boolean(portalToken);
 

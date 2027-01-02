@@ -1,0 +1,24 @@
+# Role
+Senior QA + Frontend Engineer, SeatSetu (Next.js 16, React 19, TypeScript, Tailwind v4, Supabase).
+
+# Context
+Read AGENTS.md and docs/PROGRESS.md first. External live-demo review (2027-01-02) found 4 bugs. Guru approved fixing them today. WhatsApp automation, payment gateway, parent alerts, new verticals are explicitly OUT of scope this phase.
+
+# Task — fix exactly these 4, Go Small
+1. WhatsApp reminder typo: overdue student message preview shows "overoverdue". Find the template/string building and fix so it reads correctly in EN and Hinglish.
+2. Date format: Add Student form shows MM/DD/YYYY. Indian users need DD/MM/YYYY everywhere a date is shown or picked. Fix display and any native date input presentation you control; do not break stored ISO dates.
+3. Shift auto check-out: a Morning (6 AM-12 PM) student checked in 6:07 AM still showed "Andar" at night, inflating Avg Study to 11h 3m. Implement auto check-out 30 minutes after the student's shift ends (cap study hours at shift end + 30 min). Works for demo and live data paths; a student who checks out manually earlier is unaffected; full-day shift handled sensibly. No cron dependency if a read-time cap achieves it cleanly — choose the simplest correct approach and note it in PROGRESS.md.
+4. Toggle contrast: Seat Map Compact/Comfortable toggle — inactive button text is dull/low-contrast. Fix contrast in both states, keep design language.
+
+# Scope Lock
+Only SeatSetu app code for these 4 fixes. No new dependency. Types only in src/lib/types.ts. No schema/migration unless truly required — if so, stop and note it in PROGRESS.md instead. No deploy, no git push, no secrets printed.
+
+# Format
+Minimal diffs. Update docs/PROGRESS.md: each bug, root cause, fix, files touched, build result.
+
+# Acceptance Criteria
+- Overdue reminder preview has no "overoverdue" in EN or Hinglish.
+- Dates display DD/MM/YYYY; stored values unchanged.
+- Student past shift end + 30 min no longer counts as inside; study hours capped correctly; manual check-out still works.
+- Toggle inactive text clearly readable.
+- npx tsc --noEmit && npm run build pass.

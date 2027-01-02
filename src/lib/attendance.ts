@@ -154,12 +154,75 @@ export function getAttendUrl(
   return `${base}/attend/${encodeURIComponent(safeJoin)}?c=${encodeURIComponent(safeStatic)}`;
 }
 
+export const SHIFT_AUTO_CHECKOUT_GRACE_MINUTES = 30;
+
+export interface ShiftTimingWindow {
+  startTime?: string | null;
+  endTime?: string | null;
+}
+
+/**
+ * Resolves the effective check-out timestamp for an attendance record without
+ * mutating the database. Open sessions auto check out at shift end + 30 min (IST).
+ * Manual/QR check-outs are never modified.
+ */
+export function resolveEffectiveCheckOut(
+  record: Pick<AttendanceRecord, "attendanceDate" | "checkIn" | "checkOut">,
+  shift?: ShiftTimingWindow | null,
+  now: Date = new Date(),
+  graceMinutes: number = SHIFT_AUTO_CHECKOUT_GRACE_MINUTES
+): { checkOut: string | null; isAutoCheckedOut: boolean } {
+  if (record.checkOut) {
+    return { checkOut: record.checkOut, isAutoCheckedOut: false };
+  }
+  const endMins = parseHHMM(shift?.endTime);
+  if (endMins === null || !/^\d{4}-\d{2}-\d{2}$/.test(record.attendanceDate)) {
+    return { checkOut: null, isAutoCheckedOut: false };
+  }
+  const startMins = parseHHMM(shift?.startTime);
+  const endDateISO =
+    startMins !== null && endMins < startMins
+      ? addDays(record.attendanceDate, 1)
+      : record.attendanceDate;
+  const hh = String(Math.floor(endMins / 60)).padStart(2, "0");
+  const mm = String(endMins % 60).padStart(2, "0");
+  const shiftEndMs = new Date(`${endDateISO}T${hh}:${mm}:00+05:30`).getTime();
+  if (!Number.isFinite(shiftEndMs)) {
+    return { checkOut: null, isAutoCheckedOut: false };
+  }
+  const autoCheckoutMs = shiftEndMs + graceMinutes * 60_000;
+  const checkInMs = new Date(record.checkIn).getTime();
+  if (!Number.isFinite(checkInMs) || checkInMs >= autoCheckoutMs) {
+    return { checkOut: null, isAutoCheckedOut: false };
+  }
+  if (now.getTime() >= autoCheckoutMs) {
+    return {
+      checkOut: new Date(autoCheckoutMs).toISOString(),
+      isAutoCheckedOut: true,
+    };
+  }
+  return { checkOut: null, isAutoCheckedOut: false };
+}
+
 export function computeSessionMinutes(
-  record: Pick<AttendanceRecord, "checkIn" | "checkOut">,
-  now: Date = new Date()
+  record: Pick<AttendanceRecord, "checkIn" | "checkOut"> &
+    Partial<Pick<AttendanceRecord, "attendanceDate">>,
+  now: Date = new Date(),
+  shift?: ShiftTimingWindow | null
 ): number {
   const start = new Date(record.checkIn).getTime();
-  const end = record.checkOut ? new Date(record.checkOut).getTime() : now.getTime();
+  const effectiveCheckOut = record.attendanceDate
+    ? resolveEffectiveCheckOut(
+        {
+          attendanceDate: record.attendanceDate,
+          checkIn: record.checkIn,
+          checkOut: record.checkOut,
+        },
+        shift,
+        now
+      ).checkOut
+    : record.checkOut;
+  const end = effectiveCheckOut ? new Date(effectiveCheckOut).getTime() : now.getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
   // Cap runaway open sessions at 18 hours so stats stay realistic
   const rawMins = Math.round((end - start) / 60000);
@@ -204,7 +267,8 @@ export interface StudentStudyStats {
 export function computeStudentStudyStats(
   studentId: string,
   records: AttendanceRecord[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  shift?: ShiftTimingWindow | null
 ): StudentStudyStats {
   const today = getISTDateISO(now);
   const weekStart = addDays(today, -6);
@@ -222,11 +286,12 @@ export function computeStudentStudyStats(
   for (const r of mine) {
     const d = r.attendanceDate;
     attendedDays.add(d);
-    const mins = computeSessionMinutes(r, now);
+    const resolved = resolveEffectiveCheckOut(r, shift, now);
+    const mins = computeSessionMinutes(r, now, shift);
 
     if (d === today) {
       todayMinutes += mins;
-      if (!r.checkOut) {
+      if (!resolved.checkOut) {
         if (
           !activeSession ||
           new Date(r.checkIn).getTime() > new Date(activeSession.checkIn).getTime()

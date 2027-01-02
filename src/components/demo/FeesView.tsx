@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { DateInput } from "@/components/DateInput";
 import { HelpHint } from "@/components/HelpHint";
 import { Modal } from "@/components/Modal";
 import { ReceiptModal, ReceiptViewData } from "@/components/ReceiptModal";
@@ -965,11 +966,10 @@ export function FeesView({
               <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                 {t.fees.paidDateLabel}
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={paidDateInput}
-                onChange={(e) => setPaidDateInput(e.target.value)}
-                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold text-[#1C1917] outline-none focus:border-teal-700"
+                onChange={setPaidDateInput}
+                className="min-h-[40px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-xs font-semibold"
               />
             </div>
 

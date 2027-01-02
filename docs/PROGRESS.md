@@ -5,6 +5,27 @@ Supervisor: Muse. Implementer: agy. Rules: `AGENTS.md`. Plan: `docs/ROADMAP.md`.
 
 ---
 
+## 2027-01-02 — Live-demo review fixes (4 bugs, Go Small, agy)
+- **Changes**:
+  1. **WhatsApp reminder `"overoverdue"` typo (`src/lib/seat-utils.ts`)**:
+     - **Root cause**: In `renderWhatsAppMessage`, Hinglish overdue mode first replaced `"date {dueDate} ko due hai"` with `"date {dueDate} se overdue hai"`, and then ran `.replaceAll("due hai", "overdue hai")`, which matched the substring inside `"overdue hai"` and produced `"overoverdue hai"`.
+     - **Fix**: Switched to word-boundary regex replacements (`/\bdue hai\b/gi`, `/\bis due\b/gi`, `/date \{dueDate\} ko due hai/gi`) in both EN and Hinglish so `"overdue"` is never doubled.
+  2. **Date format `MM/DD/YYYY` → `DD/MM/YYYY` (`src/lib/date.ts`, `src/components/Icons.tsx`, `src/components/DateInput.tsx`, and 6 form components)**:
+     - **Root cause**: Native `<input type="date">` renders according to the browser/OS locale (`en-US` → `MM/DD/YYYY`), ignoring `en-IN` formatting elsewhere.
+     - **Fix**: Added `formatDateDMY` in `src/lib/date.ts`, `IconCalendar` in `src/components/Icons.tsx`, and reusable `DateInput` (`src/components/DateInput.tsx`) that displays `DD/MM/YYYY` while overlaying the native `<input type="date">` (`showPicker()` on click + full mobile touch picker). Stored/emitted values remain ISO `YYYY-MM-DD`. Replaced all 6 `<input type="date">` usages (`StudentFormModal.tsx`, `JoinRequestsView.tsx`, `JoinRequestPage.tsx`, `FeesView.tsx`, `ExpensesSection.tsx`, `GoalTrackerCard.tsx`).
+  3. **Shift auto check-out 30 min after shift end (`src/lib/attendance.ts`, `DashboardView.tsx`, `AttendanceView.tsx`, `StudentPortalPage.tsx`, `AttendCheckInPage.tsx`, `api/portal/[token]/route.ts`, `api/attendance/check/route.ts`, `api/attendance/status/route.ts`)**:
+     - **Root cause**: Open sessions (`checkOut === null`) stayed counted as `"Andar"` indefinitely and accrued hours up to `now` (capped at 18h), inflating Avg Study hours for students who forgot to check out.
+     - **Fix (read-time cap — zero cron, zero migration)**: Added `SHIFT_AUTO_CHECKOUT_GRACE_MINUTES = 30` and `resolveEffectiveCheckOut(record, shift, now)` in `src/lib/attendance.ts`. Open sessions resolve as auto checked out at `shift.endTime + 30 min` (IST), capping duration and removing the student from `"Andar"` / `isInsideNow`. Manual/QR check-outs are untouched; full-day shifts use their configured `endTime + 30 min`; overnight shifts wrap to the next day; sessions started after `endTime + 30 min` are skipped. Wired into all demo and live read paths (including Dashboard, AttendanceView with `(Auto)` label, Student Portal, Attend check-in, and API routes).
+  4. **Seat Map Compact/Comfortable toggle contrast (`src/components/demo/SeatMapView.tsx`)**:
+     - **Root cause**: Inactive button used muted `text-[#57534E]` next to the dark `#1C1917` active pill.
+     - **Fix**: Updated pill border to `border-[#D6CFC2]` and inactive text to `text-[#292524] hover:bg-[#F4EFE6] hover:text-[#1C1917]` (active gets `shadow-xs`), preserving the warm-paper design language.
+- **Verification**: `npx tsc --noEmit && npm run build` PASS (0 errors, 22/22 static pages). Regex & DMY sanity assertions passed.
+- **Dependencies**: none added. **Migrations**: none. **Commit/push/deploy**: not performed.
+- **Files touched**: `src/lib/seat-utils.ts`, `src/lib/date.ts`, `src/lib/attendance.ts`, `src/components/Icons.tsx`, `src/components/DateInput.tsx` (new), `src/components/demo/SeatMapView.tsx`, `src/components/demo/StudentFormModal.tsx`, `src/components/demo/JoinRequestsView.tsx`, `src/components/join/JoinRequestPage.tsx`, `src/components/demo/FeesView.tsx`, `src/components/demo/ExpensesSection.tsx`, `src/components/portal/GoalTrackerCard.tsx`, `src/components/demo/DashboardView.tsx`, `src/components/demo/AttendanceView.tsx`, `src/components/portal/StudentPortalPage.tsx`, `src/components/attend/AttendCheckInPage.tsx`, `src/app/api/portal/[token]/route.ts`, `src/app/api/attendance/check/route.ts`, `src/app/api/attendance/status/route.ts`, `docs/PROGRESS.md`.
+- **Next**: Supervisor reviews diff, commits & deploys.
+
+---
+
 ## 2027-01-01 — Phase 41 complete: /demo trial + login CTA banner & bug-hunt pass (agy)
 - **Changes**:
   1. **Demo Conversion CTA (`src/components/demo/DemoApp.tsx`)**:

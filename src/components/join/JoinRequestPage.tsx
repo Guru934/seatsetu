@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { DateInput } from "@/components/DateInput";
 import { Logo } from "@/components/Logo";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -472,11 +473,10 @@ export function JoinRequestPage({ joinCode }: JoinRequestPageProps) {
                 <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                   {t.joinRequests.publicJoinDate}
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={preferredJoinDate}
-                  onChange={(e) => setPreferredJoinDate(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                  onChange={setPreferredJoinDate}
+                  className="min-h-[46px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm"
                 />
               </div>
 

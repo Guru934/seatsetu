@@ -19,6 +19,7 @@ import {
   formatStudyDuration,
   formatTimeIST,
   getISTDateISO,
+  resolveEffectiveCheckOut,
   WEEKDAY_NAMES,
 } from "@/lib/attendance";
 import { formatDateFull } from "@/lib/date";
@@ -51,13 +52,26 @@ export function AttendanceView({
   const [query, setQuery] = useState("");
   const todayISO = getISTDateISO();
 
+  const shiftById = useMemo(
+    () => new Map(settings.shifts.map((sh) => [sh.id, sh])),
+    [settings.shifts]
+  );
+
   const statsByStudent = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeStudentStudyStats>>();
     for (const s of students) {
-      map.set(s.id, computeStudentStudyStats(s.id, attendance));
+      map.set(
+        s.id,
+        computeStudentStudyStats(
+          s.id,
+          attendance,
+          undefined,
+          shiftById.get(s.shift)
+        )
+      );
     }
     return map;
-  }, [students, attendance]);
+  }, [students, attendance, shiftById]);
 
   const insideNowList = useMemo(() => {
     return students
@@ -261,7 +275,13 @@ export function AttendanceView({
                         <p className="text-xs text-[#57534E]">
                           {t.common.seat} {seatLabel} · In {formatTimeIST(session.checkIn)} ·{" "}
                           <span className="font-semibold text-teal-800">
-                            {formatStudyDuration(computeSessionMinutes(session))}
+                            {formatStudyDuration(
+                              computeSessionMinutes(
+                                session,
+                                undefined,
+                                shiftById.get(student.shift)
+                              )
+                            )}
                           </span>
                         </p>
                       </div>
@@ -289,7 +309,10 @@ export function AttendanceView({
               </p>
             ) : (
               <div className="mt-3 divide-y divide-[#E7E2D9]">
-                {todaySessions.slice(0, 15).map(({ record, student }) => (
+                {todaySessions.slice(0, 15).map(({ record, student }) => {
+                  const studentShift = shiftById.get(student.shift);
+                  const resolved = resolveEffectiveCheckOut(record, studentShift);
+                  return (
                   <div
                     key={record.id}
                     className="flex items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-xs"
@@ -310,17 +333,20 @@ export function AttendanceView({
                       </div>
                       <p className="text-[#57534E]">
                         {formatTimeIST(record.checkIn)} –{" "}
-                        {record.checkOut
-                          ? formatTimeIST(record.checkOut)
+                        {resolved.checkOut
+                          ? `${formatTimeIST(resolved.checkOut)}${resolved.isAutoCheckedOut ? " (Auto)" : ""}`
                           : t.attendance.stillInside}{" "}
                         · <span className="uppercase">{record.source}</span>
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-[#EEF6F4] px-2.5 py-0.5 font-semibold text-[#115E59]">
-                      {formatStudyDuration(computeSessionMinutes(record))}
+                      {formatStudyDuration(
+                        computeSessionMinutes(record, undefined, studentShift)
+                      )}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

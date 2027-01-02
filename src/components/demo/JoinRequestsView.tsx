@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { DateInput } from "@/components/DateInput";
 import { Modal } from "@/components/Modal";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
@@ -632,11 +633,10 @@ export function JoinRequestsView({
                   <label className="mb-1 block text-xs font-semibold text-[#44403C]">
                     {t.students.joinDate}
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={joinDate}
-                    onChange={(e) => setJoinDate(e.target.value)}
-                    className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm outline-none focus:border-teal-700"
+                    onChange={setJoinDate}
+                    className="min-h-[42px] w-full rounded-xl border border-[#D6CFC2] bg-white px-3 text-sm"
                   />
                 </div>
               </div>

@@ -103,9 +103,14 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
             setUseManualPhone(true);
             return;
           }
+          const studentShift = state.settings.shifts.find(
+            (sh) => sh.id === student.shift
+          );
           const stats = computeStudentStudyStats(
             student.id,
-            state.attendance ?? []
+            state.attendance ?? [],
+            undefined,
+            studentShift
           );
           const nextStatus: StudentStatus = {
             studentName: student.name,
@@ -383,7 +388,15 @@ export function AttendCheckInPage({ joinCode }: AttendCheckInPageProps) {
         });
         setUseManualPhone(false);
 
-        const stats = computeStudentStudyStats(student.id, existing);
+        const studentShift = state.settings.shifts.find(
+          (sh) => sh.id === student.shift
+        );
+        const stats = computeStudentStudyStats(
+          student.id,
+          existing,
+          undefined,
+          studentShift
+        );
         const seatLabel = formatStudentSeatLabel(
           state.settings,
           student.blockId,
